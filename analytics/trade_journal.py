@@ -83,7 +83,29 @@ class TradeJournal:
         self._conn.row_factory = sqlite3.Row
         with self._lock:
             self._conn.executescript(_SCHEMA)
+            self._migrate()
             self._conn.commit()
+
+    # Execution columns are added by migration (ADD COLUMN, backfill NULL) so
+    # both fresh and pre-existing DBs converge. Submission columns are never
+    # altered. `status` already exists from submission and is updated in place
+    # by reconciliation to reflect the order's live lifecycle state.
+    _EXEC_COLUMNS = {
+        "filled_qty": "REAL",
+        "filled_avg_price": "REAL",
+        "filled_at": "TEXT",
+        "fees": "REAL",
+        "last_reconciled_at": "TEXT",
+    }
+
+    # Lifecycle states from which an order will not change further.
+    _TERMINAL = {"filled", "canceled", "cancelled", "expired", "rejected", "done_for_day"}
+
+    def _migrate(self) -> None:
+        existing = {row["name"] for row in self._conn.execute("PRAGMA table_info(trades)")}
+        for col, sqltype in self._EXEC_COLUMNS.items():
+            if col not in existing:
+                self._conn.execute(f"ALTER TABLE trades ADD COLUMN {col} {sqltype}")
 
     # ── Writes ────────────────────────────────────────────────────────────────
     def record(self, order: dict, fill: dict, run_date: str | None = None,
@@ -122,6 +144,48 @@ class TradeJournal:
             )
             self._conn.commit()
             return cur.rowcount > 0
+
+    # ── Fill reconciliation ─────────────────────────────────────────────────────
+    def update_fill(self, client_order_id: str, status: dict) -> bool:
+        """Apply a broker status dict to an order's EXECUTION columns only
+        (submission columns are never touched). Returns True if a row matched."""
+        with self._lock:
+            cur = self._conn.execute(
+                """UPDATE trades
+                   SET status = ?, filled_qty = ?, filled_avg_price = ?,
+                       filled_at = ?, fees = ?, last_reconciled_at = ?
+                   WHERE client_order_id = ?""",
+                (status.get("status"), _f(status.get("filled_qty")),
+                 _f(status.get("filled_avg_price")), status.get("filled_at"),
+                 _f(status.get("fees")), _utc_now(), client_order_id),
+            )
+            self._conn.commit()
+            return cur.rowcount > 0
+
+    def reconcile(self, broker) -> dict:
+        """
+        For every NON-TERMINAL order, ask the broker for its current status and
+        update the row. Fully idempotent: terminal orders are skipped, and an
+        'unknown'/unavailable response never overwrites a row (no fabrication),
+        so calling repeatedly is safe. Returns {"checked", "updated"}.
+        """
+        checked = updated = 0
+        for row in self.all_trades():
+            if (row.get("status") or "").lower() in self._TERMINAL:
+                continue
+            coid = row["client_order_id"]
+            try:
+                status = broker.get_order_status(coid)
+            except Exception as e:
+                log.warning("[trade_journal] reconcile: status lookup failed for %s: %s", coid, e)
+                continue
+            if not status or (status.get("status") or "unknown").lower() == "unknown":
+                continue  # don't overwrite intent with a non-answer
+            checked += 1
+            if self.update_fill(coid, status):
+                updated += 1
+        log.info("[trade_journal] reconcile: %d checked, %d updated", checked, updated)
+        return {"checked": checked, "updated": updated}
 
     # ── Reads ─────────────────────────────────────────────────────────────────
     def all_trades(self) -> list[dict]:

@@ -285,6 +285,95 @@ def test_format_report_summary():
           f"partial_has_na={'n/a' in s_partial} full_has_pct={'12.30%' in s_full}")
 
 
+# ── Reconciliation (T2) ───────────────────────────────────────────────────────
+class FakeBroker:
+    """Returns canned statuses per client_order_id; counts lookups."""
+    def __init__(self, responses):
+        self.responses = responses
+        self.calls = []
+
+    def get_order_status(self, coid):
+        self.calls.append(coid)
+        return self.responses.get(coid, {"status": "unknown", "filled_qty": 0.0,
+                                         "filled_avg_price": None, "filled_at": None, "fees": None})
+
+
+def _coid(j):
+    return j.all_trades()[-1]["client_order_id"]
+
+
+def test_migration_adds_execution_columns():
+    import sqlite3
+    # Simulate a PRE-EXISTING db lacking execution columns, with one row.
+    path = os.path.join(tempfile.mkdtemp(), "old.db")
+    con = sqlite3.connect(path)
+    con.execute("""CREATE TABLE trades (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT,
+                   run_date TEXT, ticker TEXT, side TEXT, qty REAL, fill_price REAL,
+                   notional REAL, strategy_tag TEXT, pair_id TEXT, order_id TEXT,
+                   client_order_id TEXT NOT NULL UNIQUE, status TEXT, regime TEXT)""")
+    con.execute("INSERT INTO trades (ticker, side, qty, client_order_id, status) VALUES "
+                "('GS','buy',10,'old-1','accepted')")
+    con.commit()
+    con.close()
+
+    j = TradeJournal(db_path=path)             # opening runs the migration
+    cols = {r["name"] for r in j._conn.execute("PRAGMA table_info(trades)")}
+    row = j.all_trades()[0]
+    ok = ({"filled_qty", "filled_avg_price", "filled_at", "fees", "last_reconciled_at"} <= cols
+          and row["client_order_id"] == "old-1" and row["filled_qty"] is None)  # backfilled NULL
+    check("migration_adds_execution_columns", ok, f"new_cols_present={cols >= {'filled_qty'}}")
+
+
+def test_reconcile_fill_partial_pending():
+    j = _journal()
+    j.record(_order("GS", "buy", 100), _fill(), run_date="d1")
+    j.record(_order("MS", "sell", 50), _fill(), run_date="d1")
+    j.record(_order("KO", "buy", 7), _fill(), run_date="d1")
+    coids = [t["client_order_id"] for t in j.all_trades()]
+    gs, ms, ko = coids
+
+    broker = FakeBroker({
+        gs: {"status": "filled", "filled_qty": 100.0, "filled_avg_price": 11.0, "filled_at": "t1", "fees": 0.0},
+        ms: {"status": "partially_filled", "filled_qty": 20.0, "filled_avg_price": 20.0, "filled_at": "t2", "fees": None},
+        ko: {"status": "new", "filled_qty": 0.0, "filled_avg_price": None, "filled_at": None, "fees": None},
+    })
+    res = j.reconcile(broker)
+    rows = {t["ticker"]: t for t in j.all_trades()}
+    ok = (res == {"checked": 3, "updated": 3}
+          and rows["GS"]["status"] == "filled" and rows["GS"]["filled_avg_price"] == 11.0
+          and rows["MS"]["status"] == "partially_filled" and rows["MS"]["filled_qty"] == 20.0
+          and rows["KO"]["status"] == "new" and rows["KO"]["filled_avg_price"] is None
+          and all(rows[t]["last_reconciled_at"] for t in ("GS", "MS", "KO")))
+    check("reconcile_fill_partial_pending", ok, f"res={res}")
+
+
+def test_reconcile_idempotent_skips_terminal():
+    j = _journal()
+    j.record(_order("GS", "buy", 100), _fill(), run_date="d1")
+    gs = _coid(j)
+    broker = FakeBroker({gs: {"status": "filled", "filled_qty": 100.0, "filled_avg_price": 11.0,
+                              "filled_at": "t1", "fees": 0.0}})
+    j.reconcile(broker)                 # → filled (terminal)
+    first_calls = len(broker.calls)
+    j.reconcile(broker)                 # second pass must skip the terminal order
+    ok = first_calls == 1 and len(broker.calls) == 1 and j.all_trades()[0]["status"] == "filled"
+    check("reconcile_idempotent_skips_terminal", ok, f"calls={broker.calls}")
+
+
+def test_reconcile_unknown_never_overwrites():
+    j = _journal()
+    j.record(_order("GS", "buy", 100), _fill(), run_date="d1")
+    gs = _coid(j)
+    broker = FakeBroker({})              # everything → 'unknown'
+    res = j.reconcile(broker)
+    row = j.all_trades()[0]
+    # intent preserved; no execution data fabricated
+    ok = (res["updated"] == 0 and row["status"] == "accepted"
+          and row["filled_avg_price"] is None and row["filled_qty"] is None
+          and gs in broker.calls)       # it was queried, but the answer was ignored
+    check("reconcile_unknown_never_overwrites", ok, f"status={row['status']} res={res}")
+
+
 if __name__ == "__main__":
     test_journal_writes_n_and_idempotent()
     test_round_trip_realized_pnl()
@@ -300,6 +389,10 @@ if __name__ == "__main__":
     test_equity_snapshot_and_curve()
     test_performance_report_json()
     test_format_report_summary()
+    test_migration_adds_execution_columns()
+    test_reconcile_fill_partial_pending()
+    test_reconcile_idempotent_skips_terminal()
+    test_reconcile_unknown_never_overwrites()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
