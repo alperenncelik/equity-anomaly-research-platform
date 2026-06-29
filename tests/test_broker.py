@@ -54,12 +54,13 @@ def test_ibkr_stub_raises_never_fabricates():
     raised = 0
     for call in (lambda: ib.submit_orders([]), ib.get_account_equity, ib.get_positions,
                  ib.cancel_all_orders, lambda: ib.close_position("X"),
-                 ib.liquidate_all, ib.get_portfolio_history):
+                 ib.liquidate_all, ib.get_portfolio_history,
+                 lambda: ib.get_order_status("coid")):
         try:
             call()
         except NotImplementedError:
             raised += 1
-    check("ibkr_stub_raises_never_fabricates", conforms and raised == 7, f"raised={raised}/7")
+    check("ibkr_stub_raises_never_fabricates", conforms and raised == 8, f"raised={raised}/8")
 
 
 def test_unknown_broker_fails_fast():
@@ -71,11 +72,57 @@ def test_unknown_broker_fails_fast():
     check("unknown_broker_fails_fast", ok)
 
 
+def test_get_order_status_in_protocol_and_fake():
+    # A fake broker exposing get_order_status conforms to the (extended) Protocol.
+    class FakeBroker:
+        name = "fake"
+        def submit_orders(self, orders): return []
+        def get_account_equity(self): return 0.0
+        def get_positions(self): return []
+        def cancel_all_orders(self): return 0
+        def close_position(self, symbol): return None
+        def liquidate_all(self): return 0
+        def get_portfolio_history(self): return None
+        def get_order_status(self, client_order_id):
+            return {"status": "filled", "filled_qty": 10.0, "filled_avg_price": 12.5,
+                    "filled_at": "2026-06-29T15:00:00", "fees": None}
+    fb = FakeBroker()
+    s = fb.get_order_status("coid-1")
+    ok = (isinstance(fb, Broker) and s["status"] == "filled"
+          and s["filled_qty"] == 10.0 and s["filled_avg_price"] == 12.5)
+    check("get_order_status_in_protocol_and_fake", ok, f"status={s}")
+
+
+def test_alpaca_map_order_native_and_no_fabrication():
+    from types import SimpleNamespace
+
+    from connectors.alpaca_connector import _map_order
+
+    class Status:  # mimics OrderStatus.FILLED
+        value = "filled"
+    order = SimpleNamespace(
+        status=Status(), filled_qty="10", filled_avg_price="12.5",
+        filled_at=SimpleNamespace(isoformat=lambda: "2026-06-29T15:00:00Z"),
+        # no `commission` attribute → fees must be None, not fabricated
+    )
+    m = _map_order(order)
+    ok = (m["status"] == "filled" and type(m["filled_qty"]) is float and m["filled_qty"] == 10.0
+          and type(m["filled_avg_price"]) is float and m["filled_avg_price"] == 12.5
+          and m["filled_at"] == "2026-06-29T15:00:00Z" and m["fees"] is None)
+    # a pending order with no fill → zero qty, None price (not invented)
+    pend = _map_order(SimpleNamespace(status="OrderStatus.NEW", filled_qty="0",
+                                      filled_avg_price=None, filled_at=None))
+    ok = ok and pend["status"] == "new" and pend["filled_qty"] == 0.0 and pend["filled_avg_price"] is None
+    check("alpaca_map_order_native_and_no_fabrication", ok, f"filled={m} pending={pend}")
+
+
 if __name__ == "__main__":
     test_default_is_alpaca_and_conforms()
     test_alpaca_delegates_to_connector()
     test_ibkr_stub_raises_never_fabricates()
     test_unknown_broker_fails_fast()
+    test_get_order_status_in_protocol_and_fake()
+    test_alpaca_map_order_native_and_no_fabrication()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)

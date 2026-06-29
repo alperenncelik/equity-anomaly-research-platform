@@ -34,6 +34,9 @@ class AlpacaBroker:
     def liquidate_all(self) -> int:
         return _ac.liquidate_all_positions()
 
+    def get_order_status(self, client_order_id: str) -> dict:
+        return _ac.get_order_status(client_order_id)
+
     def get_portfolio_history(self) -> Optional[list]:
         # Not implemented against the Alpaca portfolio-history endpoint yet;
         # returning None makes the analytics layer fall back to the journal's

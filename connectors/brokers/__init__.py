@@ -31,6 +31,16 @@ class Broker(Protocol):
     def liquidate_all(self) -> int: ...
     def get_portfolio_history(self) -> Optional[list]: ...
 
+    def get_order_status(self, client_order_id: str) -> dict:
+        """Current broker-side state of a submitted order, keyed by its
+        client_order_id. Returns a dict with native-float / JSON-safe values:
+            {status, filled_qty, filled_avg_price, filled_at, fees}
+        status is a lowercase string (e.g. "filled", "partially_filled", "new",
+        "canceled", "rejected", or "unknown" if it can't be resolved). Never
+        fabricates fills — unknown/unavailable is reported as such.
+        """
+        ...
+
 
 def _make(name: str) -> Broker:
     name = (name or "alpaca").lower()

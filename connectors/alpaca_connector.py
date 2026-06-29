@@ -176,6 +176,56 @@ def close_position(symbol: str) -> None:
     _trading().close_position(symbol)
 
 
+# ── Order status (fill reconciliation) ────────────────────────────────────────
+
+def _to_float_or_none(value):
+    """Native float, or None for None / unparseable / non-finite."""
+    if value is None:
+        return None
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return None
+    return v if v == v and v not in (float("inf"), float("-inf")) else None
+
+
+def _iso_or_none(value):
+    if value is None:
+        return None
+    iso = getattr(value, "isoformat", None)
+    return iso() if callable(iso) else str(value)
+
+
+def _map_order(order) -> dict:
+    """Map an alpaca-py Order object to the broker-neutral status dict.
+    Pure (takes any object with the expected attributes) → unit-testable."""
+    raw_status = getattr(order, "status", "")
+    # OrderStatus.FILLED / "filled" / enum.value → "filled"
+    status = str(getattr(raw_status, "value", raw_status)).split(".")[-1].lower() or "unknown"
+    return {
+        "status": status,
+        "filled_qty": _to_float_or_none(getattr(order, "filled_qty", 0)) or 0.0,
+        "filled_avg_price": _to_float_or_none(getattr(order, "filled_avg_price", None)),
+        "filled_at": _iso_or_none(getattr(order, "filled_at", None)),
+        # Alpaca's Order model does not expose per-order fees; report None rather
+        # than fabricate (equities are commission-free; use the activities API
+        # for true fees if ever needed).
+        "fees": _to_float_or_none(getattr(order, "commission", None)),
+    }
+
+
+def get_order_status(client_order_id: str) -> dict:
+    """Look up an order by client_order_id and return its mapped status dict.
+    On any lookup failure returns a structured 'unknown' (never fabricated)."""
+    try:
+        order = _trading().get_order_by_client_id(client_order_id)
+    except Exception as e:
+        log.warning("[alpaca] get_order_status(%s) failed: %s", client_order_id, e)
+        return {"status": "unknown", "filled_qty": 0.0, "filled_avg_price": None,
+                "filled_at": None, "fees": None}
+    return _map_order(order)
+
+
 # ── Market data ───────────────────────────────────────────────────────────────
 
 def get_last_price(ticker: str) -> float | None:

@@ -47,5 +47,8 @@ class IBKRBroker:
     def liquidate_all(self) -> int:
         raise NotImplementedError(_MSG)
 
+    def get_order_status(self, client_order_id: str) -> dict:
+        raise NotImplementedError(_MSG)
+
     def get_portfolio_history(self) -> Optional[list]:
         raise NotImplementedError(_MSG)
