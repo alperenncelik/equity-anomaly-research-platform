@@ -33,10 +33,10 @@ def test_defaults_match_prior():
     rl = RiskLimits.from_env()
     dl = DataLayerConfig.from_env()
     ok = (rl.gross_exposure_limit == 1.50 and rl.single_position_limit == 0.10
-          and rl.max_positions_per_strategy == 3 and rl.returns_lookback == 252
+          and rl.max_positions_per_strategy == 10 and rl.returns_lookback == 252
           and rl.correlation_enabled is False
           and dl.ttl_closes == 300.0 and dl.rate_polygon == 5)
-    check("defaults_match_prior", ok, f"gross={rl.gross_exposure_limit} ttl_closes={dl.ttl_closes}")
+    check("settings_defaults", ok, f"max_pos={rl.max_positions_per_strategy} gross={rl.gross_exposure_limit}")
 
 
 def test_env_override_flows_through():

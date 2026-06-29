@@ -42,13 +42,39 @@ from graph.state import PairsSignal
 
 log = logging.getLogger(__name__)
 
-# ── Universe — customise as needed ───────────────────────────────────────────
+# ── Universe — ~20 economically-sensible, SAME-SECTOR pairs ───────────────────
+# Pairs are chosen within an industry so the two legs share common factor risk
+# (the precondition for a stationary spread). Liquid US large-caps; every ticker
+# is classified in risk/sectors.py so sector-exposure limits apply. See
+# docs/parameter_rationale.md (T3) for the selection rationale.
 CANDIDATE_PAIRS: list[tuple[str, str]] = [
-    ("GS",  "MS"),
-    ("JPM", "BAC"),
-    ("XOM", "CVX"),
-    ("NVDA","AMD"),
-    ("KO",  "PEP"),
+    # Financials
+    ("GS", "MS"),     # investment banks
+    ("JPM", "BAC"),   # money-center banks
+    ("C", "WFC"),     # money-center banks
+    ("USB", "PNC"),   # regional banks
+    # Energy
+    ("XOM", "CVX"),   # integrated majors
+    ("COP", "EOG"),   # exploration & production
+    ("SLB", "HAL"),   # oilfield services
+    # Technology
+    ("NVDA", "AMD"),  # semiconductors
+    ("AAPL", "MSFT"), # mega-cap tech
+    ("AVGO", "QCOM"), # semiconductors
+    ("ADBE", "CRM"),  # application software
+    # Consumer Staples
+    ("KO", "PEP"),    # beverages
+    ("PG", "CL"),     # household products
+    ("WMT", "COST"),  # staples retail
+    # Communication Services
+    ("GOOGL", "META"),# interactive media
+    ("VZ", "T"),      # telecom
+    # Health Care
+    ("PFE", "MRK"),   # pharma
+    ("ABBV", "BMY"),  # pharma
+    # Consumer Discretionary
+    ("HD", "LOW"),    # home-improvement retail
+    ("MCD", "SBUX"),  # restaurants
 ]
 
 # ── Risk overlay multipliers per regime ──────────────────────────────────────

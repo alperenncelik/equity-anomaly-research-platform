@@ -38,7 +38,10 @@ class Settings(BaseSettings):
     risk_gross_exposure_limit: float = 1.50
     risk_net_exposure_limit: float = 1.00
     risk_single_position_limit: float = 0.10
-    risk_max_positions_per_strategy: int = 3
+    # Diversification: 3 forced a toy, concentrated book. 10 lets pairs/PEAD hold
+    # a diversified set of smaller positions; single-position + gross/net caps
+    # still bind. A two-leg pair counts as ONE position toward this cap.
+    risk_max_positions_per_strategy: int = 10
     risk_var_limit_pct: float = 0.02
     risk_volatility_lookback: int = 20
     risk_returns_lookback: int = 252

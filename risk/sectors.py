@@ -22,19 +22,28 @@ UNKNOWN = "Unknown"
 SECTOR_MAP: dict[str, str] = {
     # Financials
     "GS": "Financials", "MS": "Financials", "JPM": "Financials", "BAC": "Financials",
-    "C": "Financials", "WFC": "Financials",
+    "C": "Financials", "WFC": "Financials", "USB": "Financials", "PNC": "Financials",
     # Energy
-    "XOM": "Energy", "CVX": "Energy", "COP": "Energy",
+    "XOM": "Energy", "CVX": "Energy", "COP": "Energy", "EOG": "Energy",
+    "SLB": "Energy", "HAL": "Energy",
     # Technology
     "NVDA": "Technology", "AMD": "Technology", "AAPL": "Technology",
     "MSFT": "Technology", "INTC": "Technology", "AVGO": "Technology",
+    "QCOM": "Technology", "ADBE": "Technology", "CRM": "Technology",
     # Consumer Staples
     "KO": "Consumer Staples", "PEP": "Consumer Staples", "PG": "Consumer Staples",
+    "CL": "Consumer Staples", "WMT": "Consumer Staples", "COST": "Consumer Staples",
     # Communication Services
     "META": "Communication Services", "GOOGL": "Communication Services",
     "GOOG": "Communication Services", "NFLX": "Communication Services",
+    "VZ": "Communication Services", "T": "Communication Services",
+    # Health Care
+    "PFE": "Health Care", "MRK": "Health Care", "ABBV": "Health Care",
+    "BMY": "Health Care", "UNH": "Health Care", "CVS": "Health Care",
     # Consumer Discretionary
     "AMZN": "Consumer Discretionary", "TSLA": "Consumer Discretionary",
+    "HD": "Consumer Discretionary", "LOW": "Consumer Discretionary",
+    "MCD": "Consumer Discretionary", "SBUX": "Consumer Discretionary",
 }
 
 

@@ -12,6 +12,8 @@ default for the fund's stance). All values remain env-overridable
 | Pairs formation window | 60 d | 252 d (`PAIRS_FORMATION_DAYS`) | correction | T2 below (Gatev 2006) |
 | Pairs z-score window | (= formation) | 60 d (`PAIRS_ZSCORE_DAYS`) | posture | T2 below |
 | Pairs min observations | 30 | 200 (`PAIRS_MIN_OBSERVATIONS`) | correction | T2 below |
+| Max positions / strategy | 3 | 10 (`RISK_MAX_POSITIONS_PER_STRATEGY`) | posture | T3 below |
+| Pairs universe | 5 pairs | 20 same-sector pairs | posture | T3 below |
 
 ---
 
@@ -65,3 +67,26 @@ returned a full 252 closes for AAPL/GS/XOM on the current plan — enough for th
 **Source:** Gatev, Goetzmann & Rouwenhorst, "Pairs Trading: Performance of a
 Relative-Value Arbitrage Rule," Review of Financial Studies 19(3), 2006 (12-month
 formation period).
+
+## T3 — Diversification (posture)
+
+**Old:** `max_positions_per_strategy = 3` forced a toy, highly concentrated book,
+and `CANDIDATE_PAIRS` held only 5 pairs.
+
+**New:**
+- `RISK_MAX_POSITIONS_PER_STRATEGY = 10` (a two-leg pair counts as one position).
+  This lets the book hold a diversified set of smaller positions; the single-
+  position cap (10%) and gross/net caps still bind (e.g. ~10 pairs → ~20 legs at
+  ≤6% each ≈ ≤120% gross, under the 150% gross cap).
+- `CANDIDATE_PAIRS` expanded to **20 same-sector pairs** across Financials,
+  Energy, Technology, Consumer Staples, Communication Services, Health Care and
+  Consumer Discretionary. Same-sector is deliberate: both legs share common
+  factor risk, the precondition for a stationary spread. All tickers are
+  classified in `risk/sectors.py` so sector-exposure limits apply.
+
+Pairs: GS/MS, JPM/BAC, C/WFC, USB/PNC (Financials); XOM/CVX, COP/EOG, SLB/HAL
+(Energy); NVDA/AMD, AAPL/MSFT, AVGO/QCOM, ADBE/CRM (Technology); KO/PEP, PG/CL,
+WMT/COST (Consumer Staples); GOOGL/META, VZ/T (Communication Services); PFE/MRK,
+ABBV/BMY (Health Care); HD/LOW, MCD/SBUX (Consumer Discretionary).
+
+**Kind:** posture (diversification stance), not a correctness fix.
