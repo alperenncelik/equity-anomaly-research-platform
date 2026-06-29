@@ -48,6 +48,12 @@ CREATE TABLE IF NOT EXISTS trades (
     status           TEXT,                    -- accepted | filled | rejected
     regime           TEXT
 );
+
+CREATE TABLE IF NOT EXISTS equity_snapshots (
+    as_of   TEXT PRIMARY KEY,    -- ISO date (one snapshot per day)
+    equity  REAL NOT NULL,
+    ts      TEXT NOT NULL        -- UTC ISO timestamp recorded
+);
 """
 
 
@@ -149,6 +155,29 @@ class TradeJournal:
                 "qty": _f(net), "avg_price": _f(avg),
             })
         return out
+
+    # ── Equity snapshots (fallback equity-curve source) ───────────────────────
+    def record_equity(self, equity, as_of: str | None = None) -> None:
+        """Persist a daily account-equity snapshot (idempotent per date —
+        re-recording the same day overwrites it)."""
+        eq = _f(equity)
+        if eq is None:
+            return
+        day = as_of or datetime.now(timezone.utc).date().isoformat()
+        with self._lock:
+            self._conn.execute(
+                "INSERT OR REPLACE INTO equity_snapshots (as_of, equity, ts) VALUES (?,?,?)",
+                (day, eq, _utc_now()),
+            )
+            self._conn.commit()
+
+    def equity_curve(self) -> list[dict]:
+        """Daily equity snapshots ordered by date: [{as_of, equity}, ...]."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT as_of, equity FROM equity_snapshots ORDER BY as_of"
+            ).fetchall()
+        return [{"as_of": r["as_of"], "equity": _f(r["equity"])} for r in rows]
 
     # ── internals ─────────────────────────────────────────────────────────────
     def _grouped_priced_trades(self) -> dict:

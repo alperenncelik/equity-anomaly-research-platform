@@ -11,8 +11,11 @@ import tempfile
 
 import numpy as np
 
+import json
+
 from analytics.trade_journal import TradeJournal
 from analytics import metrics as M
+from analytics import performance as P
 
 results: list[tuple[str, bool]] = []
 
@@ -173,6 +176,90 @@ def test_metrics_nan_safe():
     check("metrics_nan_safe", ok, f"sharpe={sh} sortino={so} vol={vol} tr_zero={tr_zero}")
 
 
+# ── Benchmark comparison: hand-verifiable beta/alpha ──────────────────────────
+def test_benchmark_comparison_math():
+    os.environ["ANALYTICS_MIN_OBS"] = "5"
+    os.environ["ANALYTICS_RF_ANNUAL"] = "0.0"
+    rb = np.array([0.01, -0.02, 0.03, -0.01, 0.02, 0.0, 0.015, -0.005])
+    r = 2.0 * rb                                  # perfectly leveraged → beta=2, alpha=0
+    bc = P.benchmark_comparison(r, rb)
+    expected_ir = float(np.mean(r - rb) / np.std(r - rb, ddof=1) * math.sqrt(252))
+    ok = (abs(bc["beta"] - 2.0) < 1e-9
+          and abs(bc["alpha"] - 0.0) < 1e-9
+          and abs(bc["information_ratio"] - expected_ir) < 1e-6
+          and all(v is None or type(v) is float for v in bc.values()))
+    os.environ["ANALYTICS_MIN_OBS"] = "20"
+    check("benchmark_comparison_math", ok, f"beta={bc['beta']:.3f} alpha={bc['alpha']:.2e} ir={bc['information_ratio']:.3f}")
+
+
+def test_benchmark_short_history_none():
+    os.environ["ANALYTICS_MIN_OBS"] = "20"
+    bc = P.benchmark_comparison([0.01, -0.01, 0.02], [0.01, 0.0, 0.01])
+    check("benchmark_short_history_none", all(v is None for v in bc.values()), f"{bc}")
+
+
+# ── Attribution sums to total realized P&L ────────────────────────────────────
+def test_attribution_sums_to_total():
+    j = _journal()
+    # pairs: +200 ; pead: -50
+    j.record(_order("GS", "buy", 100, "pairs:GS-MS"), _fill(10.0), run_date="d1")
+    j.record(_order("GS", "sell", 100, "pairs:GS-MS"), _fill(12.0), run_date="d1")
+    j.record(_order("NVDA", "buy", 50, "pead"), _fill(20.0), run_date="d1")
+    j.record(_order("NVDA", "sell", 50, "pead"), _fill(19.0), run_date="d1")
+
+    attr = P.strategy_attribution(j)
+    parts = sum(v["realized_pnl"] for v in attr["by_strategy"].values())
+    total = attr["total_realized_pnl"]
+    shares_ok = abs(attr["by_strategy"]["pairs"]["realized_pnl"] - 200.0) < 1e-9 \
+        and abs(attr["by_strategy"]["pead"]["realized_pnl"] - (-50.0)) < 1e-9
+    sums_ok = abs(parts - total) < 1e-9 and abs(total - 150.0) < 1e-9
+    check("attribution_sums_to_total", shares_ok and sums_ok,
+          f"by_strategy={attr['by_strategy']} total={total}")
+
+
+# ── Equity snapshots persist + curve ordered ──────────────────────────────────
+def test_equity_snapshot_and_curve():
+    j = _journal()
+    for i in range(1, 6):
+        j.record_equity(100000 + i * 100, as_of=f"2026-06-{i:02d}")
+    j.record_equity(999999, as_of="2026-06-03")   # idempotent overwrite for that day
+    curve = j.equity_curve()
+    vals = P.get_equity_curve(j)
+    ok = (len(curve) == 5 and curve[0]["as_of"] == "2026-06-01"
+          and curve[2]["equity"] == 999999.0 and vals == [c["equity"] for c in curve])
+    check("equity_snapshot_and_curve", ok, f"n={len(curve)} day3={curve[2]['equity']}")
+
+
+# ── Full report: JSON-serializable, headline keys present ──────────────────────
+def test_performance_report_json():
+    os.environ["ANALYTICS_MIN_OBS"] = "5"
+    os.environ["ANALYTICS_RF_ANNUAL"] = "0.0"
+
+    class FakeMD:
+        def get_closes(self, ticker, lookback_days=60):
+            return [400.0 + 0.3 * i + (i % 3) for i in range(lookback_days)]
+
+    j = _journal()
+    for i in range(1, 30):                         # 29 snapshots → 28 returns
+        j.record_equity(100000 * (1.001 ** i) + (i % 2) * 50, as_of=f"2026-06-{i:02d}")
+    j.record(_order("GS", "buy", 100, "pairs:GS-MS"), _fill(10.0), run_date="d1")
+    j.record(_order("GS", "sell", 100, "pairs:GS-MS"), _fill(11.0), run_date="d1")
+
+    report = P.PerformanceReport(journal=j, market_data=FakeMD()).build()
+    headline_present = all(k in report for k in P.PerformanceReport.HEADLINE)
+    json_ok = True
+    try:
+        json.dumps(report)                         # must be JSON-serializable (no numpy/NaN)
+    except (TypeError, ValueError):
+        json_ok = False
+    types_ok = all(report[k] is None or type(report[k]) is float for k in P.PerformanceReport.HEADLINE)
+    benchmark_ok = report["beta"] is not None      # FakeMD provides enough history
+    os.environ["ANALYTICS_MIN_OBS"] = "20"
+    check("performance_report_json",
+          headline_present and json_ok and types_ok and benchmark_ok,
+          f"json_ok={json_ok} beta={report['beta']} sharpe={report['sharpe']}")
+
+
 if __name__ == "__main__":
     test_journal_writes_n_and_idempotent()
     test_round_trip_realized_pnl()
@@ -182,6 +269,11 @@ if __name__ == "__main__":
     test_metrics_sharpe_sign_and_min_obs()
     test_metrics_trade_stats()
     test_metrics_nan_safe()
+    test_benchmark_comparison_math()
+    test_benchmark_short_history_none()
+    test_attribution_sums_to_total()
+    test_equity_snapshot_and_curve()
+    test_performance_report_json()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
