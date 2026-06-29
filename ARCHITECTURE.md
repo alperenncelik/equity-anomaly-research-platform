@@ -1,0 +1,77 @@
+# Architecture
+
+## Design principles
+
+1. **Deterministic core, reasoning at the edge.** All numbers (signals, sizing
+   for pairs, risk metrics) are computed by pure code. The LLM only *reasons*
+   over a precomputed `FeatureSet` — selecting/justifying within hard caps — and
+   *explains* risk violations. It never produces a number used for sizing or risk.
+2. **Everything pluggable is a registered provider/adapter.** Data providers,
+   feature providers, brokers, and agents each sit behind an interface + registry
+   and are selected by config. Adding an integration = implement + register +
+   set an env flag (see `docs/cookbooks.md`).
+3. **No fabrication.** Unimplemented sources expose the interface and report
+   *unavailable*; they never return fake values.
+4. **JSON / checkpoint safe.** Every value written to graph state is a native
+   Python float (numpy scalars break the Redis checkpoint serializer); undefined
+   metrics are `None`, never NaN/inf.
+5. **Additive evolution.** New capabilities are new modules/adapters; existing
+   behavior and tests are preserved.
+
+## Pipeline (graph/)
+
+LangGraph state machine, checkpointed to Redis Stack, with a human interrupt:
+
+```
+research_node → strategies_node → portfolio_node → risk_node
+   → (risk passed?) → human_gate_node [INTERRUPT] → (approved?) → execute_node
+   else → END                                      else → END
+```
+
+- **research_node** → `agents/research_agent` (LLM briefing; reasons over a
+  FeatureSet when one is available).
+- **strategies_node** → `strategies/` pure quant (pairs, pead, macro), all fed by
+  one injected `MarketDataService`.
+- **portfolio_node** → `agents/portfolio_agent`: deterministic two-leg pair
+  sizing + LLM-reasoned PEAD sizing within caps (deterministic fallback).
+- **risk_node** → `risk/rule_engine` (hard rules; LLM only explains breaches).
+- **human_gate_node** → Telegram ✅/❌; the graph pauses here.
+- **execute_node** → compliance check → `connectors/order_builder` → `get_broker()`
+  → trade journal.
+
+State schema: `graph/state.py` (TypedDicts). Topology: `graph/pipeline.py`.
+
+## Subsystems
+
+| Subsystem | Module | Doc |
+|-----------|--------|-----|
+| Data layer (cache, rate-limit, providers) | `connectors/market_data.py`, `connectors/{polygon,eodhd,fred}_connector.py`, `connectors/cache.py`, `connectors/rate_limiter.py` | [data](docs/data-layer.md) |
+| Strategies | `strategies/` | see code docstrings |
+| AI reasoning layer | `ai/features.py`, `ai/providers/` | [ai](docs/ai-layer.md) |
+| Agents | `agents/` | — |
+| Risk | `risk/rule_engine.py`, `risk/config.py`, `risk/{sectors,sizing,live_monitor}.py` | [risk](docs/risk-management.md) |
+| Brokers | `connectors/brokers/` | [brokers](docs/brokers.md) |
+| Analytics | `analytics/` | [analytics](docs/analytics.md) |
+| Config & logging | `config/settings.py`, `config/logging_setup.py` | [env](docs/ENVIRONMENT.md) |
+
+## Data flow (one trading day)
+
+1. **06:00** scheduler pulls equity from the broker, runs the graph to the human
+   gate, checkpoints to Redis.
+2. **08:30** scheduler reads the checkpoint and sends the briefing + risk summary
+   + ✅/❌ to Telegram.
+3. Trader taps a button → bot calls `graph.update_state(approved=...)` → graph
+   resumes from the gate.
+4. **execute_node** submits via the broker and records each order in the journal.
+5. **15:30** scheduler snapshots equity and sends the daily performance report.
+6. **Every 60s** (market hours) the live risk monitor checks intraday drawdown
+   and per-position stops.
+
+## Dependency injection
+
+- `MarketDataService` is injected into strategies (param with shared-singleton
+  default); providers are injected into the service.
+- `get_broker()`, `get_risk_limits()`, `get_settings()`, `get_journal()`,
+  `get_feature_registry()` are documented singletons resolved from config.
+- Tests inject fakes (fake market data, counting brokers/providers, temp journal
+  DBs) — no network, fully deterministic.

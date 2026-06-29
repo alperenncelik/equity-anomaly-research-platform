@@ -1,92 +1,141 @@
-# AI-Powered Hedge Fund — Project Structure
+# AI-Powered Hedge Fund
+
+A systematic, paper-first quantitative trading platform: deterministic quant
+strategies feed an LLM **reasoning** layer (which selects/justifies but never
+invents numbers), a hard **risk** engine validates every proposal, a human
+approves via Telegram, and orders route through a pluggable **broker**. Every
+fill is journaled and performance is reported daily.
+
+> Status: paper-trading / research. Live trading requires real credentials, a
+> market session, and the runbook below. Nothing here is investment advice.
+
+---
+
+## Overview
 
 ```
-hedge_fund/
-├── .env.example              # API keys template
-├── requirements.txt
-├── scheduler.py              # Entry point — APScheduler + live risk loop
-│
-├── graph/
-│   ├── state.py              # HedgeFundState TypedDict + sub-types
-│   ├── pipeline.py           # LangGraph graph definition
-│   └── nodes.py              # One function per node
-│
-├── strategies/               # Pure Python — NO LLM
-│   ├── pairs_trading.py      # Engle-Granger + Kalman
-│   ├── pead_strategy.py      # Earnings surprise + FinBERT
-│   └── macro_regime.py       # VIX + yield curve + PMI → regime
-│
-├── agents/                   # LLM wrappers (DeepSeek API / local Spark)
-│   ├── llm_client.py         # Shared OpenAI-compatible client + backend registry
-│   ├── research_agent.py     # Qwen 72B / DeepSeek → market briefing
-│   ├── portfolio_agent.py    # DeepSeek R1 671B → position sizing (+ fallback)
-│   └── compliance_agent.py   # Qwen 72B → pre-trade check
-│
-├── connectors/               # External services
-│   ├── alpaca_connector.py   # Broker (alpaca-py) — paper + live
-│   ├── telegram_connector.py # Human gate + notifications
-│   ├── polygon_connector.py  # Market data (prices + news)
-│   └── order_builder.py      # PortfolioSignal → Order (size → shares)
-│
-└── risk/
-    ├── rule_engine.py        # Hard limits — NO LLM
-    ├── explainer.py          # R1 Distill 14B → explain violations (explain only)
-    └── live_monitor.py       # Async 60s loop, drawdown + stop-loss
+research → strategies → portfolio → risk → human-gate [interrupt] → execute
+ (LLM)     (pure quant)   (LLM+det)  (rules)   (Telegram ✅/❌)      (broker)
 ```
 
-## Quick start (API-only mode, no Spark hardware)
+- **Strategies (pure Python, no LLM):** statistical-arbitrage pairs trading
+  (cointegration + hedge ratio), PEAD (earnings + revenue surprise + fundamental
+  filters), macro-regime overlay.
+- **AI layer (reasoning, not computation):** agents consume a typed, precomputed
+  `FeatureSet`; figures are authoritative. Pairs are sized deterministically;
+  PEAD sizing is LLM-reasoned within hard caps with a deterministic fallback.
+- **Risk (hard rules, no LLM):** covariance VaR (EWMA + Ledoit-Wolf), realized
+  max-drawdown, gross/net/sector/pair exposure, correlation concentration.
+- **Execution:** broker abstraction (`alpaca` default, `ibkr` stub) behind one
+  interface; human approval gate; append-only SQLite trade journal.
+- **Analytics:** FIFO round-trip P&L, performance metrics, SPY benchmark
+  comparison, strategy attribution, daily Telegram report.
+
+See **[ARCHITECTURE.md](ARCHITECTURE.md)** for the full picture.
+
+---
+
+## Quickstart (API-only, paper)
 
 ```bash
-# 1. Clone + install
-pip install -r requirements.txt
+# 1. Install
+python -m venv venv && source venv/bin/activate
+make install-dev                       # runtime + dev deps
 
-# 2. Config
-cp .env.example .env
-# Fill in: DEEPSEEK_API_KEY, ALPACA_API_KEY+SECRET, POLYGON_API_KEY,
-#          FRED_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
+# 2. Configure
+cp .env.example .env                    # then fill in keys (see docs/ENVIRONMENT.md)
 
-# 3. Start Redis Stack (RediSearch is required by the checkpointer)
+# 3. Redis Stack (the checkpointer needs RediSearch, not plain Redis)
 docker run -d -p 6379:6379 --name hedge-redis redis/redis-stack-server:latest
 
-# 4. Run
-python scheduler.py
+# 4. Verify
+make test                               # offline suite (no network)
+make test-live                          # optional: real connectivity check
+
+# 5. Run
+make run                                # starts the scheduler (entrypoint)
 ```
 
-## What's implemented
+Common tasks: `make lint`, `make format`, `make test`, `make run` (see `make help`).
 
-All modules are written and import cleanly. Logic verified with offline tests
-(macro classification, risk engine pass/fail, portfolio fallback + JSON parse,
-compliance guards, and a full graph topology test covering interrupt → approve →
-execute and the rejection path).
+---
 
-- ✅ State schema (all TypedDicts)
-- ✅ Graph topology (all edges + conditional routing) — tested end to end
-- ✅ Redis checkpoint (crash recovery) — requires Redis **Stack**, not plain Redis
-- ✅ Human gate (interrupt_before + Telegram callbacks) — tested
-- ✅ APScheduler (06:00 / 08:30 / 12:00 / 15:30) + Telegram bot polling + session reset
-- ✅ Risk rule engine (VaR + gross exposure + per-position + per-strategy limits)
-- ✅ Live risk monitor (intraday drawdown + per-position stop-loss, 60s loop)
-- ✅ Macro regime classification (FRED API)
-- ✅ Pairs trading (Engle-Granger + Kalman z-score, wired to Polygon)
-- ✅ PEAD (EODHD earnings calendar + FinBERT sentiment)
-- ✅ Research / Portfolio / Compliance agents (DeepSeek API, swap to local Spark via env)
-- ✅ Portfolio agent with deterministic equal-weight fallback on LLM failure
-- ✅ Alpaca connector (alpaca-py — the current SDK; legacy alpaca-trade-api removed)
+## Architecture (at a glance)
 
-## What still needs real-world wiring before live use
+```
+            ┌──────────────────── scheduler.py (APScheduler) ────────────────────┐
+            │  06:00 pipeline → 08:30 approval → 12:00 review → 15:30 close+report │
+            │  + live risk monitor (60s)                                          │
+            └─────────────────────────────────────────────────────────────────────┘
+                         │
+   graph/ (LangGraph) ── research ─ strategies ─ portfolio ─ risk ─ [human gate] ─ execute
+                              │          │            │         │                      │
+   ai/ (FeatureSet) ─────────┘          │            │         │                      │
+   strategies/ (pure quant) ────────────┘            │         │                      │
+   agents/ (LLM reasoning) ──────────────────────────┘         │                      │
+   risk/ (rules + config) ─────────────────────────────────────┘                      │
+   connectors/brokers/ (Broker iface) ─────────────────────────────────────────────────┘
+   connectors/market_data (cache+rate-limit) · analytics/ (journal+metrics) · config/
+```
 
-These work in code but need live credentials + a market session to validate:
+Everything pluggable is a **registered provider/adapter** selected by config:
+data providers, feature providers, brokers, agents. Adding one = implement the
+interface + register + set an env flag. See **[docs/cookbooks.md](docs/cookbooks.md)**.
 
-1. Earnings call transcript fetch for FinBERT (`pead_strategy` currently passes
-   an empty snippet — sentiment defaults to 0 until a transcript source is added)
-2. VaR uses fixed per-strategy vol assumptions — swap for realized vol from
-   TimescaleDB / Polygon history once price storage is running
-3. First full paper-trading session to confirm Alpaca order round-trip + fills
-4. Local Spark endpoints (Qwen / R1) — currently all LLM calls route to DeepSeek;
-   flip the `*_BACKEND` constants when the hardware is online
+---
+
+## Paper → live runbook
+
+1. **Stay on paper first.** `ALPACA_PAPER=true`, `BROKER=alpaca`. Run for several
+   sessions; confirm the daily report and the trade journal look right.
+2. **Tighten risk** in `.env` (see [docs/risk-management.md](docs/risk-management.md)):
+   gross/net/sector/pair caps, VaR limit, max drawdown, intraday stops.
+3. **Dry-run the gate.** Confirm the 08:30 Telegram approval and ✅/❌ resume work
+   end-to-end; an unapproved run must NOT execute.
+4. **Go live deliberately.** Set `ALPACA_PAPER=false` with live keys. Start with
+   small caps. Keep intraday limits conservative.
+5. **Monitor.** Watch logs (`LOG_JSON=true` for shippers), the live risk monitor
+   alerts, and the daily performance report.
+
+## Safety notes
+
+- The risk engine is the backstop and runs on **rules, not the LLM**; the LLM
+  only explains violations. Execution is **human-gated**.
+- The AI layer never produces numbers used for sizing/risk — it reasons over
+  precomputed features. Unimplemented data sources report **unavailable**; they
+  never fabricate values.
+- Secrets live only in `.env` (gitignored). Logs redact api keys/tokens.
+- `make test` is offline and deterministic; the live suite is opt-in and sends a
+  real Telegram message.
+
+---
+
+## Repository layout
+
+| Path | What |
+|------|------|
+| `graph/` | LangGraph pipeline (state, nodes, topology) |
+| `strategies/` | pure-quant signals (pairs, pead, macro) |
+| `ai/` | FeatureSet + feature provider registry (reasoning inputs) |
+| `agents/` | LLM agents (research, portfolio, compliance) |
+| `risk/` | rule engine, limits config, live monitor, sectors, sizing |
+| `connectors/` | market data (cache/rate-limit), brokers, telegram, order builder |
+| `analytics/` | trade journal, metrics, performance report |
+| `config/` | unified settings + logging setup |
+| `tests/` | offline suites (`tests/live/` = network suites, excluded from CI) |
+| `docs/` | environment reference, subsystem docs, extensibility cookbooks |
+
+## Documentation
+
+- [ARCHITECTURE.md](ARCHITECTURE.md) — components, data flow, design principles
+- [CONTRIBUTING.md](CONTRIBUTING.md) — dev workflow, testing, conventions
+- [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) — complete env-var reference
+- [docs/cookbooks.md](docs/cookbooks.md) — add a data provider / broker / feature / agent
+- Subsystems: [data](docs/data-layer.md) · [risk](docs/risk-management.md) ·
+  [analytics](docs/analytics.md) · [ai](docs/ai-layer.md) · [brokers](docs/brokers.md)
 
 ## Dependency note
 
 `alpaca-trade-api` (legacy) pins `websockets<11`, which breaks LangGraph. This
-project uses `alpaca-py` instead. `websockets` is pinned to `>=14,<16` to satisfy
-both `langgraph-sdk` and `alpaca-py`.
+project uses `alpaca-py`; `websockets` is pinned to `>=14,<16` to satisfy both
+`langgraph-sdk` and `alpaca-py`.
