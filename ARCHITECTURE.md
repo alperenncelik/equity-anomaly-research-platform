@@ -67,6 +67,21 @@ State schema: `graph/state.py` (TypedDicts). Topology: `graph/pipeline.py`.
 6. **Every 60s** (market hours) the live risk monitor checks intraday drawdown
    and per-position stops.
 
+## Repository layout & a deliberate non-move
+
+Grouped, low-risk: `tests/` (with `tests/live/` excluded from CI), `docs/`, and
+`scripts/` (standalone operational tools like `diagnose_eodhd.py`). Core packages
+(`graph/`, `strategies/`, `ai/`, `agents/`, `risk/`, `connectors/`, `analytics/`,
+`config/`) are intentionally left in place to keep the blast radius small.
+
+**`scheduler.py` stays at the repo root by design.** It is the entrypoint and
+relies on absolute imports (`import graph`, `import connectors`, …) that resolve
+when run from the root. Moving it under `entrypoints/` would break those imports
+unless run as a module. The conservative, future-proof path (not done here to
+avoid churn) is to package the app and expose a console entrypoint or run via
+`python -m hedge_fund.scheduler`; until then, `make run` (= `python scheduler.py`)
+is the supported entrypoint.
+
 ## Dependency injection
 
 - `MarketDataService` is injected into strategies (param with shared-singleton

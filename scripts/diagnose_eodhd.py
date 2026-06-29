@@ -7,7 +7,7 @@ this project touches:
   2. /api/calendar/earnings  (what strategies/pead_strategy.py actually uses)
   3. /api/user               (your plan + remaining daily API calls)
 
-Run:  python diagnose_eodhd.py
+Run:  python scripts/diagnose_eodhd.py
 """
 import os
 from datetime import date, timedelta
