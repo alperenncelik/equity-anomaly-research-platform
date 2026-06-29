@@ -42,6 +42,17 @@ def _fill(price=None, filled=True, order_id="oid"):
     return f
 
 
+def _record_filled(j, ticker, side, qty, fill_price, strategy_tag="pead",
+                   run_date="d1", filled_qty=None, status="filled"):
+    """Record an order (intent) then reconcile an actual fill onto it — the real
+    flow round-trips now depend on (submitted price is NOT used)."""
+    j.record(_order(ticker, side, qty, strategy_tag), _fill(), run_date=run_date)
+    coid = j.all_trades()[-1]["client_order_id"]
+    j.update_fill(coid, {"status": status, "filled_qty": qty if filled_qty is None else filled_qty,
+                         "filled_avg_price": fill_price, "filled_at": "t", "fees": None})
+    return coid
+
+
 # ── Journal: N writes, then idempotent re-run ─────────────────────────────────
 def test_journal_writes_n_and_idempotent():
     j = _journal()
@@ -56,15 +67,15 @@ def test_journal_writes_n_and_idempotent():
           f"first={first} second={second} rows={n_after_second}")
 
 
-# ── Round-trip realized P&L: long + short ─────────────────────────────────────
+# ── Round-trip realized P&L: long + short (from real fills) ───────────────────
 def test_round_trip_realized_pnl():
     j = _journal()
     # long: buy 100 @10 then sell 100 @12 → +200
-    j.record(_order("GS", "buy", 100, "pead"), _fill(10.0), run_date="d1")
-    j.record(_order("GS", "sell", 100, "pead"), _fill(12.0), run_date="d1")
+    _record_filled(j, "GS", "buy", 100, 10.0)
+    _record_filled(j, "GS", "sell", 100, 12.0)
     # short: sell 50 @20 then buy 50 @18 → +100
-    j.record(_order("MS", "sell", 50, "pead"), _fill(20.0), run_date="d1")
-    j.record(_order("MS", "buy", 50, "pead"), _fill(18.0), run_date="d1")
+    _record_filled(j, "MS", "sell", 50, 20.0)
+    _record_filled(j, "MS", "buy", 50, 18.0)
 
     trips = j.closed_round_trips()
     by_ticker = {t["ticker"]: t for t in trips}
@@ -78,8 +89,8 @@ def test_round_trip_realized_pnl():
 # ── Partial close → round-trip on matched qty + open remainder ────────────────
 def test_partial_close_and_open_positions():
     j = _journal()
-    j.record(_order("KO", "buy", 100, "pead"), _fill(10.0), run_date="d1")
-    j.record(_order("KO", "sell", 40, "pead"), _fill(12.0), run_date="d1")
+    _record_filled(j, "KO", "buy", 100, 10.0)
+    _record_filled(j, "KO", "sell", 40, 12.0)
 
     trips = j.closed_round_trips()
     opens = {(o["ticker"], o["strategy"]): o for o in j.open_positions()}
@@ -201,11 +212,11 @@ def test_benchmark_short_history_none():
 # ── Attribution sums to total realized P&L ────────────────────────────────────
 def test_attribution_sums_to_total():
     j = _journal()
-    # pairs: +200 ; pead: -50
-    j.record(_order("GS", "buy", 100, "pairs:GS-MS"), _fill(10.0), run_date="d1")
-    j.record(_order("GS", "sell", 100, "pairs:GS-MS"), _fill(12.0), run_date="d1")
-    j.record(_order("NVDA", "buy", 50, "pead"), _fill(20.0), run_date="d1")
-    j.record(_order("NVDA", "sell", 50, "pead"), _fill(19.0), run_date="d1")
+    # pairs: +200 ; pead: -50 (from real fills)
+    _record_filled(j, "GS", "buy", 100, 10.0, "pairs:GS-MS")
+    _record_filled(j, "GS", "sell", 100, 12.0, "pairs:GS-MS")
+    _record_filled(j, "NVDA", "buy", 50, 20.0, "pead")
+    _record_filled(j, "NVDA", "sell", 50, 19.0, "pead")
 
     attr = P.strategy_attribution(j)
     parts = sum(v["realized_pnl"] for v in attr["by_strategy"].values())
@@ -374,6 +385,70 @@ def test_reconcile_unknown_never_overwrites():
     check("reconcile_unknown_never_overwrites", ok, f"status={row['status']} res={res}")
 
 
+# ── Realized P&L on real fills (T3) ───────────────────────────────────────────
+def test_round_trips_use_real_fill_prices_not_intent():
+    j = _journal()
+    # Submitted (intent) carries no usable price; the actual fills are 10 → 13.
+    j.record(_order("GS", "buy", 100, "pead"), _fill(price=999.0), run_date="d1")  # bogus submit price
+    buy = j.all_trades()[-1]["client_order_id"]
+    j.record(_order("GS", "sell", 100, "pead"), _fill(price=999.0), run_date="d1")
+    sell = j.all_trades()[-1]["client_order_id"]
+    j.update_fill(buy, {"status": "filled", "filled_qty": 100.0, "filled_avg_price": 10.0, "filled_at": "t1", "fees": None})
+    j.update_fill(sell, {"status": "filled", "filled_qty": 100.0, "filled_avg_price": 13.0, "filled_at": "t2", "fees": None})
+
+    trips = j.closed_round_trips()
+    # P&L = (13 - 10) * 100 = 300 from FILL prices, not the 999 submit price
+    ok = len(trips) == 1 and abs(trips[0]["pnl"] - 300.0) < 1e-9
+    check("round_trips_use_real_fill_prices_not_intent", ok,
+          f"pnl={trips[0]['pnl'] if trips else None} (expected 300 from fills)")
+
+
+def test_unfilled_orders_excluded_from_pnl():
+    j = _journal()
+    _record_filled(j, "GS", "buy", 100, 10.0)      # filled
+    _record_filled(j, "GS", "sell", 100, 12.0)     # filled → one closed round-trip
+    # a canceled and a still-pending order on the same name must be ignored
+    j.record(_order("GS", "buy", 50, "pead"), _fill(), run_date="d1")
+    pend = j.all_trades()[-1]["client_order_id"]
+    j.update_fill(pend, {"status": "canceled", "filled_qty": 0.0, "filled_avg_price": None, "filled_at": None, "fees": None})
+    j.record(_order("GS", "buy", 30, "pead"), _fill(), run_date="d1")  # left pending (no reconcile)
+
+    trips = j.closed_round_trips()
+    opens = j.open_positions()
+    ok = (len(trips) == 1 and abs(trips[0]["pnl"] - 200.0) < 1e-9
+          and opens == [])               # 100/100 fully closed; canceled/pending contribute nothing
+    check("unfilled_orders_excluded_from_pnl", ok, f"trips={len(trips)} opens={opens}")
+
+
+def test_partial_fill_pnl_uses_filled_qty():
+    j = _journal()
+    _record_filled(j, "KO", "buy", 100, 10.0, status="filled")
+    # sell order submitted for 100 but only 40 actually filled (partial)
+    j.record(_order("KO", "sell", 100, "pead"), _fill(), run_date="d1")
+    sell = j.all_trades()[-1]["client_order_id"]
+    j.update_fill(sell, {"status": "partially_filled", "filled_qty": 40.0, "filled_avg_price": 12.0, "filled_at": "t", "fees": None})
+
+    trips = j.closed_round_trips()
+    opens = {o["ticker"]: o for o in j.open_positions()}
+    # realized only on the 40 actually filled; 60 remain open
+    ok = (len(trips) == 1 and trips[0]["qty"] == 40.0 and abs(trips[0]["pnl"] - 80.0) < 1e-9
+          and abs(opens["KO"]["qty"] - 60.0) < 1e-9)
+    check("partial_fill_pnl_uses_filled_qty", ok, f"trip={trips[0] if trips else None} open={opens.get('KO')}")
+
+
+def test_metrics_consume_real_fills():
+    j = _journal()
+    _record_filled(j, "GS", "buy", 100, 10.0)
+    _record_filled(j, "GS", "sell", 100, 12.0)     # +200 winner
+    _record_filled(j, "MS", "buy", 100, 10.0)
+    _record_filled(j, "MS", "sell", 100, 9.0)      # -100 loser
+    trips = j.closed_round_trips()
+    wr = M.win_rate(trips)
+    pf = M.profit_factor(trips)
+    ok = abs(wr - 0.5) < 1e-9 and abs(pf - 2.0) < 1e-9    # 200 / |−100|
+    check("metrics_consume_real_fills", ok, f"win_rate={wr} profit_factor={pf}")
+
+
 if __name__ == "__main__":
     test_journal_writes_n_and_idempotent()
     test_round_trip_realized_pnl()
@@ -393,6 +468,10 @@ if __name__ == "__main__":
     test_reconcile_fill_partial_pending()
     test_reconcile_idempotent_skips_terminal()
     test_reconcile_unknown_never_overwrites()
+    test_round_trips_use_real_fill_prices_not_intent()
+    test_unfilled_orders_excluded_from_pnl()
+    test_partial_fill_pnl_uses_filled_qty()
+    test_metrics_consume_real_fills()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)

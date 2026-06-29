@@ -194,19 +194,21 @@ class TradeJournal:
         return [dict(r) for r in rows]
 
     def closed_round_trips(self) -> list[dict]:
-        """FIFO-match buys/sells within each (ticker, strategy_tag) into closed
-        round-trips with realized P&L. Trades without a fill_price are skipped."""
+        """FIFO-match FILLED orders within each (ticker, strategy_tag) into closed
+        round-trips with realized P&L, using actual filled_avg_price / filled_qty.
+        Pending/canceled/rejected orders (no fill) are excluded; pairs carry
+        pair_id for attribution."""
         trips: list[dict] = []
-        for group in self._grouped_priced_trades().values():
+        for group in self._grouped_filled_trades().values():
             group_trips, _ = _fifo_match(group)
             trips.extend(group_trips)
         return trips
 
     def open_positions(self) -> list[dict]:
-        """Net unmatched position per (ticker, strategy_tag) after FIFO matching:
-        {ticker, strategy, strategy_tag, qty (signed), avg_price}."""
+        """Net unmatched FILLED position per (ticker, strategy_tag) after FIFO
+        matching: {ticker, strategy, strategy_tag, qty (signed), avg_price}."""
         out: list[dict] = []
-        for (ticker, tag), group in self._grouped_priced_trades().items():
+        for (ticker, tag), group in self._grouped_filled_trades().items():
             _, lots = _fifo_match(group)
             if not lots:
                 continue
@@ -244,13 +246,27 @@ class TradeJournal:
         return [{"as_of": r["as_of"], "equity": _f(r["equity"])} for r in rows]
 
     # ── internals ─────────────────────────────────────────────────────────────
-    def _grouped_priced_trades(self) -> dict:
+    def _grouped_filled_trades(self) -> dict:
+        """Group FILLED order rows by (ticker, strategy_tag), normalized to the
+        matcher's shape using ACTUAL fills: qty=filled_qty, fill_price=
+        filled_avg_price, ts=filled_at (fallback ts). Unfilled rows are skipped."""
         groups: dict[tuple, list[dict]] = {}
-        for t in self.all_trades():
-            if t["fill_price"] is None:
-                continue
-            t = {**t, "strategy": _strategy_of(t["strategy_tag"])}
-            groups.setdefault((t["ticker"], t["strategy_tag"]), []).append(t)
+        for row in self.all_trades():
+            price = row.get("filled_avg_price")
+            qty = row.get("filled_qty") or 0.0
+            if price is None or qty <= 0:
+                continue  # pending / canceled / rejected — not a real fill
+            trade = {
+                "id": row["id"],
+                "ticker": row["ticker"],
+                "side": row["side"],
+                "qty": float(qty),
+                "fill_price": float(price),
+                "strategy_tag": row["strategy_tag"],
+                "strategy": _strategy_of(row["strategy_tag"]),
+                "ts": row.get("filled_at") or row.get("ts"),
+            }
+            groups.setdefault((trade["ticker"], trade["strategy_tag"]), []).append(trade)
         return groups
 
     def close(self) -> None:
@@ -313,6 +329,7 @@ def _fifo_match(trades: list[dict]):
                 "ticker": t["ticker"],
                 "strategy": t.get("strategy") or _strategy_of(t["strategy_tag"]),
                 "strategy_tag": t["strategy_tag"],
+                "pair_id": _pair_id_from_tag(t["strategy_tag"]),
                 "side": "long" if entry_long else "short",
                 "qty": float(match),
                 "entry_price": float(lot["price"]),
