@@ -9,7 +9,7 @@ import sys
 import numpy as np
 
 from ai.features import build_feature_set, FeatureSet
-from ai.providers import FeatureProviderRegistry
+from ai.providers import FeatureProviderRegistry, get_feature_registry, FeatureProvider
 
 results: list[tuple[str, bool]] = []
 
@@ -114,6 +114,33 @@ def test_registry_rejects_bad_slot():
     check("registry_rejects_bad_slot", ok)
 
 
+def test_builtin_providers_inert():
+    reg = get_feature_registry()
+    by_slot = {p.slot: p for p in reg.providers()}
+    # all three inert providers registered, conform to the Protocol, unavailable
+    have_all = set(by_slot) == {"sentiment", "options", "insider"}
+    conform = all(isinstance(p, FeatureProvider) for p in reg.providers())
+    all_unavailable = all(not p.available() for p in reg.providers())
+    # → registry yields no fabricated blocks
+    aggregate_empty = reg.aggregate({"tickers": ["NVDA"]}) == {}
+    # and each documents an intended real source
+    documented = all(getattr(type(p), "SOURCE", "") for p in reg.providers())
+    check("builtin_providers_inert",
+          have_all and conform and all_unavailable and aggregate_empty and documented,
+          f"slots={sorted(by_slot)} available={[p.available() for p in reg.providers()]}")
+
+
+def test_inert_provider_never_fabricates():
+    from ai.providers.sentiment import SentimentFeatureProvider
+    p = SentimentFeatureProvider()
+    raised = False
+    try:
+        p.features_for({})       # must refuse rather than invent values
+    except NotImplementedError:
+        raised = True
+    check("inert_provider_never_fabricates", raised and not p.available())
+
+
 if __name__ == "__main__":
     test_feature_set_shape_and_native()
     test_optional_blocks_filled()
@@ -121,6 +148,8 @@ if __name__ == "__main__":
     test_registry_aggregates_only_available()
     test_registry_skips_broken_provider()
     test_registry_rejects_bad_slot()
+    test_builtin_providers_inert()
+    test_inert_provider_never_fabricates()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
