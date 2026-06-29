@@ -32,7 +32,7 @@ from risk.sizing import confidence_weights, equal_weight, notional
 
 results: list[tuple[str, bool]] = []
 LIMITS = get_risk_limits()
-RISK_ON = {"regime": "risk_on", "vix": 15.0, "yield_curve_spread": 0.4, "pmi": 52.0, "confidence": 0.8}
+RISK_ON = {"regime": "risk_on", "vix": 15.0, "yield_curve_spread": 0.4, "growth": 0.3, "confidence": 0.8}
 CAP = 100_000.0
 
 

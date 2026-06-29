@@ -130,7 +130,7 @@ def build_feature_set(
         "regime": macro_regime.get("regime"),
         "vix": _f(macro_regime.get("vix")),
         "yield_curve_spread": _f(macro_regime.get("yield_curve_spread")),
-        "pmi": _f(macro_regime.get("pmi")),
+        "growth": _f(macro_regime.get("growth")),
         "confidence": _f(macro_regime.get("confidence")),
     }
 

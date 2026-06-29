@@ -60,6 +60,15 @@ class Settings(BaseSettings):
     analytics_min_obs: int = 20
     analytics_benchmark: str = "SPY"
 
+    # ── macro regime ──────────────────────────────────────────────────────────
+    # Growth signal for the regime overlay. ISM/NAPM PMI series were removed from
+    # FRED (verified: 400 "series does not exist"), and MANEMP is an employment
+    # LEVEL (~12.6M) — not a 0–100 PMI. CFNAIMA3 (Chicago Fed National Activity
+    # Index, 3-month MA) is a mean-zero growth index where >0 means above-trend
+    # growth, so the economically-correct expansion test is value > 0.
+    macro_growth_series: str = "CFNAIMA3"
+    macro_growth_cutoff: float = 0.0
+
     # ── broker ────────────────────────────────────────────────────────────────
     broker: str = "alpaca"
     alpaca_paper: bool = True
@@ -81,6 +90,10 @@ class Settings(BaseSettings):
     @property
     def analytics(self) -> dict:
         return {k: v for k, v in self.model_dump().items() if k.startswith("analytics_")}
+
+    @property
+    def macro(self) -> dict:
+        return {k: v for k, v in self.model_dump().items() if k.startswith("macro_")}
 
     @property
     def broker_cfg(self) -> dict:

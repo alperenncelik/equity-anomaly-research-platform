@@ -73,7 +73,8 @@ class FakeMarketDataService:
         return {"market_cap": 2.5e12, "profit_margin": 0.55, "pe_ratio": 60.0}
 
     def get_fred_latest(self, series_id, fallback=0.0):
-        return {"VIXCLS": 15.0, "T10Y2Y": 0.4, "MANEMP": 52.0}.get(series_id, fallback)
+        # CFNAIMA3 > 0 → above-trend growth (risk_on vote); see macro_regime.py
+        return {"VIXCLS": 15.0, "T10Y2Y": 0.4, "CFNAIMA3": 0.3}.get(series_id, fallback)
 
 
 # Inject the fake everywhere strategies pull the shared service.

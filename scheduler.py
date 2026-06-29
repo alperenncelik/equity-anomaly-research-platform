@@ -78,7 +78,7 @@ async def job_morning_pipeline():
         pairs_signals=[],
         pead_signals=[],
         macro_regime={"regime": "neutral", "vix": 0.0,
-                      "yield_curve_spread": 0.0, "pmi": 0.0, "confidence": 0.0},
+                      "yield_curve_spread": 0.0, "growth": 0.0, "confidence": 0.0},
         portfolio_signals=[],
         risk_check={"passed": False, "var_95": 0.0, "max_drawdown": 0.0,
                     "gross_exposure": 0.0, "net_exposure": 0.0, "violations": []},

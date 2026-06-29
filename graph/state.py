@@ -37,7 +37,7 @@ class MacroRegime(TypedDict):
     regime: Literal["risk_on", "risk_off", "neutral"]
     vix: float
     yield_curve_spread: float      # 10Y - 2Y, bps
-    pmi: float
+    growth: float                  # CFNAIMA3 (Chicago Fed activity index); >0 = above-trend
     confidence: float
 
 

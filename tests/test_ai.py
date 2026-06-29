@@ -29,7 +29,7 @@ def _sample():
                        "revenue_surprise_pct": 0.08, "sentiment_score": 0.4,
                        "confidence": 0.9, "drift_direction": "long"}],
         macro_regime={"regime": "risk_on", "vix": 15.0, "yield_curve_spread": 0.4,
-                      "pmi": 52.0, "confidence": 0.8},
+                      "growth": 0.3, "confidence": 0.8},
         risk_check={"passed": True, "var_95": 1234.5, "max_drawdown": 0.04,
                     "gross_exposure": 24000.0, "net_exposure": 4000.0},
     )
