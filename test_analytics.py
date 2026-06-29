@@ -4,11 +4,15 @@ test_analytics.py — analytics package tests (network-free).
 Task 1 coverage: trade journal write/idempotency, FIFO round-trip realized P&L,
 open positions. Later tasks append metrics / benchmark / attribution tests.
 """
+import math
 import os
 import sys
 import tempfile
 
+import numpy as np
+
 from analytics.trade_journal import TradeJournal
+from analytics import metrics as M
 
 results: list[tuple[str, bool]] = []
 
@@ -95,11 +99,89 @@ def test_pair_id_parse_and_missing_price():
     check("pair_id_parse_and_missing_price", ok, f"row pair_id={row['pair_id']} price={row['fill_price']}")
 
 
+# ── Metrics: hand-computed values on a fixed series ───────────────────────────
+def test_metrics_hand_computed():
+    os.environ["ANALYTICS_MIN_OBS"] = "2"   # allow the tiny fixed series
+    os.environ["ANALYTICS_RF_ANNUAL"] = "0.0"
+    equity = [100.0, 110.0, 99.0]           # returns: +0.10, -0.10
+    r = M.daily_return(equity)
+
+    # daily returns
+    ret_ok = np.allclose(r, [0.10, -0.10])
+    # total return = 99/100 - 1
+    tr = M.total_return(equity)
+    tr_ok = abs(tr - (-0.01)) < 1e-12
+    # volatility = std([0.1,-0.1], ddof=1) * sqrt(252) = sqrt(0.02)*sqrt(252)
+    vol = M.volatility(r)
+    vol_ok = abs(vol - math.sqrt(0.02) * math.sqrt(252)) < 1e-9
+    # mean(r)=0 → sharpe=0, sortino=0
+    sh_ok = abs(M.sharpe(r) - 0.0) < 1e-12
+    so_ok = abs(M.sortino(r) - 0.0) < 1e-12
+    # max drawdown: 99/110 - 1 = -0.1 → 0.1
+    mdd = M.max_drawdown(equity)
+    mdd_ok = abs(mdd - 0.1) < 1e-12
+    # calmar = ((1+tr)^(252/2) - 1) / 0.1
+    expected_calmar = ((1 + tr) ** (252 / 2) - 1) / 0.1
+    cal = M.calmar(r, equity)
+    cal_ok = cal is not None and abs(cal - expected_calmar) < 1e-6
+    native = all(type(x) is float for x in (tr, vol, mdd, cal))
+
+    check("metrics_hand_computed",
+          ret_ok and tr_ok and vol_ok and sh_ok and so_ok and mdd_ok and cal_ok and native,
+          f"tr={tr:.4f} vol={vol:.4f} sharpe={M.sharpe(r):.4f} mdd={mdd:.4f} calmar={cal:.4f}")
+
+
+def test_metrics_sharpe_sign_and_min_obs():
+    # positive-drift series WITH real variance → finite, sane, positive sharpe.
+    os.environ["ANALYTICS_MIN_OBS"] = "3"
+    rets = [0.02, -0.01] * 6                     # mean +0.005, genuine dispersion
+    equity = [100.0]
+    for x in rets:
+        equity.append(equity[-1] * (1 + x))
+    r = M.daily_return(equity)
+    pos = M.sharpe(r)
+    # cross-check against the direct formula
+    expected = (np.mean(r) - 0.0) / np.std(r, ddof=1) * math.sqrt(252)
+    sane = pos is not None and pos > 0 and abs(pos - expected) < 1e-6
+    # short history under the default threshold → None
+    os.environ["ANALYTICS_MIN_OBS"] = "20"
+    none_short = M.sharpe(r)
+    check("metrics_sharpe_sign_and_min_obs",
+          sane and none_short is None,
+          f"sharpe={pos:.3f} (expected {expected:.3f}) short_history={none_short}")
+
+
+def test_metrics_trade_stats():
+    trips = [{"pnl": 200.0}, {"pnl": -50.0}, {"pnl": 100.0}]
+    wr = M.win_rate(trips)
+    pf = M.profit_factor(trips)
+    no_loss = M.profit_factor([{"pnl": 10.0}, {"pnl": 5.0}])   # no losses → None
+    empty = M.win_rate([])
+    ok = (abs(wr - 2 / 3) < 1e-9 and abs(pf - 300 / 50) < 1e-9
+          and no_loss is None and empty is None)
+    check("metrics_trade_stats", ok, f"win_rate={wr:.3f} profit_factor={pf} no_loss={no_loss}")
+
+
+def test_metrics_nan_safe():
+    os.environ["ANALYTICS_MIN_OBS"] = "2"
+    flat = [100.0, 100.0, 100.0]            # zero dispersion → sharpe/sortino None, vol 0
+    r = M.daily_return(flat)
+    sh, so, vol = M.sharpe(r), M.sortino(r), M.volatility(r)
+    tr_zero = M.total_return([0.0, 100.0])  # zero first equity → None
+    os.environ["ANALYTICS_MIN_OBS"] = "20"
+    ok = sh is None and so is None and vol == 0.0 and tr_zero is None
+    check("metrics_nan_safe", ok, f"sharpe={sh} sortino={so} vol={vol} tr_zero={tr_zero}")
+
+
 if __name__ == "__main__":
     test_journal_writes_n_and_idempotent()
     test_round_trip_realized_pnl()
     test_partial_close_and_open_positions()
     test_pair_id_parse_and_missing_price()
+    test_metrics_hand_computed()
+    test_metrics_sharpe_sign_and_min_obs()
+    test_metrics_trade_stats()
+    test_metrics_nan_safe()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
