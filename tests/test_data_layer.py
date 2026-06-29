@@ -19,9 +19,9 @@ import threading
 import time
 
 from connectors.cache import SharedCache
-from connectors.rate_limiter import AsyncRateLimiter
 from connectors.data_config import DataLayerConfig
 from connectors.market_data import MarketDataService
+from connectors.rate_limiter import AsyncRateLimiter
 
 results: list[tuple[str, bool]] = []
 
@@ -29,6 +29,7 @@ results: list[tuple[str, bool]] = []
 def check(name: str, ok: bool, detail: str = "") -> None:
     results.append((name, ok))
     print(f"[{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+    assert ok, f"{name}: {detail}"
 
 
 def _yield_once_coro():
@@ -202,7 +203,7 @@ def test_service_dedup_sync():
                             cache=SharedCache(), config=DataLayerConfig.from_env())
     a = svc.get_closes("AAPL", 60)
     b = svc.get_closes("AAPL", 60)   # duplicate -> cached
-    d = svc.get_closes("AAPL", 30)   # different range -> new fetch
+    svc.get_closes("AAPL", 30)       # different range -> new fetch
     check("service_dedup_sync", poly.closes_calls == 2 and a == b == [1.0, 2.0, 3.0],
           f"polygon_calls={poly.closes_calls} (expected 2: one per distinct range)")
 

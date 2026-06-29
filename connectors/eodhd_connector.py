@@ -12,6 +12,7 @@ endpoint (it does NOT include the EOD price endpoint).
 """
 
 from __future__ import annotations
+
 import logging
 import os
 from datetime import date, timedelta

@@ -21,10 +21,14 @@ import numpy as np
 
 from risk.config import get_risk_limits
 from risk.rule_engine import (
-    evaluate_risk, check_correlation, compute_portfolio_var, _var_fixed,
-    compute_max_drawdown, _drawdown_proxy,
+    _drawdown_proxy,
+    _var_fixed,
+    check_correlation,
+    compute_max_drawdown,
+    compute_portfolio_var,
+    evaluate_risk,
 )
-from risk.sizing import equal_weight, confidence_weights, notional
+from risk.sizing import confidence_weights, equal_weight, notional
 
 results: list[tuple[str, bool]] = []
 LIMITS = get_risk_limits()
@@ -35,6 +39,7 @@ CAP = 100_000.0
 def check(name: str, ok: bool, detail: str = "") -> None:
     results.append((name, ok))
     print(f"[{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+    assert ok, f"{name}: {detail}"
 
 
 def has(violations, needle):
@@ -284,7 +289,7 @@ def test_drawdown_fallback_short_history():
 
 # ── 11. Dynamic sector classification from fundamentals ───────────────────────
 def test_dynamic_sector_classification():
-    from risk.sectors import sector_of, SECTOR_MAP
+    from risk.sectors import SECTOR_MAP, sector_of
 
     class FundProvider:
         def get_fundamentals(self, ticker):
@@ -319,8 +324,8 @@ def test_dynamic_sector_counts_against_limit():
 
 # ── 12. Correlation check enabled: flags, trivial cost, no EODHD ──────────────
 def test_correlation_enabled_cost_and_scope():
-    from connectors.market_data import MarketDataService
     from connectors.cache import SharedCache
+    from connectors.market_data import MarketDataService
 
     n = 90
     common = np.cumsum(np.random.RandomState(3).randn(n)) * 0.5  # shared trend → correlated

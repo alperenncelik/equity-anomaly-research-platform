@@ -16,7 +16,6 @@ Exit code 0 = pipeline ran beginning to end and produced orders.
 import json
 import os
 import tempfile
-import zlib
 from datetime import date
 
 # Isolate the trade journal to a throwaway DB so the offline run never writes to
@@ -24,24 +23,22 @@ from datetime import date
 os.environ.setdefault("ANALYTICS_DB_PATH", os.path.join(tempfile.mkdtemp(), "offline_trades.db"))
 
 import numpy as np
-
-from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, StateGraph
 
-from graph.state import HedgeFundState
-from graph import nodes
-from graph.pipeline import risk_router, approval_router
-
-import agents.research_agent as research
-import agents.portfolio_agent as portfolio
 import agents.compliance_agent as compliance
+import agents.portfolio_agent as portfolio
+import agents.research_agent as research
+import connectors.alpaca_connector as alpaca
+import connectors.market_data as market_data
+import connectors.order_builder as order_builder
+import connectors.telegram_connector as telegram
 import risk.explainer as explainer
 import strategies.pairs_trading as pairs
 import strategies.pead_strategy as pead
-import connectors.order_builder as order_builder
-import connectors.alpaca_connector as alpaca
-import connectors.telegram_connector as telegram
-import connectors.market_data as market_data
+from graph import nodes
+from graph.pipeline import approval_router, risk_router
+from graph.state import HedgeFundState
 
 
 # ── Fake market-data service (the new DI seam) ───────────────────────────────
@@ -122,49 +119,55 @@ def assert_serde_safe(obj, path="state"):
 def human_gate(state):
     return {"approved": state.get("approved"), "approval_note": state.get("approval_note", "")}
 
-b = StateGraph(HedgeFundState)
-b.add_node("research_node", nodes.research_node)
-b.add_node("strategies_node", nodes.strategies_node)
-b.add_node("portfolio_node", nodes.portfolio_node)
-b.add_node("risk_node", nodes.risk_node)
-b.add_node("human_gate_node", human_gate)
-b.add_node("execute_node", nodes.execute_node)
-b.set_entry_point("research_node")
-b.add_edge("research_node", "strategies_node")
-b.add_edge("strategies_node", "portfolio_node")
-b.add_edge("portfolio_node", "risk_node")
-b.add_conditional_edges("risk_node", risk_router,
-                        {"human_gate_node": "human_gate_node", "abort": END})
-b.add_conditional_edges("human_gate_node", approval_router,
-                        {"execute_node": "execute_node", "abort": END})
-b.add_edge("execute_node", END)
-graph = b.compile(checkpointer=InMemorySaver(), interrupt_before=["human_gate_node"])
 
-cfg = {"configurable": {"thread_id": "offline-test"}}
-init = {
-    "run_date": date.today().isoformat(), "capital_usd": 100000.0,
-    "briefing": "", "pairs_signals": [], "pead_signals": [], "macro_regime": {},
-    "portfolio_signals": [], "risk_check": {}, "approved": None, "approval_note": "",
-    "orders": [], "execution_report": "",
-}
+def test_offline_pipeline():
+    b = StateGraph(HedgeFundState)
+    b.add_node("research_node", nodes.research_node)
+    b.add_node("strategies_node", nodes.strategies_node)
+    b.add_node("portfolio_node", nodes.portfolio_node)
+    b.add_node("risk_node", nodes.risk_node)
+    b.add_node("human_gate_node", human_gate)
+    b.add_node("execute_node", nodes.execute_node)
+    b.set_entry_point("research_node")
+    b.add_edge("research_node", "strategies_node")
+    b.add_edge("strategies_node", "portfolio_node")
+    b.add_edge("portfolio_node", "risk_node")
+    b.add_conditional_edges("risk_node", risk_router,
+                            {"human_gate_node": "human_gate_node", "abort": END})
+    b.add_conditional_edges("human_gate_node", approval_router,
+                            {"execute_node": "execute_node", "abort": END})
+    b.add_edge("execute_node", END)
+    graph = b.compile(checkpointer=InMemorySaver(), interrupt_before=["human_gate_node"])
 
-print(">>> Running pipeline to human gate ...")
-for event in graph.stream(init, config=cfg):
-    print("    completed:", list(event.keys())[0])
+    cfg = {"configurable": {"thread_id": "offline-test"}}
+    init = {
+        "run_date": date.today().isoformat(), "capital_usd": 100000.0,
+        "briefing": "", "pairs_signals": [], "pead_signals": [], "macro_regime": {},
+        "portfolio_signals": [], "risk_check": {}, "approved": None, "approval_note": "",
+        "orders": [], "execution_report": "",
+    }
 
-state = graph.get_state(cfg).values
-assert_serde_safe(state)
-print("    regime:", state["macro_regime"]["regime"],
-      "| positions:", len(state["portfolio_signals"]),
-      "| risk passed:", state["risk_check"]["passed"])
+    print(">>> Running pipeline to human gate ...")
+    for event in graph.stream(init, config=cfg):
+        print("    completed:", list(event.keys())[0])
 
-print(">>> Approving and resuming ...")
-graph.update_state(cfg, {"approved": True, "approval_note": "offline approve"})
-for event in graph.stream(None, config=cfg):
-    print("    completed:", list(event.keys())[0])
+    state = graph.get_state(cfg).values
+    assert_serde_safe(state)
+    print("    regime:", state["macro_regime"]["regime"],
+          "| positions:", len(state["portfolio_signals"]),
+          "| risk passed:", state["risk_check"]["passed"])
 
-final = graph.get_state(cfg).values
-assert_serde_safe(final)
-assert final.get("orders"), "no orders produced"
-print(">>> Orders:", len(final["orders"]), "| report:", final["execution_report"].splitlines()[0])
-print("\nPASS: pipeline ran beginning to end; state is checkpoint-serializable.")
+    print(">>> Approving and resuming ...")
+    graph.update_state(cfg, {"approved": True, "approval_note": "offline approve"})
+    for event in graph.stream(None, config=cfg):
+        print("    completed:", list(event.keys())[0])
+
+    final = graph.get_state(cfg).values
+    assert_serde_safe(final)
+    assert final.get("orders"), "no orders produced"
+    print(">>> Orders:", len(final["orders"]), "| report:", final["execution_report"].splitlines()[0])
+    print("\nPASS: pipeline ran beginning to end; state is checkpoint-serializable.")
+
+
+if __name__ == "__main__":
+    test_offline_pipeline()

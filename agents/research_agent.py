@@ -11,6 +11,7 @@ human reviewer. It does NOT make trading decisions.
 """
 
 from __future__ import annotations
+
 import logging
 from typing import TYPE_CHECKING, Optional
 

@@ -9,6 +9,7 @@ Sizing:
 """
 
 from __future__ import annotations
+
 import logging
 import math
 from typing import TYPE_CHECKING
@@ -16,7 +17,7 @@ from typing import TYPE_CHECKING
 from connectors.alpaca_connector import get_last_price
 
 if TYPE_CHECKING:
-    from graph.state import PortfolioSignal, Order
+    from graph.state import Order, PortfolioSignal
 
 log = logging.getLogger(__name__)
 

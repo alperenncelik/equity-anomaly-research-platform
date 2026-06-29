@@ -13,6 +13,7 @@ in the alert message — it never triggers the action.
 """
 
 from __future__ import annotations
+
 import logging
 
 from connectors.brokers import get_broker

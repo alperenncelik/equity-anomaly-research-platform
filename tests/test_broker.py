@@ -7,7 +7,7 @@ rather than fabricating; unknown brokers fail fast.
 """
 import sys
 
-from connectors.brokers import Broker, get_broker, reset_broker, _make
+from connectors.brokers import Broker, _make, get_broker, reset_broker
 from connectors.brokers.alpaca import AlpacaBroker
 from connectors.brokers.ibkr import IBKRBroker
 
@@ -17,6 +17,7 @@ results: list[tuple[str, bool]] = []
 def check(name: str, ok: bool, detail: str = "") -> None:
     results.append((name, ok))
     print(f"[{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+    assert ok, f"{name}: {detail}"
 
 
 def test_default_is_alpaca_and_conforms():

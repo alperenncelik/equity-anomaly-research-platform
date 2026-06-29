@@ -15,7 +15,6 @@ Imports from:
 from __future__ import annotations
 
 import logging
-from datetime import datetime
 
 from graph.state import HedgeFundState
 
@@ -61,10 +60,10 @@ def strategies_node(state: HedgeFundState) -> dict:
 
     Output keys: pairs_signals, pead_signals, macro_regime
     """
+    from connectors.market_data import get_market_data_service
+    from strategies.macro_regime import run_macro_regime
     from strategies.pairs_trading import run_pairs_strategy
     from strategies.pead_strategy import run_pead_strategy
-    from strategies.macro_regime import run_macro_regime
-    from connectors.market_data import get_market_data_service
 
     log.info("[strategies_node] Running strategy modules")
 
@@ -131,9 +130,9 @@ def risk_node(state: HedgeFundState) -> dict:
 
     Output keys: risk_check
     """
+    from risk.config import get_risk_limits
+    from risk.explainer import explain_violations  # calls R1 Distill 14B
     from risk.rule_engine import evaluate_risk
-    from risk.explainer  import explain_violations  # calls R1 Distill 14B
-    from risk.config     import get_risk_limits
 
     log.info("[risk_node] Evaluating portfolio risk")
 

@@ -21,19 +21,19 @@ max 3 positions per strategy), which the risk engine independently re-checks.
 """
 
 from __future__ import annotations
+
 import json
 import logging
 from typing import TYPE_CHECKING
 
 from agents.llm_client import chat
-from risk.config import get_risk_limits
-from risk.sizing import equal_weight, notional
 from ai.features import build_feature_set
 from ai.providers import get_feature_registry
+from risk.config import get_risk_limits
+from risk.sizing import equal_weight, notional
 
 if TYPE_CHECKING:
-    from graph.state import PairsSignal, PEADSignal, MacroRegime, PortfolioSignal
-    from ai.features import FeatureSet
+    from graph.state import MacroRegime, PairsSignal, PEADSignal, PortfolioSignal
 
 log = logging.getLogger(__name__)
 

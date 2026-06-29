@@ -8,8 +8,8 @@ import sys
 
 import numpy as np
 
-from ai.features import build_feature_set, FeatureSet
-from ai.providers import FeatureProviderRegistry, get_feature_registry, FeatureProvider
+from ai.features import FeatureSet, build_feature_set
+from ai.providers import FeatureProvider, FeatureProviderRegistry, get_feature_registry
 
 results: list[tuple[str, bool]] = []
 
@@ -17,6 +17,7 @@ results: list[tuple[str, bool]] = []
 def check(name: str, ok: bool, detail: str = "") -> None:
     results.append((name, ok))
     print(f"[{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+    assert ok, f"{name}: {detail}"
 
 
 def _sample():

@@ -11,6 +11,7 @@ Chat ID:   TELEGRAM_CHAT_ID env var (your personal chat with the bot)
 """
 
 from __future__ import annotations
+
 import asyncio
 import logging
 import os
@@ -21,7 +22,7 @@ from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import Application, CallbackQueryHandler, ContextTypes
 
 if TYPE_CHECKING:
-    from graph.state import RiskCheck, PortfolioSignal, MacroRegime
+    from graph.state import MacroRegime, PortfolioSignal, RiskCheck
 
 log = logging.getLogger(__name__)
 

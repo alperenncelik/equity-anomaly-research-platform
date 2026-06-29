@@ -25,6 +25,7 @@ results: list[tuple[str, bool]] = []
 def check(name: str, ok: bool, detail: str = "") -> None:
     results.append((name, ok))
     print(f"[{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+    assert ok, f"{name}: {detail}"
 
 
 # ── Fakes ─────────────────────────────────────────────────────────────────────

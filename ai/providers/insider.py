@@ -11,7 +11,6 @@ available() gate on backend readiness AND FEATURE_INSIDER_ENABLED=true.
 """
 from __future__ import annotations
 
-import os
 from typing import Optional
 
 

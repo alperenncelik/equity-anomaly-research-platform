@@ -1,0 +1,22 @@
+# Tooling configuration (pytest, ruff). Packaging is via requirements*.txt.
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+# Exclude the live (network/credential) suite from default/CI runs; run it
+# explicitly with: pytest tests/live  (or `make test-live`).
+addopts = "-m 'not live' --ignore=tests/live"
+markers = [
+    "live: tests that hit real networks/credentials (excluded from CI)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["venv", "tests/live"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+# E501: long lines tolerated (tables, prompts). E402: entrypoints deliberately
+# import after load_dotenv()/setup_logging(). E741: short loop vars (l) allowed.
+ignore = ["E501", "E402", "E741"]

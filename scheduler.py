@@ -13,35 +13,39 @@ Run: python scheduler.py
 """
 
 from __future__ import annotations
+
 import asyncio
 import logging
-import os
-from datetime import datetime, date
+from datetime import date, datetime
 
 # Load .env BEFORE importing project modules — several connectors read their
 # API keys at import time, so credentials must be in the environment first.
 from dotenv import load_dotenv
+
 load_dotenv()
 
 # Configure logging early via the unified setup (level/JSON/file/redaction/
 # correlation id all honoured from the environment).
-from config.logging_setup import setup_logging, set_correlation_id
+from config.logging_setup import set_correlation_id, setup_logging
+
 setup_logging()
 log = logging.getLogger(__name__)
 
 # Validate configuration up front — fail fast on a malformed value rather than
 # deep inside a scheduled job later.
 from config.settings import get_settings
+
 get_settings()
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from graph.pipeline import get_graph
-from graph.state import HedgeFundState
 from connectors.brokers import get_broker
 from connectors.telegram_connector import send_briefing_with_approval, send_message
+from graph.pipeline import get_graph
+from graph.state import HedgeFundState
 from risk.live_monitor import run_live_risk_check
+
 
 # Thread ID ties all graph runs for the same calendar day together
 # → Redis checkpoint resumes from where the graph left off
@@ -154,9 +158,9 @@ async def job_closing():
     # ── Analytics: snapshot equity + send a short performance report ───────────
     # Fully additive and defensive — a failure here must NEVER crash the loop.
     try:
-        from connectors.market_data import get_market_data_service
+        from analytics.performance import PerformanceReport, format_report_summary, snapshot_equity
         from analytics.trade_journal import get_journal
-        from analytics.performance import PerformanceReport, snapshot_equity, format_report_summary
+        from connectors.market_data import get_market_data_service
 
         journal = get_journal()
         snapshot_equity(journal, broker)       # persist today's equity for the curve

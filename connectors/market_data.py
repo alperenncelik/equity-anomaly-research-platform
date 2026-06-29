@@ -49,12 +49,12 @@ import asyncio
 import logging
 from typing import Protocol
 
-from connectors.polygon_connector import PolygonClient
+from connectors.cache import SharedCache, get_shared_cache
+from connectors.data_config import DataLayerConfig
 from connectors.eodhd_connector import EODHDClient
 from connectors.fred_connector import FREDClient
-from connectors.cache import SharedCache, get_shared_cache
+from connectors.polygon_connector import PolygonClient
 from connectors.rate_limiter import AsyncRateLimiter
-from connectors.data_config import DataLayerConfig
 
 log = logging.getLogger(__name__)
 

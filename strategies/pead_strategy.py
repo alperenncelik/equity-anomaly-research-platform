@@ -21,13 +21,15 @@ No LLM. FinBERT runs locally on Spark 1 (:8020).
 """
 
 from __future__ import annotations
+
 import logging
 import os
-import requests
 from typing import Literal, Optional
 
-from graph.state import PEADSignal
+import requests
+
 from connectors.market_data import MarketDataService, get_market_data_service
+from graph.state import PEADSignal
 
 log = logging.getLogger(__name__)
 

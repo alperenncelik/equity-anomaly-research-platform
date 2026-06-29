@@ -19,15 +19,17 @@ previously hard-coded values). Checks, in order:
 """
 
 from __future__ import annotations
+
 import logging
-import numpy as np
 from typing import TYPE_CHECKING, Optional
 
+import numpy as np
+
 from risk.config import RiskLimits, get_risk_limits
-from risk.sectors import sector_of, UNKNOWN
+from risk.sectors import UNKNOWN, sector_of
 
 if TYPE_CHECKING:
-    from graph.state import PortfolioSignal, MacroRegime, RiskCheck
+    from graph.state import MacroRegime, PortfolioSignal, RiskCheck
 
 log = logging.getLogger(__name__)
 

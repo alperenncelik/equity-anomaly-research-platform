@@ -4,6 +4,7 @@ test_analytics.py — analytics package tests (network-free).
 Task 1 coverage: trade journal write/idempotency, FIFO round-trip realized P&L,
 open positions. Later tasks append metrics / benchmark / attribution tests.
 """
+import json
 import math
 import os
 import sys
@@ -11,11 +12,9 @@ import tempfile
 
 import numpy as np
 
-import json
-
-from analytics.trade_journal import TradeJournal
 from analytics import metrics as M
 from analytics import performance as P
+from analytics.trade_journal import TradeJournal
 
 results: list[tuple[str, bool]] = []
 
@@ -23,6 +22,7 @@ results: list[tuple[str, bool]] = []
 def check(name: str, ok: bool, detail: str = "") -> None:
     results.append((name, ok))
     print(f"[{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+    assert ok, f"{name}: {detail}"
 
 
 def _journal() -> TradeJournal:

@@ -22,12 +22,13 @@ Pipeline per pair:
 """
 
 from __future__ import annotations
+
 import logging
 import math
 from typing import Literal, Optional
 
-from graph.state import PairsSignal
 from connectors.market_data import MarketDataService, get_market_data_service
+from graph.state import PairsSignal
 
 log = logging.getLogger(__name__)
 
@@ -124,8 +125,8 @@ def run_pairs_strategy(
 
 def _is_cointegrated(a: list[float], b: list[float], p_threshold: float = 0.05) -> bool:
     """Engle-Granger cointegration test."""
-    from statsmodels.tsa.stattools import coint
     import numpy as np
+    from statsmodels.tsa.stattools import coint
     _, p_value, _ = coint(np.asarray(a, dtype=float), np.asarray(b, dtype=float))
     return float(p_value) < p_threshold
 

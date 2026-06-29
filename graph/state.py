@@ -6,9 +6,8 @@ updates automatically, so nodes only need to return the keys they change.
 """
 
 from __future__ import annotations
-from typing import TypedDict, Optional, Literal, NotRequired
-from datetime import date
 
+from typing import Literal, NotRequired, Optional, TypedDict
 
 # ── Sub-structures ────────────────────────────────────────────────────────────
 

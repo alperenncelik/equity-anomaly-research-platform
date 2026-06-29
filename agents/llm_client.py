@@ -11,8 +11,10 @@ Set the model per call so each agent can target the right backend.
 """
 
 from __future__ import annotations
+
 import logging
 import os
+
 from openai import OpenAI
 
 log = logging.getLogger(__name__)

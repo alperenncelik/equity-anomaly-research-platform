@@ -10,6 +10,7 @@ FRED free API: https://fred.stlouisfed.org/docs/api/fred/
 """
 
 from __future__ import annotations
+
 import logging
 import os
 

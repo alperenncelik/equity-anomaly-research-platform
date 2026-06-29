@@ -15,19 +15,18 @@ from __future__ import annotations
 
 import logging
 
-from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.redis import RedisSaver
+from langgraph.graph import END, StateGraph
 
-from graph.state import HedgeFundState
 from graph.nodes import (
-    research_node,
-    strategies_node,
-    portfolio_node,
-    risk_node,
-    human_gate_node,
     execute_node,
+    human_gate_node,
+    portfolio_node,
+    research_node,
+    risk_node,
+    strategies_node,
 )
-
+from graph.state import HedgeFundState
 
 # ── Conditional edge: did risk pass? ─────────────────────────────────────────
 

@@ -9,8 +9,12 @@ import logging
 import sys
 
 from config.logging_setup import (
-    CorrelationIdFilter, RedactionFilter, JsonFormatter,
-    set_correlation_id, get_correlation_id, setup_logging,
+    CorrelationIdFilter,
+    JsonFormatter,
+    RedactionFilter,
+    get_correlation_id,
+    set_correlation_id,
+    setup_logging,
 )
 
 results: list[tuple[str, bool]] = []
@@ -19,6 +23,7 @@ results: list[tuple[str, bool]] = []
 def check(name: str, ok: bool, detail: str = "") -> None:
     results.append((name, ok))
     print(f"[{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+    assert ok, f"{name}: {detail}"
 
 
 def _record(msg, args=()):

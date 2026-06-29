@@ -15,11 +15,12 @@ Regime logic (rule-based, no LLM):
 """
 
 from __future__ import annotations
+
 import logging
 from typing import Literal, Optional
 
-from graph.state import MacroRegime
 from connectors.market_data import MarketDataService, get_market_data_service
+from graph.state import MacroRegime
 
 log = logging.getLogger(__name__)
 
