@@ -1,0 +1,208 @@
+"""
+scheduler.py — APScheduler entry point.
+
+Jobs:
+  06:00  → run full LangGraph pipeline (research → strategies → portfolio → risk)
+           pipeline pauses at human_gate_node (INTERRUPT)
+  08:30  → send Telegram briefing + approval buttons (resumes after human responds)
+  12:00  → midday portfolio review (informational Telegram message)
+  15:30  → closing prep report
+  *:*:00 → live risk monitor (every 60s during market hours)
+
+Run: python scheduler.py
+"""
+
+from __future__ import annotations
+import asyncio
+import logging
+import os
+from datetime import datetime, date
+
+# Load .env BEFORE importing project modules — several connectors read their
+# API keys at import time, so credentials must be in the environment first.
+from dotenv import load_dotenv
+load_dotenv()
+
+# Configure logging early (honours LOG_LEVEL from .env, defaults to INFO).
+logging.basicConfig(
+    level=getattr(logging, os.getenv("LOG_LEVEL", "INFO").upper(), logging.INFO),
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+log = logging.getLogger(__name__)
+
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
+
+from graph.pipeline import get_graph
+from graph.state import HedgeFundState
+from connectors.alpaca_connector import get_account_equity
+from connectors.telegram_connector import send_briefing_with_approval, send_message
+from risk.live_monitor import run_live_risk_check
+
+# Thread ID ties all graph runs for the same calendar day together
+# → Redis checkpoint resumes from where the graph left off
+def _thread_id() -> str:
+    return f"run-{date.today().isoformat()}"
+
+
+# ── Shared graph instance ─────────────────────────────────────────────────────
+GRAPH = get_graph()
+
+
+# ── Job: 06:00 — Full pipeline run ───────────────────────────────────────────
+
+async def job_morning_pipeline():
+    """
+    Start the pipeline. Graph runs until interrupt_before=["human_gate_node"].
+    Stores checkpoint in Redis. job_premarket() picks it up at 08:30.
+    """
+    log.info("=== 06:00 Morning pipeline starting ===")
+
+    equity = get_account_equity()
+    initial_state = HedgeFundState(
+        run_date=date.today().isoformat(),
+        capital_usd=equity,
+        briefing="",
+        pairs_signals=[],
+        pead_signals=[],
+        macro_regime={"regime": "neutral", "vix": 0.0,
+                      "yield_curve_spread": 0.0, "pmi": 0.0, "confidence": 0.0},
+        portfolio_signals=[],
+        risk_check={"passed": False, "var_95": 0.0, "max_drawdown": 0.0,
+                    "gross_exposure": 0.0, "net_exposure": 0.0, "violations": []},
+        approved=None,
+        approval_note="",
+        orders=[],
+        execution_report="",
+    )
+
+    config = {"configurable": {"thread_id": _thread_id()}}
+
+    try:
+        # Graph runs research → strategies → portfolio → risk → PAUSE
+        async for event in GRAPH.astream(initial_state, config=config):
+            node = list(event.keys())[0] if event else "?"
+            log.info("  completed: %s", node)
+        log.info("=== Pipeline paused at human_gate — waiting for approval ===")
+    except Exception as e:
+        log.error("Pipeline error at 06:00: %s", e, exc_info=True)
+        await send_message(f"⚠️ Morning pipeline ERROR: {e}")
+
+
+# ── Job: 08:30 — Send Telegram briefing + approval buttons ───────────────────
+
+async def job_premarket():
+    """
+    Read the checkpoint state from Redis (written by job_morning_pipeline),
+    extract the briefing + risk_check, and send to Telegram with ✅/❌ buttons.
+
+    The Telegram bot handler (connectors/telegram_connector.py) calls
+    GRAPH.update_state(approved=True/False) when the trader responds,
+    then invokes the graph to resume.
+    """
+    config = {"configurable": {"thread_id": _thread_id()}}
+
+    try:
+        state = GRAPH.get_state(config).values
+        if not state:
+            await send_message("⚠️ 08:30 job: no checkpoint found — did 06:00 pipeline run?")
+            return
+
+        await send_briefing_with_approval(
+            briefing=state.get("briefing", ""),
+            risk_check=state.get("risk_check", {}),
+            portfolio_signals=state.get("portfolio_signals", []),
+            macro_regime=state.get("macro_regime", {}),
+            thread_id=_thread_id(),
+        )
+        log.info("=== 08:30 approval request sent to Telegram ===")
+    except Exception as e:
+        log.error("08:30 job error: %s", e, exc_info=True)
+        await send_message(f"⚠️ Pre-market job ERROR: {e}")
+
+
+# ── Job: 12:00 — Midday review ───────────────────────────────────────────────
+
+async def job_midday():
+    """Informational only — checks positions vs plan, sends Telegram summary."""
+    from connectors.alpaca_connector import get_positions
+    positions = get_positions()
+    lines = ["📊 **Midday Review**"]
+    for p in positions:
+        pnl = float(p.unrealized_pl)
+        lines.append(f"  {p.symbol}: ${float(p.market_value):,.0f} | P&L ${pnl:+,.0f}")
+    await send_message("\n".join(lines))
+
+
+# ── Job: 15:30 — Closing prep ────────────────────────────────────────────────
+
+async def job_closing():
+    """EOD summary before market close."""
+    from connectors.alpaca_connector import get_positions
+    positions = get_positions()
+    total_pnl = sum(float(p.unrealized_pl) for p in positions)
+    await send_message(
+        f"🔔 **Closing Prep — {date.today().isoformat()}**\n"
+        f"Open positions: {len(positions)}\n"
+        f"Total unrealised P&L: ${total_pnl:+,.0f}"
+    )
+
+
+# ── Live risk monitor — runs every 60s during market hours ───────────────────
+
+async def live_risk_loop():
+    """
+    Async loop independent of LangGraph.
+    Checks VaR + stop-losses every minute during US market hours (13:30–20:00 UTC).
+    Hard limit breach → cancel all orders + Telegram alert.
+    """
+    while True:
+        now = datetime.utcnow()
+        market_open  = now.replace(hour=13, minute=30, second=0, microsecond=0)
+        market_close = now.replace(hour=20, minute=0, second=0, microsecond=0)
+
+        if market_open <= now <= market_close and now.weekday() < 5:  # Mon–Fri
+            try:
+                await run_live_risk_check()
+            except Exception as e:
+                log.error("Live risk check error: %s", e, exc_info=True)
+
+        await asyncio.sleep(60)
+
+
+# ── Main ──────────────────────────────────────────────────────────────────────
+
+async def main():
+    scheduler = AsyncIOScheduler(timezone="US/Eastern")
+
+    scheduler.add_job(job_morning_pipeline, CronTrigger(hour=6,  minute=0))
+    scheduler.add_job(job_premarket,        CronTrigger(hour=8,  minute=30))
+    scheduler.add_job(job_midday,           CronTrigger(hour=12, minute=0))
+    scheduler.add_job(job_closing,          CronTrigger(hour=15, minute=30))
+
+    # Reset live-risk session baseline at the open (09:30 ET)
+    from risk.live_monitor import reset_session
+    scheduler.add_job(reset_session, CronTrigger(hour=9, minute=30))
+
+    scheduler.start()
+    log.info("Scheduler started. Live risk monitor running.")
+
+    # ── Start Telegram bot polling (receives ✅/❌ button callbacks) ──────────
+    from connectors.telegram_connector import build_bot_app
+    bot_app = build_bot_app()
+    await bot_app.initialize()
+    await bot_app.start()
+    await bot_app.updater.start_polling()
+    log.info("Telegram bot polling started.")
+
+    try:
+        # Run risk monitor concurrently with scheduler + bot
+        await live_risk_loop()
+    finally:
+        await bot_app.updater.stop()
+        await bot_app.stop()
+        await bot_app.shutdown()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

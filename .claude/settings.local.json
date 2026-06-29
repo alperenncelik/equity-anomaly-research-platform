@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(venv/bin/python test_strategy_layer.py)",
+      "Bash(venv/bin/python test_pipeline_offline.py)",
+      "Bash(venv/bin/python test_data_layer.py)",
+      "Bash(venv/bin/python -c ' *)",
+      "Bash(cd *)"
+    ]
+  }
+}

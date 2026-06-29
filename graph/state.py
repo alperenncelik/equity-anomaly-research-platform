@@ -1,0 +1,106 @@
+"""
+graph/state.py — Shared TypedDict state for the entire LangGraph pipeline.
+
+Every node reads from and writes to this dict. LangGraph merges partial
+updates automatically, so nodes only need to return the keys they change.
+"""
+
+from __future__ import annotations
+from typing import TypedDict, Optional, Literal, NotRequired
+from datetime import date
+
+
+# ── Sub-structures ────────────────────────────────────────────────────────────
+
+class PairsSignal(TypedDict):
+    pair: tuple[str, str]          # (leg_a, leg_b), e.g. ("GS", "MS")
+    hedge_ratio: float             # beta in spread = leg_a - beta * leg_b (for two-leg sizing)
+    z_score: float                 # current spread z-score
+    half_life: float               # OU mean-reversion half-life (days); 0 if not mean-reverting
+    side: Literal["long", "short", "flat"]
+    # side is the SPREAD direction:
+    #   "long"  → spread below mean → LONG leg_a / SHORT leg_b
+    #   "short" → spread above mean → SHORT leg_a / LONG leg_b
+    confidence: float              # 0–1
+
+
+class PEADSignal(TypedDict):
+    ticker: str
+    earnings_surprise_pct: float   # (actual EPS - consensus EPS) / |consensus EPS|
+    revenue_surprise_pct: float    # (actual rev - consensus rev) / |consensus rev|; 0 if unavailable
+    sentiment_score: float         # FinBERT: -1 → +1
+    drift_direction: Literal["long", "short", "skip"]
+    confidence: float              # 0–1, blends surprise magnitude + revenue/sentiment agreement
+    catalyst_date: str             # ISO date of earnings release
+
+
+class MacroRegime(TypedDict):
+    regime: Literal["risk_on", "risk_off", "neutral"]
+    vix: float
+    yield_curve_spread: float      # 10Y - 2Y, bps
+    pmi: float
+    confidence: float
+
+
+class PortfolioSignal(TypedDict):
+    ticker: str
+    weight: float                  # target portfolio weight, sum ≤ 1
+    side: Literal["long", "short"]
+    strategy: Literal["pairs", "pead"]
+    size_usd: float                # notional
+
+    # ── two-leg (statistical-arbitrage) linkage ──
+    # Present only on pairs legs. The two legs of one pair share a pair_id and
+    # carry opposite sides with equal notional (dollar-neutral). PEAD positions
+    # omit these keys, so always read them with .get().
+    pair_id: NotRequired[str]      # e.g. "GS-MS" — shared by both legs
+    leg: NotRequired[Literal["a", "b"]]
+    hedge_ratio: NotRequired[float]
+
+
+class RiskCheck(TypedDict):
+    passed: bool
+    var_95: float                  # 1-day 95% VaR in USD
+    max_drawdown: float            # rolling 30-day max drawdown
+    gross_exposure: float
+    net_exposure: float            # signed long - short, in USD
+    violations: list[str]          # human-readable list of any limit breaches
+
+
+class Order(TypedDict):
+    ticker: str
+    side: Literal["buy", "sell"]
+    qty: int
+    order_type: Literal["market", "limit"]
+    limit_price: Optional[float]
+    strategy_tag: str              # for PnL attribution
+
+
+# ── Master State ──────────────────────────────────────────────────────────────
+
+class HedgeFundState(TypedDict):
+    # ── Set once per run ──
+    run_date: str                  # ISO date, set by scheduler at 06:00
+    capital_usd: float             # account equity pulled from Alpaca
+
+    # ── research_node output ──
+    briefing: str                  # LLM-generated market summary (markdown)
+
+    # ── strategies_node output ──
+    pairs_signals: list[PairsSignal]
+    pead_signals: list[PEADSignal]
+    macro_regime: MacroRegime
+
+    # ── portfolio_node output ──
+    portfolio_signals: list[PortfolioSignal]
+
+    # ── risk_node output ──
+    risk_check: RiskCheck
+
+    # ── human_gate_node ──
+    approved: Optional[bool]       # None = pending, True/False = decided
+    approval_note: str             # trader comment from Telegram
+
+    # ── execute_node output ──
+    orders: list[Order]
+    execution_report: str          # summary of fills / errors

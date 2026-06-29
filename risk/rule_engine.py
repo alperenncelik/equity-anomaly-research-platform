@@ -1,0 +1,325 @@
+"""
+risk/rule_engine.py
+
+Hard risk limits — evaluated by pure rules, NOT by LLM.
+
+All limits come from risk.config.RiskLimits (env-driven; defaults preserve the
+previously hard-coded values). Checks, in order:
+
+  1. Gross exposure        ≤ limit
+  2. Net exposure          (|long - short|) ≤ limit
+  3. Single position       ≤ limit
+  4. Max positions/strategy (a two-leg pair counts as one)
+  5. Sector exposure       (net, directional) ≤ limit per sector
+  6. Pair exposure         (per-pair gross + total pairs gross) ≤ limits
+  7. Correlation           between distinct positions (opt-in; needs prices)
+  8. Maximum portfolio risk (1-day 95% VaR) ≤ limit
+  9. Maximum drawdown      (pre-trade worst-case estimate) ≤ limit
+ 10. Regime                (no new positions in risk_off)
+"""
+
+from __future__ import annotations
+import logging
+import numpy as np
+from typing import TYPE_CHECKING, Optional
+
+from risk.config import RiskLimits, get_risk_limits
+from risk.sectors import sector_of, UNKNOWN
+
+if TYPE_CHECKING:
+    from graph.state import PortfolioSignal, MacroRegime, RiskCheck
+
+log = logging.getLogger(__name__)
+
+
+def _to_float(value) -> float:
+    """
+    Coerce any numeric (including numpy scalar types such as numpy.float64)
+    to a native Python float.
+
+    numpy scalars are NOT serializable by the LangGraph Redis checkpointer
+    (ormsgpack rejects them), so every numeric value written into the shared
+    state must be a native float. This is the single choke point for that.
+    """
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def evaluate_risk(
+    portfolio_signals: list["PortfolioSignal"],
+    capital_usd: float,
+    macro_regime: "MacroRegime",
+    price_provider: Optional[object] = None,
+    limits: Optional[RiskLimits] = None,
+) -> "RiskCheck":
+    """
+    Run all risk checks against the proposed portfolio.
+
+    Args:
+        portfolio_signals: proposed positions (pairs legs carry a pair_id).
+        capital_usd:       account equity.
+        macro_regime:      current regime (risk_off blocks new positions).
+        price_provider:    optional object with get_closes(ticker, lookback_days);
+                           enables the correlation check. None → check skipped.
+        limits:            override RiskLimits (defaults to the shared config).
+
+    Returns a RiskCheck dict; passed=False with a plain-English violation per breach.
+    """
+    limits = limits or get_risk_limits()
+    cap = capital_usd if capital_usd > 0 else 0.0
+    violations: list[str] = []
+
+    # ── 1. Gross exposure ─────────────────────────────────────────────────────
+    gross = sum(abs(s["size_usd"]) for s in portfolio_signals)
+    gross_pct = gross / cap if cap else 0.0
+    if gross_pct > limits.gross_exposure_limit:
+        violations.append(
+            f"Gross exposure {gross_pct:.1%} exceeds limit {limits.gross_exposure_limit:.0%}"
+        )
+
+    # ── 2. Net exposure ───────────────────────────────────────────────────────
+    net = sum(_signed(s) for s in portfolio_signals)
+    net_pct = abs(net) / cap if cap else 0.0
+    if net_pct > limits.net_exposure_limit:
+        violations.append(
+            f"Net exposure {net_pct:.1%} exceeds limit {limits.net_exposure_limit:.0%}"
+        )
+
+    # ── 3. Single position limit ──────────────────────────────────────────────
+    for sig in portfolio_signals:
+        pos_pct = abs(sig["size_usd"]) / cap if cap else 0.0
+        if pos_pct > limits.single_position_limit:
+            violations.append(
+                f"{sig['ticker']}: position size {pos_pct:.1%} exceeds limit "
+                f"{limits.single_position_limit:.0%}"
+            )
+
+    # ── 4. Max positions per strategy (a two-leg pair = one position) ─────────
+    for strat, count in _count_positions(portfolio_signals).items():
+        if count > limits.max_positions_per_strategy:
+            violations.append(
+                f"Strategy '{strat}' has {count} positions — limit is "
+                f"{limits.max_positions_per_strategy}"
+            )
+
+    # ── 5. Sector exposure (net, directional) ─────────────────────────────────
+    for sector, exposure in _sector_net_exposures(portfolio_signals, cap).items():
+        if abs(exposure) > limits.sector_net_exposure_limit:
+            violations.append(
+                f"Sector '{sector}' net exposure {exposure:.1%} exceeds limit "
+                f"{limits.sector_net_exposure_limit:.0%}"
+            )
+
+    # ── 6. Pair exposure (per-pair gross + total pairs gross) ─────────────────
+    pair_grosses, pairs_total_pct = _pair_grosses(portfolio_signals, cap)
+    if pairs_total_pct > limits.pair_total_exposure_limit:
+        violations.append(
+            f"Total pairs exposure {pairs_total_pct:.1%} exceeds limit "
+            f"{limits.pair_total_exposure_limit:.0%}"
+        )
+    for pair_id, gpct in pair_grosses.items():
+        if gpct > limits.max_pair_gross:
+            violations.append(
+                f"Pair '{pair_id}' gross {gpct:.1%} exceeds per-pair limit "
+                f"{limits.max_pair_gross:.0%}"
+            )
+
+    # ── 7. Correlation concentration (opt-in; needs a price provider) ─────────
+    if limits.correlation_enabled and price_provider is not None:
+        violations.extend(
+            check_correlation(
+                portfolio_signals, price_provider,
+                limits.correlation_limit, limits.correlation_lookback,
+            )
+        )
+
+    # ── 8. Maximum portfolio risk — parametric VaR (95%, 1-day) ───────────────
+    var_95 = _estimate_var(portfolio_signals)
+    var_limit = cap * limits.var_limit_pct
+    if var_95 > var_limit:
+        violations.append(
+            f"VaR ${var_95:,.0f} exceeds limit ${var_limit:,.0f} "
+            f"({limits.var_limit_pct:.0%} of capital)"
+        )
+
+    # ── 9. Maximum drawdown protection (pre-trade estimate) ───────────────────
+    max_dd = _estimate_max_drawdown(portfolio_signals, cap)
+    if max_dd > limits.max_drawdown_limit:
+        violations.append(
+            f"Estimated max drawdown {max_dd:.1%} exceeds limit "
+            f"{limits.max_drawdown_limit:.0%}"
+        )
+
+    # ── 10. Regime check ──────────────────────────────────────────────────────
+    if macro_regime["regime"] == "risk_off" and portfolio_signals:
+        violations.append(
+            "New positions submitted during risk_off regime — strategies should have returned empty lists"
+        )
+
+    passed = len(violations) == 0
+
+    # NOTE: every numeric below is coerced to a native Python float via _to_float.
+    # numpy scalars (e.g. numpy.float64 from the VaR math) break the Redis
+    # checkpoint serializer, so they must never reach state.
+    return {
+        "passed":         bool(passed),
+        "var_95":         round(_to_float(var_95), 2),
+        "max_drawdown":   round(_to_float(max_dd), 4),
+        "gross_exposure": round(_to_float(gross), 2),
+        "net_exposure":   round(_to_float(net), 2),
+        "violations":     violations,
+    }
+
+
+# ── Exposure helpers ────────────────────────────────────────────────────────────
+
+def _signed(sig: "PortfolioSignal") -> float:
+    """Signed notional: + for long, - for short."""
+    size = abs(_to_float(sig["size_usd"]))
+    return size if sig["side"] == "long" else -size
+
+
+def _count_positions(signals: list["PortfolioSignal"]):
+    """Count positions per strategy, collapsing each two-leg pair (legs sharing a
+    pair_id) into a single position so the per-strategy cap isn't double-counted."""
+    from collections import Counter
+    counts: Counter = Counter()
+    seen_pairs: set = set()
+    for s in signals:
+        pair_id = s.get("pair_id")
+        if pair_id is not None:
+            if pair_id in seen_pairs:
+                continue
+            seen_pairs.add(pair_id)
+        counts[s["strategy"]] += 1
+    return counts
+
+
+def _sector_net_exposures(signals: list["PortfolioSignal"], cap: float) -> dict[str, float]:
+    """Net (signed) exposure per sector as a fraction of capital. "Unknown"
+    sectors are excluded so unmapped tickers never trip the limit."""
+    if not cap:
+        return {}
+    from collections import defaultdict
+    by_sector: dict[str, float] = defaultdict(float)
+    for s in signals:
+        sector = sector_of(s["ticker"])
+        if sector == UNKNOWN:
+            continue
+        by_sector[sector] += _signed(s) / cap
+    return dict(by_sector)
+
+
+def _pair_grosses(signals: list["PortfolioSignal"], cap: float):
+    """Return (per-pair gross fraction, total pairs gross fraction)."""
+    if not cap:
+        return {}, 0.0
+    from collections import defaultdict
+    grosses: dict[str, float] = defaultdict(float)
+    for s in signals:
+        pair_id = s.get("pair_id")
+        if pair_id is None:
+            continue
+        grosses[pair_id] += abs(_to_float(s["size_usd"])) / cap
+    total = sum(grosses.values())
+    return dict(grosses), total
+
+
+# ── Correlation check ───────────────────────────────────────────────────────────
+
+def check_correlation(
+    signals: list["PortfolioSignal"],
+    price_provider,
+    limit: float,
+    lookback: int,
+) -> list[str]:
+    """
+    Flag pairs of DISTINCT positions whose daily log returns are too correlated
+    (concentration risk). The two legs of one pair share a pair_id and are
+    expected to be correlated, so they are represented once (their "a" leg) and
+    never compared against each other. Degrades to [] on any data error.
+    """
+    # One representative ticker per position (pair → its leg "a").
+    reps: dict[str, str] = {}
+    for s in signals:
+        pair_id = s.get("pair_id")
+        if pair_id is not None:
+            if s.get("leg") == "a":
+                reps.setdefault(pair_id, s["ticker"])
+        else:
+            reps.setdefault(s["ticker"], s["ticker"])
+
+    returns: dict[str, "np.ndarray"] = {}
+    for key, ticker in reps.items():
+        try:
+            closes = price_provider.get_closes(ticker, lookback_days=lookback)
+        except Exception as e:
+            log.debug("[risk] correlation: no prices for %s: %s", ticker, e)
+            continue
+        arr = np.asarray(closes, dtype=float)
+        if arr.size > 2 and np.all(arr > 0):
+            returns[key] = np.diff(np.log(arr))
+
+    keys = list(returns.keys())
+    violations: list[str] = []
+    for i in range(len(keys)):
+        for j in range(i + 1, len(keys)):
+            a, b = returns[keys[i]], returns[keys[j]]
+            n = min(len(a), len(b))
+            if n < 3:
+                continue
+            sa, sb = a[-n:], b[-n:]
+            if float(np.std(sa)) == 0.0 or float(np.std(sb)) == 0.0:
+                continue
+            corr = float(np.corrcoef(sa, sb)[0, 1])
+            if abs(corr) > limit:
+                violations.append(
+                    f"High correlation {corr:.2f} between {reps[keys[i]]} and "
+                    f"{reps[keys[j]]} (limit {limit:.2f})"
+                )
+    return violations
+
+
+# ── Risk estimation helpers ───────────────────────────────────────────────────
+
+def _estimate_var(
+    signals: list["PortfolioSignal"],
+    confidence: float = 0.95,
+) -> float:
+    """
+    Parametric VaR using a per-strategy historical volatility proxy.
+    In production: pull actual price history from TimescaleDB.
+    """
+    if not signals:
+        return 0.0
+
+    # Annualised volatility assumption per strategy (conservative defaults)
+    VOL_BY_STRATEGY = {"pairs": 0.12, "pead": 0.25}
+    # float(...) keeps DAILY_FACTOR a native Python float, not numpy.float64
+    # (numpy scalars would propagate into the serialized risk_check state).
+    DAILY_FACTOR = float(1.0 / np.sqrt(252))
+    Z_95 = 1.645
+
+    weighted_vol = sum(
+        abs(float(s["size_usd"])) * VOL_BY_STRATEGY.get(s["strategy"], 0.20) * DAILY_FACTOR
+        for s in signals
+    )
+    portfolio_vol = weighted_vol  # ignoring correlations (conservative)
+    return float(Z_95 * portfolio_vol)
+
+
+def _estimate_max_drawdown(
+    signals: list["PortfolioSignal"],
+    capital_usd: float,
+) -> float:
+    """
+    Rough max drawdown estimate (gross exposure × assumed worst-case move).
+    Replace with rolling realized drawdown from TimescaleDB in production.
+    """
+    if not signals or not capital_usd:
+        return 0.0
+    gross = sum(abs(s["size_usd"]) for s in signals)
+    # Assume 15% worst-case adverse move (conservative)
+    return min((gross * 0.15) / capital_usd, 1.0)

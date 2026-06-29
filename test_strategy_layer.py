@@ -1,0 +1,171 @@
+"""
+test_strategy_layer.py — unit tests for the improved strategy layer.
+
+No network, no API keys. Covers:
+  1. Pairs: emits a true stat-arb signal (hedge_ratio + half_life + spread side).
+  2. Portfolio: a pair becomes TWO opposite, equal-notional legs (dollar-neutral)
+     sharing a pair_id, each within the 10% cap.
+  3. Risk: a two-leg pair counts as ONE position (per-strategy cap not tripped).
+  4. PEAD: revenue surprise is blended in; large-cap clean beat signals long.
+  5. PEAD: fundamental filters drop a micro-cap; EPS/revenue conflict is dropped.
+  6. PEAD: missing fundamentals/revenue degrade gracefully (still signals).
+
+Run:  python test_strategy_layer.py   (exit 0 = all pass)
+"""
+import sys
+
+import strategies.pairs_trading as pairs
+import strategies.pead_strategy as pead
+from agents.portfolio_agent import _build_pair_positions
+from risk.rule_engine import _count_positions
+
+results: list[tuple[str, bool]] = []
+
+
+def check(name: str, ok: bool, detail: str = "") -> None:
+    results.append((name, ok))
+    print(f"[{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+
+
+# ── Fakes ─────────────────────────────────────────────────────────────────────
+class FakeMD:
+    """Cointegrated-ish pair: A ~ 2*B with a divergence at the end, so |z| is large."""
+    def __init__(self, earnings=None, fundamentals=None):
+        self._earnings = earnings or []
+        self._fundamentals = fundamentals or {}
+
+    def get_closes(self, ticker, lookback_days=60):
+        base = [100.0 + i * 0.1 for i in range(lookback_days)]
+        if ticker == "AAA":            # leg A: 2x leg B, then spikes down at the end
+            series = [2.0 * x for x in base]
+            series[-1] = series[-1] - 8.0
+            return series
+        return base                    # leg B
+
+    def get_recent_earnings(self, lookback_days):
+        return list(self._earnings)
+
+    def get_fundamentals(self, ticker):
+        return dict(self._fundamentals)
+
+
+# ── 1. Pairs signal shape ─────────────────────────────────────────────────────
+def test_pairs_signal():
+    pairs.CANDIDATE_PAIRS = [("AAA", "BBB")]
+    pairs._is_cointegrated = lambda a, b, p_threshold=0.05: True  # deterministic
+    sigs = pairs.run_pairs_strategy(regime="risk_on", z_entry=1.0, market_data=FakeMD())
+    ok = (
+        len(sigs) == 1
+        and sigs[0]["pair"] == ("AAA", "BBB")
+        and "hedge_ratio" in sigs[0] and isinstance(sigs[0]["hedge_ratio"], float)
+        and "half_life" in sigs[0]
+        and sigs[0]["side"] in ("long", "short")
+        and 0.0 <= sigs[0]["confidence"] <= 1.0
+        # all numerics native floats (serde-safe for the checkpointer)
+        and all(isinstance(sigs[0][k], float) for k in ("hedge_ratio", "z_score", "half_life", "confidence"))
+    )
+    check("pairs_signal_shape", ok, f"signal={sigs[0] if sigs else None}")
+
+
+# ── 2. Two-leg dollar-neutral expansion ───────────────────────────────────────
+def test_two_leg_expansion():
+    sig = {"pair": ("GS", "MS"), "hedge_ratio": 1.3, "z_score": -2.5,
+           "half_life": 5.0, "side": "long", "confidence": 0.8}
+    legs = _build_pair_positions([sig], capital_usd=100_000.0, gross_cap=1.20)
+    by_ticker = {l["ticker"]: l for l in legs}
+    ok = (
+        len(legs) == 2
+        and {l["pair_id"] for l in legs} == {"GS-MS"}
+        and by_ticker["GS"]["side"] == "long" and by_ticker["MS"]["side"] == "short"   # long spread
+        and abs(by_ticker["GS"]["size_usd"] - by_ticker["MS"]["size_usd"]) < 1e-6       # dollar-neutral
+        and all(l["size_usd"] <= 100_000.0 * 0.10 + 1e-6 for l in legs)                 # 10% cap
+        and {l["leg"] for l in legs} == {"a", "b"}
+    )
+    check("two_leg_dollar_neutral", ok, f"legs={[(l['ticker'], l['side'], l['size_usd']) for l in legs]}")
+
+
+# ── 3. Pair counts as one position for the risk cap ───────────────────────────
+def test_pair_counts_as_one():
+    legs = [
+        {"ticker": "GS", "side": "long", "strategy": "pairs", "size_usd": 5000, "pair_id": "GS-MS"},
+        {"ticker": "MS", "side": "short", "strategy": "pairs", "size_usd": 5000, "pair_id": "GS-MS"},
+        {"ticker": "JPM", "side": "long", "strategy": "pairs", "size_usd": 5000, "pair_id": "JPM-BAC"},
+        {"ticker": "BAC", "side": "short", "strategy": "pairs", "size_usd": 5000, "pair_id": "JPM-BAC"},
+        {"ticker": "NVDA", "side": "long", "strategy": "pead", "size_usd": 4000},
+    ]
+    counts = _count_positions(legs)
+    check("pair_counts_as_one", counts["pairs"] == 2 and counts["pead"] == 1,
+          f"counts={dict(counts)} (expected pairs=2 from 4 legs, pead=1)")
+
+
+# ── 4. PEAD blends revenue surprise; large-cap clean beat → long ──────────────
+def test_pead_revenue_and_quality():
+    md = FakeMD(
+        earnings=[{"ticker": "NVDA", "actual_eps": 1.2, "consensus_eps": 1.0,
+                   "revenue_actual": 26.0e9, "revenue_estimate": 24.0e9,
+                   "report_date": "2026-06-28", "transcript_snippet": "great quarter"}],
+        fundamentals={"market_cap": 2.5e12, "profit_margin": 0.5, "pe_ratio": 60.0},
+    )
+    pead._get_sentiment = lambda t, txt: 0.4
+    sigs = pead.run_pead_strategy(regime="risk_on", market_data=md)
+    ok = (
+        len(sigs) == 1
+        and sigs[0]["drift_direction"] == "long"
+        and sigs[0]["revenue_surprise_pct"] > 0          # revenue surprise computed
+        and sigs[0]["earnings_surprise_pct"] > 0
+        and 0.0 <= sigs[0]["confidence"] <= 1.0
+    )
+    check("pead_revenue_blended", ok, f"signal={sigs[0] if sigs else None}")
+
+
+# ── 5a. Fundamental filter: micro-cap dropped ─────────────────────────────────
+def test_pead_microcap_filtered():
+    md = FakeMD(
+        earnings=[{"ticker": "TINY", "actual_eps": 1.2, "consensus_eps": 1.0,
+                   "report_date": "2026-06-28", "transcript_snippet": "ok"}],
+        fundamentals={"market_cap": 5.0e8},   # $500M < $2B floor
+    )
+    pead._get_sentiment = lambda t, txt: 0.4
+    sigs = pead.run_pead_strategy(regime="risk_on", market_data=md)
+    check("pead_microcap_filtered", len(sigs) == 0, f"signals={len(sigs)} (expected 0)")
+
+
+# ── 5b. Fundamental filter: EPS beat + revenue miss conflict dropped ──────────
+def test_pead_conflict_filtered():
+    md = FakeMD(
+        earnings=[{"ticker": "MIXED", "actual_eps": 1.2, "consensus_eps": 1.0,   # EPS +20%
+                   "revenue_actual": 22.0e9, "revenue_estimate": 24.0e9,         # rev -8%
+                   "report_date": "2026-06-28", "transcript_snippet": "mixed"}],
+        fundamentals={"market_cap": 1.0e11},
+    )
+    pead._get_sentiment = lambda t, txt: 0.4
+    sigs = pead.run_pead_strategy(regime="risk_on", market_data=md)
+    check("pead_conflict_filtered", len(sigs) == 0, f"signals={len(sigs)} (expected 0)")
+
+
+# ── 6. Graceful degradation: no revenue, no fundamentals method ───────────────
+def test_pead_graceful_missing_data():
+    class BareMD:
+        def get_recent_earnings(self, lookback_days):
+            return [{"ticker": "META", "actual_eps": 1.5, "consensus_eps": 1.0,
+                     "report_date": "2026-06-28", "transcript_snippet": "solid"}]
+        # NOTE: no get_fundamentals method at all
+    pead._get_sentiment = lambda t, txt: 0.3
+    sigs = pead.run_pead_strategy(regime="risk_on", market_data=BareMD())
+    ok = len(sigs) == 1 and sigs[0]["revenue_surprise_pct"] == 0.0 and sigs[0]["drift_direction"] == "long"
+    check("pead_graceful_missing_data", ok, f"signal={sigs[0] if sigs else None}")
+
+
+if __name__ == "__main__":
+    test_pairs_signal()
+    test_two_leg_expansion()
+    test_pair_counts_as_one()
+    test_pead_revenue_and_quality()
+    test_pead_microcap_filtered()
+    test_pead_conflict_filtered()
+    test_pead_graceful_missing_data()
+
+    passed = sum(1 for _, ok in results if ok)
+    print("\n" + "=" * 48)
+    print(f"RESULT: {passed}/{len(results)} strategy-layer checks passed")
+    sys.exit(0 if passed == len(results) else 1)

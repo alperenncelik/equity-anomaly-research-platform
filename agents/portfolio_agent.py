@@ -1,0 +1,266 @@
+"""
+agents/portfolio_agent.py
+
+Portfolio Agent — turns raw strategy signals into sized positions.
+
+Allocation is split by what each strategy needs:
+
+  * PAIRS (statistical arbitrage) is sized DETERMINISTICALLY into two
+    dollar-neutral legs (long one name, short the other). Balancing two legs is
+    a mechanical calculation, not a judgement call, so it does not go through the
+    LLM — this is what makes the position genuinely market-neutral (the previous
+    implementation collapsed a pair to a single leg).
+
+  * PEAD (directional drift) still goes through the reasoning LLM
+    (DeepSeek R1 671B), which is good at weighing surprise + sentiment + macro
+    context. A deterministic equal-weight fallback is used if the LLM response
+    can't be parsed, so the pipeline never crashes on a bad response.
+
+Both paths respect the same hard caps (regime gross cap, 10% single-position,
+max 3 positions per strategy), which the risk engine independently re-checks.
+"""
+
+from __future__ import annotations
+import json
+import logging
+from typing import TYPE_CHECKING
+
+from agents.llm_client import chat
+from risk.config import get_risk_limits
+from risk.sizing import equal_weight, notional
+
+if TYPE_CHECKING:
+    from graph.state import PairsSignal, PEADSignal, MacroRegime, PortfolioSignal
+
+log = logging.getLogger(__name__)
+
+PORTFOLIO_BACKEND = "deepseek"   # R1 reasoner
+
+# Regime-driven gross exposure caps (must stay <= risk engine's gross limit)
+REGIME_GROSS_CAP = {"risk_on": 1.20, "neutral": 0.70, "risk_off": 0.0}
+
+# Single-position cap and max-positions-per-strategy come from the shared risk
+# config so portfolio construction and the risk engine cannot drift apart.
+_LIMITS = get_risk_limits()
+SINGLE_POSITION_CAP = _LIMITS.single_position_limit       # 10% of equity per leg/position
+MAX_PER_STRATEGY    = _LIMITS.max_positions_per_strategy  # max pairs, and max PEAD positions
+
+SYSTEM_PROMPT = """You are the portfolio manager for a systematic hedge fund.
+You receive PEAD (post-earnings drift) signals, a macro regime, and account
+equity. Pairs-trading positions are sized separately, so allocate ONLY the PEAD
+signals here.
+
+Rules you MUST follow:
+- Total gross exposure of your PEAD positions must not exceed the cap provided.
+- No single position may exceed 10% of equity.
+- Maximum 3 PEAD positions.
+- In a risk_off regime, return an empty positions list.
+- Size higher-confidence, higher-surprise signals larger, but stay diversified.
+
+Respond ONLY with a JSON object of this exact shape, no prose, no markdown:
+{
+  "positions": [
+    {"ticker": "NVDA", "weight": 0.05, "side": "long", "strategy": "pead", "size_usd": 5000}
+  ],
+  "rationale": "one short sentence"
+}
+weight is fraction of equity; size_usd = weight * equity. side is "long" or "short"."""
+
+
+def build_portfolio(
+    pairs_signals: list["PairsSignal"],
+    pead_signals: list["PEADSignal"],
+    macro_regime: "MacroRegime",
+    briefing: str,
+    capital_usd: float,
+) -> list["PortfolioSignal"]:
+    """
+    Allocate capital across the incoming signals. Empty in risk_off regime.
+
+    Pairs are expanded into balanced two-leg positions; PEAD is sized by the LLM
+    within whatever gross budget the pairs leave behind.
+    """
+    regime = macro_regime["regime"]
+    gross_cap = REGIME_GROSS_CAP.get(regime, 0.0)
+
+    if gross_cap == 0.0 or capital_usd <= 0 or (not pairs_signals and not pead_signals):
+        log.info("[portfolio_agent] No allocation (regime=%s, signals=%d/%d)",
+                 regime, len(pairs_signals), len(pead_signals))
+        return []
+
+    # ── 1. Deterministic, market-neutral pair legs ────────────────────────────
+    pair_positions = _build_pair_positions(pairs_signals, capital_usd, gross_cap)
+    pairs_gross = sum(p["size_usd"] for p in pair_positions)
+
+    # ── 2. Directional PEAD, sized by the LLM within the leftover budget ──────
+    pead_gross_cap = max(0.0, gross_cap - pairs_gross / capital_usd)
+    pead_positions = _build_pead_positions(
+        pead_signals, macro_regime, briefing, capital_usd, pead_gross_cap
+    )
+
+    positions = pair_positions + pead_positions
+    log.info("[portfolio_agent] Allocated %d pair leg(s) + %d PEAD position(s)",
+             len(pair_positions), len(pead_positions))
+    return positions
+
+
+# ── Pairs: deterministic two-leg sizing ───────────────────────────────────────
+
+def _build_pair_positions(
+    pairs: list["PairsSignal"], capital_usd: float, gross_cap: float
+) -> list["PortfolioSignal"]:
+    """
+    Expand each pair signal into TWO opposite, equal-notional (dollar-neutral)
+    legs. Spread side maps to legs as:
+        side "long"  → long leg_a / short leg_b
+        side "short" → short leg_a / long leg_b
+    Legs are equally weighted and capped at the 10% single-position limit.
+    """
+    selected = sorted(
+        (s for s in pairs if s["side"] in ("long", "short")),
+        key=lambda s: s["confidence"], reverse=True,
+    )[:MAX_PER_STRATEGY]
+    if not selected:
+        return []
+
+    total_legs = 2 * len(selected)
+    per_leg_weight = equal_weight(total_legs, gross_cap, SINGLE_POSITION_CAP)
+    leg_size = notional(per_leg_weight, capital_usd)
+    if leg_size <= 0:
+        return []
+
+    out: list["PortfolioSignal"] = []
+    for s in selected:
+        leg_a, leg_b = s["pair"]
+        if s["side"] == "long":
+            a_side, b_side = "long", "short"
+        else:
+            a_side, b_side = "short", "long"
+        pair_id = f"{leg_a}-{leg_b}"
+        hedge_ratio = float(s.get("hedge_ratio", 1.0))
+        out.append(_leg(leg_a, a_side, per_leg_weight, leg_size, pair_id, "a", hedge_ratio))
+        out.append(_leg(leg_b, b_side, per_leg_weight, leg_size, pair_id, "b", hedge_ratio))
+    return out
+
+
+def _leg(ticker, side, weight, size_usd, pair_id, leg, hedge_ratio) -> "PortfolioSignal":
+    return {
+        "ticker":      str(ticker).upper(),
+        "weight":      round(float(weight), 4),
+        "side":        side,
+        "strategy":    "pairs",
+        "size_usd":    round(float(size_usd), 2),
+        "pair_id":     pair_id,
+        "leg":         leg,
+        "hedge_ratio": round(float(hedge_ratio), 4),
+    }
+
+
+# ── PEAD: LLM allocation with deterministic fallback ──────────────────────────
+
+def _build_pead_positions(
+    pead, macro, briefing, capital_usd, pead_gross_cap
+) -> list["PortfolioSignal"]:
+    tradable = [s for s in pead if s["drift_direction"] in ("long", "short")]
+    if not tradable or pead_gross_cap <= 0:
+        return []
+
+    user_prompt = _build_user_prompt(tradable, macro, briefing, capital_usd, pead_gross_cap)
+    try:
+        raw = chat(
+            backend=PORTFOLIO_BACKEND,
+            system=SYSTEM_PROMPT,
+            user=user_prompt,
+            temperature=0.2,
+            max_tokens=1500,
+            json_mode=True,
+        )
+        positions = _parse_positions(raw, capital_usd, pead_gross_cap)
+        if positions:
+            return positions
+        log.warning("[portfolio_agent] LLM returned no usable PEAD positions — falling back")
+    except Exception as e:
+        log.error("[portfolio_agent] R1 call/parse failed: %s — using equal-weight fallback", e)
+
+    return _equal_weight_fallback(tradable, capital_usd, pead_gross_cap)
+
+
+def _build_user_prompt(pead, macro, briefing, capital, gross_cap) -> str:
+    pead_lines = [
+        f'  {s["ticker"]} eps_surprise={s["earnings_surprise_pct"]:.2%} '
+        f'rev_surprise={s.get("revenue_surprise_pct", 0.0):.2%} '
+        f'sentiment={s["sentiment_score"]:.2f} conf={s.get("confidence", 0.0):.2f} '
+        f'dir={s["drift_direction"]}'
+        for s in pead
+    ]
+    return (
+        f"Account equity: ${capital:,.0f}\n"
+        f"Macro regime: {macro['regime']} (VIX {macro['vix']:.1f}, "
+        f"curve {macro['yield_curve_spread']:.2f})\n"
+        f"Gross exposure cap for PEAD positions: {gross_cap:.0%} of equity\n\n"
+        f"PEAD signals ({len(pead)}):\n" + ("\n".join(pead_lines) or "  none") + "\n\n"
+        f"Briefing context:\n{briefing[:800]}\n\n"
+        "Allocate the PEAD signals now. Return JSON only."
+    )
+
+
+def _parse_positions(raw: str, capital_usd: float, gross_cap: float) -> list["PortfolioSignal"]:
+    """Parse the LLM JSON into PEAD PortfolioSignals, enforcing the caps."""
+    cleaned = raw.replace("```json", "").replace("```", "").strip()
+    data = json.loads(cleaned)
+
+    positions: list["PortfolioSignal"] = []
+    for p in data.get("positions", []):
+        try:
+            if str(p.get("strategy", "pead")) == "pairs":
+                continue  # pairs are sized deterministically, not by the LLM
+            weight = float(p["weight"])
+            size = float(p.get("size_usd", weight * capital_usd))
+            size = min(size, capital_usd * SINGLE_POSITION_CAP)  # 10% single-position cap
+            positions.append({
+                "ticker":   str(p["ticker"]).upper(),
+                "weight":   round(weight, 4),
+                "side":     "long" if p["side"] == "long" else "short",
+                "strategy": "pead",
+                "size_usd": round(size, 2),
+            })
+        except (KeyError, ValueError, TypeError) as e:
+            log.warning("[portfolio_agent] Skipping malformed position %s: %s", p, e)
+
+    positions = positions[:MAX_PER_STRATEGY]
+    return _trim_to_gross(positions, capital_usd, gross_cap)
+
+
+def _equal_weight_fallback(pead, capital_usd, gross_cap) -> list["PortfolioSignal"]:
+    """Equal-weight the top PEAD signals if the LLM fails."""
+    pead_top = sorted(pead, key=lambda s: s.get("confidence", 0.0), reverse=True)[:MAX_PER_STRATEGY]
+    if not pead_top:
+        return []
+
+    per_position_weight = equal_weight(len(pead_top), gross_cap, SINGLE_POSITION_CAP)
+    size = notional(per_position_weight, capital_usd)
+    out: list["PortfolioSignal"] = [
+        {
+            "ticker":   s["ticker"],
+            "weight":   round(per_position_weight, 4),
+            "side":     s["drift_direction"],
+            "strategy": "pead",
+            "size_usd": size,
+        }
+        for s in pead_top
+    ]
+    log.info("[portfolio_agent] Equal-weight fallback produced %d PEAD position(s)", len(out))
+    return out
+
+
+def _trim_to_gross(positions, capital_usd, gross_cap) -> list["PortfolioSignal"]:
+    """Scale positions down proportionally if their gross exceeds the budget."""
+    budget = gross_cap * capital_usd
+    gross = sum(p["size_usd"] for p in positions)
+    if gross <= budget or gross <= 0:
+        return positions
+    factor = budget / gross
+    for p in positions:
+        p["size_usd"] = round(p["size_usd"] * factor, 2)
+        p["weight"] = round(p["weight"] * factor, 4)
+    return positions

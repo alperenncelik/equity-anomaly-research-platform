@@ -1,0 +1,176 @@
+"""
+test_risk_management.py — unit tests for portfolio/risk improvements.
+
+No network. Covers each new control plus the centralized config:
+  1. Net exposure limit
+  2. Sector exposure limit (net; hedged pair = ~0 sector risk)
+  3. Pair exposure limits (per-pair gross + total pairs gross)
+  4. Maximum drawdown protection (pre-trade estimate)
+  5. Maximum portfolio risk (VaR)
+  6. Correlation check (opt-in; flags highly correlated distinct positions)
+  7. A clean market-neutral book passes everything
+  8. Position-sizing helpers (equal / confidence weighting honor the cap)
+
+Run:  python test_risk_management.py   (exit 0 = all pass)
+"""
+import sys
+from dataclasses import replace
+
+import numpy as np
+
+from risk.config import get_risk_limits
+from risk.rule_engine import evaluate_risk, check_correlation
+from risk.sizing import equal_weight, confidence_weights, notional
+
+results: list[tuple[str, bool]] = []
+LIMITS = get_risk_limits()
+RISK_ON = {"regime": "risk_on", "vix": 15.0, "yield_curve_spread": 0.4, "pmi": 52.0, "confidence": 0.8}
+CAP = 100_000.0
+
+
+def check(name: str, ok: bool, detail: str = "") -> None:
+    results.append((name, ok))
+    print(f"[{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+
+
+def has(violations, needle):
+    return any(needle.lower() in v.lower() for v in violations)
+
+
+def pead(ticker, side, size, conf=0.5):
+    return {"ticker": ticker, "weight": size / CAP, "side": side, "strategy": "pead", "size_usd": size}
+
+
+def pair_legs(a, b, side_a, side_b, size, pair_id):
+    return [
+        {"ticker": a, "weight": size / CAP, "side": side_a, "strategy": "pairs",
+         "size_usd": size, "pair_id": pair_id, "leg": "a", "hedge_ratio": 1.0},
+        {"ticker": b, "weight": size / CAP, "side": side_b, "strategy": "pairs",
+         "size_usd": size, "pair_id": pair_id, "leg": "b", "hedge_ratio": 1.0},
+    ]
+
+
+# ── 1. Net exposure ───────────────────────────────────────────────────────────
+def test_net_exposure():
+    # Three all-long PEAD names at 10% each = 30% gross AND 30% net.
+    book = [pead("AAPL", "long", 10_000), pead("MSFT", "long", 10_000), pead("KO", "long", 10_000)]
+    tight = replace(LIMITS, net_exposure_limit=0.20)   # 30% > 20% → breach
+    r = evaluate_risk(book, CAP, RISK_ON, limits=tight)
+    loose = evaluate_risk(book, CAP, RISK_ON, limits=replace(LIMITS, net_exposure_limit=1.0))
+    check("net_exposure_limit",
+          not r["passed"] and has(r["violations"], "net exposure") and loose["passed"],
+          f"net=${r['net_exposure']:,.0f} violations={r['violations']}")
+
+
+# ── 2. Sector exposure ────────────────────────────────────────────────────────
+def test_sector_exposure():
+    # Two long financials at 10% each → +20% net to Financials.
+    book = [pead("GS", "long", 10_000), pead("JPM", "long", 10_000)]
+    tight = replace(LIMITS, net_exposure_limit=1.0, sector_net_exposure_limit=0.15)
+    r = evaluate_risk(book, CAP, RISK_ON, limits=tight)
+
+    # A hedged pair in the SAME sector nets to ~0 → should NOT breach.
+    hedged = pair_legs("GS", "MS", "long", "short", 10_000, "GS-MS")
+    rh = evaluate_risk(hedged, CAP, RISK_ON, limits=tight)
+    check("sector_exposure_limit",
+          not r["passed"] and has(r["violations"], "financials") and rh["passed"],
+          f"directional={r['violations']} | hedged_passes={rh['passed']}")
+
+
+# ── 3. Pair exposure ──────────────────────────────────────────────────────────
+def test_pair_exposure():
+    # One pair with oversized legs → per-pair gross breach.
+    big = pair_legs("GS", "MS", "long", "short", 9_000, "GS-MS")  # 18% gross > 25%? no
+    big = pair_legs("GS", "MS", "long", "short", 14_000, "GS-MS")  # 28% gross > 25% per-pair
+    # bypass the single-position check to isolate the per-pair check
+    r = evaluate_risk(big, CAP, RISK_ON, limits=replace(LIMITS, single_position_limit=0.20))
+    per_pair_ok = has(r["violations"], "per-pair")
+
+    # Many pairs → total pairs exposure breach.
+    book = (pair_legs("GS", "MS", "long", "short", 10_000, "GS-MS")
+            + pair_legs("JPM", "BAC", "long", "short", 10_000, "JPM-BAC")
+            + pair_legs("XOM", "CVX", "long", "short", 10_000, "XOM-CVX"))  # 60% pairs gross
+    rt = evaluate_risk(book, CAP, RISK_ON, limits=replace(LIMITS, pair_total_exposure_limit=0.50))
+    total_ok = has(rt["violations"], "total pairs")
+    check("pair_exposure_limits", per_pair_ok and total_ok,
+          f"per_pair={per_pair_ok} total={total_ok}")
+
+
+# ── 4. Maximum drawdown protection ────────────────────────────────────────────
+def test_max_drawdown():
+    # Large gross → estimated drawdown = gross*15%. 100% gross → ~15% dd.
+    book = [pead(f"T{i}", "long", 10_000) for i in range(10)]  # 100% gross (cap relaxed)
+    relaxed = replace(LIMITS, single_position_limit=1.0, gross_exposure_limit=2.0,
+                      net_exposure_limit=2.0, max_drawdown_limit=0.10)  # 15% > 10%
+    r = evaluate_risk(book, CAP, RISK_ON, limits=relaxed)
+    check("max_drawdown_protection",
+          not r["passed"] and has(r["violations"], "drawdown") and r["max_drawdown"] > 0.10,
+          f"max_dd={r['max_drawdown']:.3f} violations~drawdown={has(r['violations'], 'drawdown')}")
+
+
+# ── 5. Maximum portfolio risk (VaR) ───────────────────────────────────────────
+def test_max_portfolio_risk():
+    # PEAD vol assumption is high (0.25); enough notional breaches the VaR budget.
+    book = [pead(f"P{i}", "long", 10_000) for i in range(6)]
+    relaxed = replace(LIMITS, single_position_limit=1.0, gross_exposure_limit=2.0,
+                      net_exposure_limit=2.0, max_drawdown_limit=1.0, var_limit_pct=0.005)
+    r = evaluate_risk(book, CAP, RISK_ON, limits=relaxed)
+    check("max_portfolio_risk_var",
+          not r["passed"] and has(r["violations"], "var") and r["var_95"] > 0,
+          f"var=${r['var_95']:,.0f} violations={[v for v in r['violations'] if 'VaR' in v]}")
+
+
+# ── 6. Correlation check ──────────────────────────────────────────────────────
+def test_correlation():
+    rs = np.random.RandomState(42)
+    base = np.cumsum(rs.randn(70)) + 100
+    class FakePrices:
+        def get_closes(self, ticker, lookback_days=60):
+            if ticker == "AAA":
+                return list(base)
+            if ticker == "BBB":
+                return list(base + rs.randn(70) * 0.01)   # almost identical → high corr
+            return list(np.cumsum(rs.randn(70)) + 100)     # independent
+        # CCC independent
+
+    book = [pead("AAA", "long", 5_000), pead("BBB", "long", 5_000), pead("CCC", "long", 5_000)]
+    v = check_correlation(book, FakePrices(), limit=0.80, lookback=60)
+    flagged_pair = has(v, "AAA") and has(v, "BBB")
+    not_flag_indep = not has(v, "CCC")
+    check("correlation_check", flagged_pair and not_flag_indep,
+          f"violations={v}")
+
+
+# ── 7. Clean market-neutral book passes everything ────────────────────────────
+def test_clean_book_passes():
+    book = (pair_legs("GS", "MS", "long", "short", 10_000, "GS-MS")
+            + [pead("NVDA", "long", 4_000)])
+    r = evaluate_risk(book, CAP, RISK_ON)   # default limits
+    check("clean_book_passes", r["passed"] and not r["violations"],
+          f"passed={r['passed']} net=${r['net_exposure']:,.0f} gross=${r['gross_exposure']:,.0f}")
+
+
+# ── 8. Sizing helpers ─────────────────────────────────────────────────────────
+def test_sizing():
+    eq = equal_weight(6, gross_cap=1.20, single_cap=0.10)        # 1.2/6=0.20 → capped 0.10
+    cw = confidence_weights([0.9, 0.1], gross_cap=0.20, single_cap=0.10)  # 0.18,0.02 → capped 0.10,0.02
+    ok = (abs(eq - 0.10) < 1e-9
+          and abs(cw[0] - 0.10) < 1e-9 and abs(cw[1] - 0.02) < 1e-9
+          and notional(0.05, 100_000) == 5000.0)
+    check("sizing_helpers", ok, f"equal={eq} conf={cw}")
+
+
+if __name__ == "__main__":
+    test_net_exposure()
+    test_sector_exposure()
+    test_pair_exposure()
+    test_max_drawdown()
+    test_max_portfolio_risk()
+    test_correlation()
+    test_clean_book_passes()
+    test_sizing()
+
+    passed = sum(1 for _, ok in results if ok)
+    print("\n" + "=" * 48)
+    print(f"RESULT: {passed}/{len(results)} risk-management checks passed")
+    sys.exit(0 if passed == len(results) else 1)
