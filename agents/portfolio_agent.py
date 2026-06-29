@@ -115,6 +115,18 @@ def _build_pair_positions(
         side "long"  → long leg_a / short leg_b
         side "short" → short leg_a / long leg_b
     Legs are equally weighted and capped at the 10% single-position limit.
+
+    SIZING DECISION — dollar-neutral (equal notional), NOT beta-weighted, by
+    design. The hedge ratio (beta) drives the spread/z-score SIGNAL but is
+    deliberately not used to size legs because: (1) beta is a noisy short-window
+    OLS estimate (Kalman is still a stub) and sizing on it concentrates a leg
+    when beta is large/unstable; (2) for typical cointegrated pairs beta ≈ the
+    price ratio, so equal dollars is already ~beta-neutral (e.g. GS≈2·MS →
+    equal $ ≈ +1A/−beta B shares); (3) equal notional preserves the "legs net to
+    ~0" invariant the net-exposure / sector / pair-exposure checks rely on, and
+    the covariance VaR + realized drawdown already price any residual factor
+    risk. To switch to true beta-neutral later, hedge at the SHARE level in
+    order_builder (qty_b = round(beta · qty_a)); beta is carried on each leg.
     """
     selected = sorted(
         (s for s in pairs if s["side"] in ("long", "short")),

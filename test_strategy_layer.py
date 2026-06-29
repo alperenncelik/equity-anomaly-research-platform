@@ -156,6 +156,32 @@ def test_pead_graceful_missing_data():
     check("pead_graceful_missing_data", ok, f"signal={sigs[0] if sigs else None}")
 
 
+# ── Pairs sizing policy (Task 5 decision) ─────────────────────────────────────
+def test_pairs_sizing_dollar_neutral_ignores_beta():
+    # DECISION: pair legs are dollar-neutral (equal notional), independent of the
+    # hedge ratio. Two pairs with very different betas must still yield equal
+    # legs, and beta must still be carried on each leg for transparency.
+    sigs = [
+        {"pair": ("GS", "MS"), "hedge_ratio": 0.5, "z_score": -2.0,
+         "half_life": 5.0, "side": "long", "confidence": 0.9},
+        {"pair": ("XOM", "CVX"), "hedge_ratio": 3.0, "z_score": 2.0,
+         "half_life": 5.0, "side": "short", "confidence": 0.8},
+    ]
+    legs = _build_pair_positions(sigs, capital_usd=100_000.0, gross_cap=1.20)
+    by_pair = {}
+    for l in legs:
+        by_pair.setdefault(l["pair_id"], []).append(l)
+    legs_equal_within_pair = all(
+        abs(a["size_usd"] - b["size_usd"]) < 1e-6 for a, b in by_pair.values()
+    )
+    sizes = [l["size_usd"] for l in legs]
+    insensitive_to_beta = max(sizes) - min(sizes) < 1e-6        # beta 0.5 vs 3.0 → same size
+    beta_carried = all("hedge_ratio" in l for l in legs)
+    check("pairs_sizing_dollar_neutral_ignores_beta",
+          len(legs) == 4 and legs_equal_within_pair and insensitive_to_beta and beta_carried,
+          f"sizes={sizes} beta_carried={beta_carried}")
+
+
 if __name__ == "__main__":
     test_pairs_signal()
     test_two_leg_expansion()
@@ -164,6 +190,7 @@ if __name__ == "__main__":
     test_pead_microcap_filtered()
     test_pead_conflict_filtered()
     test_pead_graceful_missing_data()
+    test_pairs_sizing_dollar_neutral_ignores_beta()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
