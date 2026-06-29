@@ -14,11 +14,20 @@ and the hedge ratio needed to balance the two legs). Deterministic two-leg
 sizing happens in agents/portfolio_agent.py. No LLM, pure Python.
 
 Pipeline per pair:
-  1. Pull last 60 days of closes via the injected MarketDataService (Polygon).
-  2. Gate on cointegration (Engle-Granger, p < 0.05).
+  1. Pull the FORMATION window of closes (~1y) via MarketDataService (Polygon).
+  2. Gate on cointegration (Engle-Granger, p < 0.05) over the formation window.
   3. Estimate the hedge ratio (OLS beta) and the spread = a - beta*b.
-  4. Compute the spread z-score and its mean-reversion half-life.
+  4. Compute the spread z-score on a shorter trailing window + the half-life.
   5. Emit a signal if |z| > z_entry, sized for confidence by |z| and half-life.
+
+Formation window (statistical validity): cointegration must be established over
+a long enough sample — a ~12-month formation period is the standard convention
+(Gatev, Goetzmann & Rouwenhorst, "Pairs Trading: Performance of a Relative-Value
+Arbitrage Rule", Review of Financial Studies, 2006). 60 trading days is too
+short and yields spurious cointegration. The window is config-driven
+(PAIRS_FORMATION_DAYS, default 252); the z-score uses a shorter recent window
+(PAIRS_ZSCORE_DAYS, default 60) so entries react to recent divergence while the
+relationship itself is estimated on the long window.
 """
 
 from __future__ import annotations
@@ -27,6 +36,7 @@ import logging
 import math
 from typing import Literal, Optional
 
+from config.settings import get_settings
 from connectors.market_data import MarketDataService, get_market_data_service
 from graph.state import PairsSignal
 
@@ -44,9 +54,7 @@ CANDIDATE_PAIRS: list[tuple[str, str]] = [
 # ── Risk overlay multipliers per regime ──────────────────────────────────────
 REGIME_SCALE = {"risk_on": 1.0, "neutral": 0.6, "risk_off": 0.0}
 
-# ── Quality bounds ────────────────────────────────────────────────────────────
-LOOKBACK_DAYS         = 60
-MIN_OBSERVATIONS      = 30      # need enough history for a meaningful regression
+# ── Quality bounds (formation window + min history are config-driven) ─────────
 HALF_LIFE_MAX_DAYS    = 30.0    # mean reversion slower than this is low quality
 COINT_P_THRESHOLD     = 0.05
 
@@ -73,16 +81,26 @@ def run_pairs_strategy(
         return []
 
     md = market_data if market_data is not None else get_market_data_service()
+    settings = get_settings()
+    formation_days = settings.pairs_formation_days
+    zscore_days = settings.pairs_zscore_days
+    min_obs = settings.pairs_min_observations
     signals: list[PairsSignal] = []
 
     for leg_a, leg_b in CANDIDATE_PAIRS:
         try:
-            prices_a = md.get_closes(leg_a, lookback_days=LOOKBACK_DAYS)
-            prices_b = md.get_closes(leg_b, lookback_days=LOOKBACK_DAYS)
+            prices_a = md.get_closes(leg_a, lookback_days=formation_days)
+            prices_b = md.get_closes(leg_b, lookback_days=formation_days)
 
             n = min(len(prices_a), len(prices_b))
-            if n < MIN_OBSERVATIONS:
-                log.debug("[pairs] (%s,%s) only %d obs — skipping", leg_a, leg_b, n)
+            if n < min_obs:
+                # Surface insufficient history LOUDLY — a short window silently
+                # producing no/zero signals would hide a data-plan problem.
+                log.warning(
+                    "[pairs] (%s,%s) only %d closes (< %d min for a %d-day formation "
+                    "window) — insufficient history; emitting no signal for this pair",
+                    leg_a, leg_b, n, min_obs, formation_days,
+                )
                 continue
             # align lengths (defensive: providers may return different counts)
             prices_a, prices_b = prices_a[-n:], prices_b[-n:]
@@ -91,7 +109,7 @@ def run_pairs_strategy(
                 continue
 
             hedge_ratio, spread = _hedge_ratio_and_spread(prices_a, prices_b)
-            z = _spread_zscore(spread)
+            z = _spread_zscore(spread, window=zscore_days)
 
             if abs(z) < z_entry:
                 continue
@@ -146,13 +164,18 @@ def _hedge_ratio_and_spread(a: list[float], b: list[float]):
     return beta, spread
 
 
-def _spread_zscore(spread) -> float:
-    """Current spread distance from its mean, in standard deviations."""
+def _spread_zscore(spread, window: int | None = None) -> float:
+    """Current spread distance from its mean in standard deviations, measured on
+    the trailing `window` observations (the full series if window is None/larger).
+    The hedge ratio is estimated on the long formation window; the z-score uses a
+    shorter recent window so entries react to recent divergence."""
     import numpy as np
-    sd = float(np.std(spread))
+    s = np.asarray(spread, dtype=float)
+    recent = s[-window:] if window and window < s.size else s
+    sd = float(np.std(recent))
     if sd == 0.0 or not math.isfinite(sd):
         return 0.0
-    return float((float(spread[-1]) - float(np.mean(spread))) / sd)
+    return float((float(s[-1]) - float(np.mean(recent))) / sd)
 
 
 def _half_life(spread) -> float:

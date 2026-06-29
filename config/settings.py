@@ -60,6 +60,15 @@ class Settings(BaseSettings):
     analytics_min_obs: int = 20
     analytics_benchmark: str = "SPY"
 
+    # ── pairs strategy ──────────────────────────────────────────────────────────
+    # Formation window for the cointegration test + hedge-ratio estimation. 60
+    # trading days is too short to establish cointegration (spurious); the
+    # literature uses a ~12-month formation period (Gatev, Goetzmann & Rouwenhorst
+    # 2006). The z-score is computed on a shorter recent window of the spread.
+    pairs_formation_days: int = 252         # ~1y cointegration/hedge-ratio window
+    pairs_zscore_days: int = 60             # trailing window for the spread z-score
+    pairs_min_observations: int = 200       # min usable history; else surface loudly
+
     # ── macro regime ──────────────────────────────────────────────────────────
     # Growth signal for the regime overlay. ISM/NAPM PMI series were removed from
     # FRED (verified: 400 "series does not exist"), and MANEMP is an employment
@@ -94,6 +103,10 @@ class Settings(BaseSettings):
     @property
     def macro(self) -> dict:
         return {k: v for k, v in self.model_dump().items() if k.startswith("macro_")}
+
+    @property
+    def pairs(self) -> dict:
+        return {k: v for k, v in self.model_dump().items() if k.startswith("pairs_")}
 
     @property
     def broker_cfg(self) -> dict:
