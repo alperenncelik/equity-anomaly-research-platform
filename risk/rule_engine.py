@@ -144,8 +144,8 @@ def evaluate_risk(
             f"({limits.var_limit_pct:.0%} of capital)"
         )
 
-    # ── 9. Maximum drawdown protection (pre-trade estimate) ───────────────────
-    max_dd = _estimate_max_drawdown(portfolio_signals, cap)
+    # ── 9. Maximum drawdown protection (realized historical estimate) ─────────
+    max_dd = compute_max_drawdown(portfolio_signals, cap, price_provider, limits)
     if max_dd > limits.max_drawdown_limit:
         violations.append(
             f"Estimated max drawdown {max_dd:.1%} exceeds limit "
@@ -407,16 +407,49 @@ def _ledoit_wolf_cov(R: "np.ndarray") -> "np.ndarray":
     return (b2 / d2) * mu * np.eye(p) + (a2 / d2) * S
 
 
-def _estimate_max_drawdown(
+def compute_max_drawdown(
     signals: list["PortfolioSignal"],
     capital_usd: float,
+    price_provider: Optional[object] = None,
+    limits: Optional[RiskLimits] = None,
 ) -> float:
     """
-    Rough max drawdown estimate (gross exposure × assumed worst-case move).
-    Replace with rolling realized drawdown from TimescaleDB in production.
+    Realized worst-case drawdown of the PROPOSED book over the return lookback.
+
+    Simulates the portfolio's historical daily return series from the same cached
+    closes used by the VaR (signed dollar weights → portfolio return per day),
+    builds the equity curve, and returns the largest peak-to-trough decline.
+    This reflects how the *actual* mix of longs/shorts would have drawn down,
+    rather than rescaling gross exposure by a fixed factor.
+
+    Falls back to the gross×15% proxy when no provider or history is given.
+    Always returns a native Python float in [0, 1].
     """
     if not signals or not capital_usd:
         return 0.0
+    limits = limits or get_risk_limits()
+    if price_provider is None:
+        return _drawdown_proxy(signals, capital_usd)
+
+    loaded = _load_returns(signals, price_provider, limits.returns_lookback, limits.returns_min_obs)
+    if loaded is None:
+        return _drawdown_proxy(signals, capital_usd)
+    tickers, R = loaded
+
+    w = np.array([_ticker_dollars(signals, t) / capital_usd for t in tickers], dtype=float)
+    simple = np.expm1(R)                  # log → simple returns (exact equity path)
+    r_port = simple @ w                   # daily portfolio return (fraction of capital)
+    equity = np.cumprod(1.0 + r_port)
+    peak = np.maximum.accumulate(equity)
+    drawdown = (equity - peak) / peak     # <= 0
+    if drawdown.size == 0 or not np.all(np.isfinite(drawdown)):
+        return _drawdown_proxy(signals, capital_usd)
+    return float(min(max(-drawdown.min(), 0.0), 1.0))
+
+
+def _drawdown_proxy(signals: list["PortfolioSignal"], capital_usd: float) -> float:
+    """Fallback: gross exposure × assumed 15% worst-case adverse move."""
+    if not signals or not capital_usd:
+        return 0.0
     gross = sum(abs(s["size_usd"]) for s in signals)
-    # Assume 15% worst-case adverse move (conservative)
     return min((gross * 0.15) / capital_usd, 1.0)

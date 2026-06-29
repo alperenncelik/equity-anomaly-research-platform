@@ -19,7 +19,10 @@ from dataclasses import replace
 import numpy as np
 
 from risk.config import get_risk_limits
-from risk.rule_engine import evaluate_risk, check_correlation, compute_portfolio_var, _var_fixed
+from risk.rule_engine import (
+    evaluate_risk, check_correlation, compute_portfolio_var, _var_fixed,
+    compute_max_drawdown, _drawdown_proxy,
+)
 from risk.sizing import equal_weight, confidence_weights, notional
 
 results: list[tuple[str, bool]] = []
@@ -214,6 +217,70 @@ def test_var_fallback_on_short_history():
           f"got=${v:,.2f} fixed=${_var_fixed(book):,.2f}")
 
 
+# ── 10. Realized max drawdown (not a rescaled gross number) ────────────────────
+class DrawdownPrices:
+    """One name peaks at 130 then troughs at 100 (~23% drawdown); others flat."""
+    def __init__(self):
+        up = np.linspace(100, 130, 30)
+        down = np.linspace(130, 100, 30)[1:]
+        flat = np.full(40, 100.0)
+        self.path = np.concatenate([up, down, flat])
+
+    def get_closes(self, ticker, lookback_days=60):
+        if ticker == "DROP":
+            return list(self.path)
+        return list(np.full(self.path.size, 100.0))   # flat → no contribution
+
+
+def test_realized_max_drawdown():
+    px = DrawdownPrices()
+    book = [{"ticker": "DROP", "side": "long", "strategy": "pead", "size_usd": 100_000}]
+    realized = compute_max_drawdown(book, 100_000.0, px)          # ~0.231
+    proxy = _drawdown_proxy(book, 100_000.0)                      # 100% gross → 0.15
+    expected = (130 - 100) / 130
+    ok = abs(realized - expected) < 0.02 and abs(realized - proxy) > 0.05 and type(realized) is float
+    check("realized_max_drawdown", ok,
+          f"realized={realized:.3f} (≈{expected:.3f}) vs proxy={proxy:.3f}")
+
+
+class HedgedDrawdownPrices:
+    """AA and BB follow the same peak/trough path (highly correlated)."""
+    def __init__(self):
+        up = np.linspace(100, 130, 30)
+        down = np.linspace(130, 100, 30)[1:]
+        flat = np.full(40, 100.0)
+        base = np.concatenate([up, down, flat])
+        self.A = base
+        self.B = base + 0.01     # essentially identical
+
+    def get_closes(self, ticker, lookback_days=60):
+        return list(self.A if ticker == "AA" else self.B)
+
+
+def test_drawdown_hedged_pair_nets():
+    px = HedgedDrawdownPrices()
+    hedged = [
+        {"ticker": "AA", "side": "long", "strategy": "pairs", "size_usd": 100_000, "pair_id": "AB", "leg": "a"},
+        {"ticker": "BB", "side": "short", "strategy": "pairs", "size_usd": 100_000, "pair_id": "AB", "leg": "b"},
+    ]
+    directional = [{"ticker": "AA", "side": "long", "strategy": "pead", "size_usd": 100_000}]
+    dd_hedged = compute_max_drawdown(hedged, 100_000.0, px)
+    dd_directional = compute_max_drawdown(directional, 100_000.0, px)
+    check("drawdown_hedged_pair_nets",
+          dd_hedged < 0.02 and dd_directional > 0.15 and dd_hedged < dd_directional,
+          f"hedged={dd_hedged:.3f} vs directional={dd_directional:.3f}")
+
+
+def test_drawdown_fallback_short_history():
+    class ShortPrices:
+        def get_closes(self, ticker, lookback_days=60):
+            return [100.0, 101.0]   # 1 return < min_obs → fall back to proxy
+    book = [{"ticker": "DROP", "side": "long", "strategy": "pead", "size_usd": 50_000}]
+    v = compute_max_drawdown(book, 100_000.0, ShortPrices())
+    check("drawdown_fallback_short_history", abs(v - _drawdown_proxy(book, 100_000.0)) < 1e-9,
+          f"got={v:.4f} proxy={_drawdown_proxy(book, 100_000.0):.4f}")
+
+
 if __name__ == "__main__":
     test_net_exposure()
     test_sector_exposure()
@@ -226,6 +293,9 @@ if __name__ == "__main__":
     test_covariance_var_nets_hedged_pair()
     test_covariance_var_native_float()
     test_var_fallback_on_short_history()
+    test_realized_max_drawdown()
+    test_drawdown_hedged_pair_nets()
+    test_drawdown_fallback_short_history()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
