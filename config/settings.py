@@ -1,0 +1,116 @@
+"""
+config/settings.py — unified, typed application settings.
+
+ONE pydantic-settings model is the single source of truth for every tunable
+knob, grouped into sections (data, risk, analytics, broker, ai). Values come
+from the process environment (populated by python-dotenv in the entrypoints),
+with defaults that EXACTLY match the previously hard-coded values — so migrating
+data_config / risk.config to read through this changes no behavior. Unlike the
+old silent os.getenv fallbacks, an invalid value now fails fast at startup via
+pydantic validation.
+
+Field names are the lowercase of their env var (pydantic matches them
+case-insensitively), e.g. risk_gross_exposure_limit ← RISK_GROSS_EXPOSURE_LIMIT.
+Unknown env vars (API keys, etc.) are ignored.
+"""
+from __future__ import annotations
+
+import threading
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(case_sensitive=False, extra="ignore")
+
+    # ── data (market-data layer) ──────────────────────────────────────────────
+    marketdata_ttl_closes_sec: float = 300.0
+    marketdata_ttl_news_sec: float = 300.0
+    marketdata_ttl_earnings_sec: float = 3600.0
+    marketdata_ttl_fred_sec: float = 3600.0
+    marketdata_ttl_fundamentals_sec: float = 86400.0
+    marketdata_rate_window_sec: float = 60.0
+    marketdata_rate_polygon_per_window: int = 5
+    marketdata_rate_eodhd_per_window: int = 20
+    marketdata_rate_fred_per_window: int = 120
+
+    # ── risk ──────────────────────────────────────────────────────────────────
+    risk_gross_exposure_limit: float = 1.50
+    risk_net_exposure_limit: float = 1.00
+    risk_single_position_limit: float = 0.10
+    risk_max_positions_per_strategy: int = 3
+    risk_var_limit_pct: float = 0.02
+    risk_volatility_lookback: int = 20
+    risk_returns_lookback: int = 252
+    risk_returns_min_obs: int = 30
+    risk_max_drawdown_limit: float = 0.25
+    risk_sector_net_exposure_limit: float = 0.40
+    risk_pair_total_exposure_limit: float = 0.80
+    risk_max_pair_gross: float = 0.25
+    risk_correlation_limit: float = 0.80
+    risk_correlation_lookback: int = 60
+    risk_correlation_enabled: bool = False
+    risk_intraday_loss_limit: float = 0.03
+    risk_single_position_stop: float = 0.08
+    risk_liquidate_on_breach: bool = False
+
+    # ── analytics ─────────────────────────────────────────────────────────────
+    analytics_db_path: str = "./analytics/trades.db"
+    analytics_rf_annual: float = 0.0
+    analytics_min_obs: int = 20
+    analytics_benchmark: str = "SPY"
+
+    # ── broker ────────────────────────────────────────────────────────────────
+    broker: str = "alpaca"
+    alpaca_paper: bool = True
+
+    # ── ai feature flags (providers stay inert without a real backend) ────────
+    feature_sentiment_enabled: bool = False
+    feature_options_enabled: bool = False
+    feature_insider_enabled: bool = False
+
+    # ── grouped, read-only section views (for callers/printing) ───────────────
+    @property
+    def data(self) -> dict:
+        return {k: v for k, v in self.model_dump().items() if k.startswith("marketdata_")}
+
+    @property
+    def risk(self) -> dict:
+        return {k: v for k, v in self.model_dump().items() if k.startswith("risk_")}
+
+    @property
+    def analytics(self) -> dict:
+        return {k: v for k, v in self.model_dump().items() if k.startswith("analytics_")}
+
+    @property
+    def broker_cfg(self) -> dict:
+        return {"broker": self.broker, "alpaca_paper": self.alpaca_paper}
+
+    @property
+    def ai(self) -> dict:
+        return {k: v for k, v in self.model_dump().items() if k.startswith("feature_")}
+
+
+# ── documented singleton ────────────────────────────────────────────────────────
+_settings: Settings | None = None
+_lock = threading.Lock()
+
+
+def get_settings() -> Settings:
+    """Return the process-wide Settings, building (and validating) on first use.
+    Raises pydantic ValidationError on a malformed value — fail fast."""
+    global _settings
+    if _settings is None:
+        with _lock:
+            if _settings is None:
+                _settings = Settings()
+    return _settings
+
+
+def reload_settings() -> Settings:
+    """Rebuild settings from the current environment (test/ops helper)."""
+    global _settings
+    with _lock:
+        _settings = Settings()
+    return _settings

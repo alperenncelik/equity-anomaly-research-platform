@@ -30,6 +30,11 @@ logging.basicConfig(
 )
 log = logging.getLogger(__name__)
 
+# Validate configuration up front — fail fast on a malformed value rather than
+# deep inside a scheduled job later.
+from config.settings import get_settings
+get_settings()
+
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 

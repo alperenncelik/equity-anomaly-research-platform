@@ -1,34 +1,20 @@
 """
 connectors/data_config.py
 
-Env-driven configuration for the market-data layer (cache TTLs + rate limits).
+Configuration for the market-data layer (cache TTLs + rate limits).
 
-Every value is read from the environment (.env via python-dotenv) with a safe
-default, so the cache and rate limiter are tunable without code changes. Read
-once when the shared MarketDataService is built (after dotenv has loaded).
+Values are sourced from the unified, validated settings (config.settings), read
+once when the shared MarketDataService is built. Defaults live in Settings and
+are unchanged from the previous os.getenv fallbacks.
 """
 from __future__ import annotations
 
 import logging
-import os
 from dataclasses import dataclass
 
+from config.settings import get_settings
+
 log = logging.getLogger(__name__)
-
-
-def _float(name: str, default: float) -> float:
-    raw = os.getenv(name)
-    if raw is None or raw.strip() == "":
-        return default
-    try:
-        return float(raw)
-    except ValueError:
-        log.warning("[data_config] %s=%r is not a number — using default %s", name, raw, default)
-        return default
-
-
-def _int(name: str, default: int) -> int:
-    return int(_float(name, float(default)))
 
 
 @dataclass(frozen=True)
@@ -50,14 +36,15 @@ class DataLayerConfig:
 
     @classmethod
     def from_env(cls) -> "DataLayerConfig":
+        s = get_settings()
         return cls(
-            ttl_closes=_float("MARKETDATA_TTL_CLOSES_SEC", 300.0),
-            ttl_news=_float("MARKETDATA_TTL_NEWS_SEC", 300.0),
-            ttl_earnings=_float("MARKETDATA_TTL_EARNINGS_SEC", 3600.0),
-            ttl_fred=_float("MARKETDATA_TTL_FRED_SEC", 3600.0),
-            ttl_fundamentals=_float("MARKETDATA_TTL_FUNDAMENTALS_SEC", 86400.0),
-            rate_window_sec=_float("MARKETDATA_RATE_WINDOW_SEC", 60.0),
-            rate_polygon=_int("MARKETDATA_RATE_POLYGON_PER_WINDOW", 5),
-            rate_eodhd=_int("MARKETDATA_RATE_EODHD_PER_WINDOW", 20),
-            rate_fred=_int("MARKETDATA_RATE_FRED_PER_WINDOW", 120),
+            ttl_closes=s.marketdata_ttl_closes_sec,
+            ttl_news=s.marketdata_ttl_news_sec,
+            ttl_earnings=s.marketdata_ttl_earnings_sec,
+            ttl_fred=s.marketdata_ttl_fred_sec,
+            ttl_fundamentals=s.marketdata_ttl_fundamentals_sec,
+            rate_window_sec=s.marketdata_rate_window_sec,
+            rate_polygon=s.marketdata_rate_polygon_per_window,
+            rate_eodhd=s.marketdata_rate_eodhd_per_window,
+            rate_fred=s.marketdata_rate_fred_per_window,
         )

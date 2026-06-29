@@ -29,6 +29,7 @@ scipy>=1.13.0
 # ── Config ───────────────────────────────────────────────────────────────────
 python-dotenv>=1.0.0
 pydantic>=2.7.0
+pydantic-settings>=2.0,<3   # typed BaseSettings (config/settings.py)
 
 # ── Observability ────────────────────────────────────────────────────────────
 prometheus-client>=0.20.0  # Grafana metrics endpoint

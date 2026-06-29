@@ -15,33 +15,12 @@ behaviour is unchanged unless an operator overrides a limit via .env.
 from __future__ import annotations
 
 import logging
-import os
 import threading
 from dataclasses import dataclass
 
+from config.settings import get_settings
+
 log = logging.getLogger(__name__)
-
-
-def _float(name: str, default: float) -> float:
-    raw = os.getenv(name)
-    if raw is None or raw.strip() == "":
-        return default
-    try:
-        return float(raw)
-    except ValueError:
-        log.warning("[risk.config] %s=%r is not a number — using default %s", name, raw, default)
-        return default
-
-
-def _int(name: str, default: int) -> int:
-    return int(_float(name, float(default)))
-
-
-def _bool(name: str, default: bool) -> bool:
-    raw = os.getenv(name)
-    if raw is None or raw.strip() == "":
-        return default
-    return raw.strip().lower() in ("1", "true", "yes", "on")
 
 
 @dataclass(frozen=True)
@@ -82,25 +61,26 @@ class RiskLimits:
 
     @classmethod
     def from_env(cls) -> "RiskLimits":
+        s = get_settings()
         return cls(
-            gross_exposure_limit=_float("RISK_GROSS_EXPOSURE_LIMIT", 1.50),
-            net_exposure_limit=_float("RISK_NET_EXPOSURE_LIMIT", 1.00),
-            single_position_limit=_float("RISK_SINGLE_POSITION_LIMIT", 0.10),
-            max_positions_per_strategy=_int("RISK_MAX_POSITIONS_PER_STRATEGY", 3),
-            var_limit_pct=_float("RISK_VAR_LIMIT_PCT", 0.02),
-            volatility_lookback=_int("RISK_VOLATILITY_LOOKBACK", 20),
-            returns_lookback=_int("RISK_RETURNS_LOOKBACK", 252),
-            returns_min_obs=_int("RISK_RETURNS_MIN_OBS", 30),
-            max_drawdown_limit=_float("RISK_MAX_DRAWDOWN_LIMIT", 0.25),
-            sector_net_exposure_limit=_float("RISK_SECTOR_NET_EXPOSURE_LIMIT", 0.40),
-            pair_total_exposure_limit=_float("RISK_PAIR_TOTAL_EXPOSURE_LIMIT", 0.80),
-            max_pair_gross=_float("RISK_MAX_PAIR_GROSS", 0.25),
-            correlation_limit=_float("RISK_CORRELATION_LIMIT", 0.80),
-            correlation_lookback=_int("RISK_CORRELATION_LOOKBACK", 60),
-            correlation_enabled=_bool("RISK_CORRELATION_ENABLED", False),
-            intraday_loss_limit=_float("RISK_INTRADAY_LOSS_LIMIT", 0.03),
-            single_position_stop=_float("RISK_SINGLE_POSITION_STOP", 0.08),
-            liquidate_on_breach=_bool("RISK_LIQUIDATE_ON_BREACH", False),
+            gross_exposure_limit=s.risk_gross_exposure_limit,
+            net_exposure_limit=s.risk_net_exposure_limit,
+            single_position_limit=s.risk_single_position_limit,
+            max_positions_per_strategy=s.risk_max_positions_per_strategy,
+            var_limit_pct=s.risk_var_limit_pct,
+            volatility_lookback=s.risk_volatility_lookback,
+            returns_lookback=s.risk_returns_lookback,
+            returns_min_obs=s.risk_returns_min_obs,
+            max_drawdown_limit=s.risk_max_drawdown_limit,
+            sector_net_exposure_limit=s.risk_sector_net_exposure_limit,
+            pair_total_exposure_limit=s.risk_pair_total_exposure_limit,
+            max_pair_gross=s.risk_max_pair_gross,
+            correlation_limit=s.risk_correlation_limit,
+            correlation_lookback=s.risk_correlation_lookback,
+            correlation_enabled=s.risk_correlation_enabled,
+            intraday_loss_limit=s.risk_intraday_loss_limit,
+            single_position_stop=s.risk_single_position_stop,
+            liquidate_on_breach=s.risk_liquidate_on_breach,
         )
 
 
