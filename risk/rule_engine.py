@@ -105,7 +105,7 @@ def evaluate_risk(
             )
 
     # ── 5. Sector exposure (net, directional) ─────────────────────────────────
-    for sector, exposure in _sector_net_exposures(portfolio_signals, cap).items():
+    for sector, exposure in _sector_net_exposures(portfolio_signals, cap, price_provider).items():
         if abs(exposure) > limits.sector_net_exposure_limit:
             violations.append(
                 f"Sector '{sector}' net exposure {exposure:.1%} exceeds limit "
@@ -197,15 +197,19 @@ def _count_positions(signals: list["PortfolioSignal"]):
     return counts
 
 
-def _sector_net_exposures(signals: list["PortfolioSignal"], cap: float) -> dict[str, float]:
-    """Net (signed) exposure per sector as a fraction of capital. "Unknown"
-    sectors are excluded so unmapped tickers never trip the limit."""
+def _sector_net_exposures(
+    signals: list["PortfolioSignal"], cap: float, provider: Optional[object] = None
+) -> dict[str, float]:
+    """Net (signed) exposure per sector as a fraction of capital. Sectors are
+    resolved via the static map with a cached-fundamentals fallback (provider).
+    Genuinely "Unknown" sectors are excluded so unresolved tickers never trip
+    the limit."""
     if not cap:
         return {}
     from collections import defaultdict
     by_sector: dict[str, float] = defaultdict(float)
     for s in signals:
-        sector = sector_of(s["ticker"])
+        sector = sector_of(s["ticker"], provider)
         if sector == UNKNOWN:
             continue
         by_sector[sector] += _signed(s) / cap

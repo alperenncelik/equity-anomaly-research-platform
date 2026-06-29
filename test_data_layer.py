@@ -220,8 +220,33 @@ def test_service_dedup_async():
           f"polygon_calls={calls} (expected 1 for 5 concurrent identical requests)")
 
 
+def test_eodhd_fundamentals_sector():
+    """EODHDClient.get_fundamentals extracts the GICS sector (General::GicSector)
+    alongside the highlights, from the same fundamentals payload."""
+    from connectors.eodhd_connector import EODHDClient
+
+    class FakeResp:
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {
+                "General": {"GicSector": "Energy", "Sector": "Oil & Gas"},
+                "Highlights": {"MarketCapitalization": 1.0e11, "ProfitMargin": 0.2, "PERatio": 15.0},
+            }
+
+    class FakeSession:
+        def get(self, url, timeout=None):
+            return FakeResp()
+
+    client = EODHDClient(api_key="x", session=FakeSession())
+    f = client.get_fundamentals("ZZZ")
+    ok = f.get("sector") == "Energy" and f.get("market_cap") == 1.0e11 and f.get("pe_ratio") == 15.0
+    check("eodhd_fundamentals_sector", ok, f"fundamentals={f}")
+
+
 if __name__ == "__main__":
     test_ttl()
+    test_eodhd_fundamentals_sector()
     test_thread_coalesce()
     test_async_coalesce()
     test_shared_cross_path()

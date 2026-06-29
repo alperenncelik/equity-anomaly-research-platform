@@ -281,6 +281,41 @@ def test_drawdown_fallback_short_history():
           f"got={v:.4f} proxy={_drawdown_proxy(book, 100_000.0):.4f}")
 
 
+# ── 11. Dynamic sector classification from fundamentals ───────────────────────
+def test_dynamic_sector_classification():
+    from risk.sectors import sector_of, SECTOR_MAP
+
+    class FundProvider:
+        def get_fundamentals(self, ticker):
+            return {"sector": "Energy"} if ticker == "ZZZ" else {}
+
+    prov = FundProvider()
+    ok = (
+        "ZZZ" not in SECTOR_MAP
+        and sector_of("GS") == "Financials"          # static map still wins
+        and sector_of("ZZZ", prov) == "Energy"       # fundamentals fallback
+        and sector_of("ZZZ") == "Unknown"            # no provider → Unknown
+    )
+    check("dynamic_sector_classification", ok,
+          f"GS={sector_of('GS')} ZZZ+prov={sector_of('ZZZ', prov)} ZZZ={sector_of('ZZZ')}")
+
+
+def test_dynamic_sector_counts_against_limit():
+    class Prov:
+        def get_closes(self, ticker, lookback_days=60):
+            return []                                 # force VaR/drawdown to fall back
+        def get_fundamentals(self, ticker):
+            return {"sector": "Energy"}               # unmapped name → Energy
+
+    book = [pead("ZZZ", "long", 10_000)]              # 10% long, not in static map
+    tight = replace(LIMITS, sector_net_exposure_limit=0.05,
+                    single_position_limit=0.5, net_exposure_limit=1.0)
+    r = evaluate_risk(book, CAP, RISK_ON, price_provider=Prov(), limits=tight)
+    check("dynamic_sector_counts_against_limit",
+          not r["passed"] and has(r["violations"], "energy"),
+          f"violations={r['violations']}")
+
+
 if __name__ == "__main__":
     test_net_exposure()
     test_sector_exposure()
@@ -296,6 +331,8 @@ if __name__ == "__main__":
     test_realized_max_drawdown()
     test_drawdown_hedged_pair_nets()
     test_drawdown_fallback_short_history()
+    test_dynamic_sector_classification()
+    test_dynamic_sector_counts_against_limit()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)

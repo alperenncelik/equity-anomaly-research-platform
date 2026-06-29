@@ -107,8 +107,10 @@ class EODHDClient:
     def get_fundamentals(self, ticker: str) -> dict:
         """
         Fetch a small normalized slice of EODHD fundamentals for a ticker:
-            {market_cap, profit_margin, pe_ratio}
-        Used by PEAD's fundamental filters. Returns {} on any error or missing
+            {market_cap, profit_margin, pe_ratio, sector}
+        Used by PEAD's fundamental filters and by risk sector classification.
+        `sector` prefers the GICS sector (General::GicSector), falling back to
+        EODHD's General::Sector, else None. Returns {} on any error or missing
         data (e.g. the endpoint is not in the current plan), so callers degrade
         gracefully rather than failing.
         """
@@ -119,7 +121,7 @@ class EODHDClient:
         try:
             resp = self._session.get(url, timeout=self.timeout)
             resp.raise_for_status()
-            highlights = (resp.json() or {}).get("Highlights", {}) or {}
+            payload = resp.json() or {}
         except requests.exceptions.RequestException as e:
             log.debug("[eodhd] fundamentals fetch failed for %s: %s", ticker, e)
             return {}
@@ -127,8 +129,13 @@ class EODHDClient:
             log.debug("[eodhd] fundamentals non-JSON for %s: %s", ticker, e)
             return {}
 
+        highlights = payload.get("Highlights", {}) or {}
+        general = payload.get("General", {}) or {}
+        sector = general.get("GicSector") or general.get("Sector") or None
+
         return {
             "market_cap":    _safe_float(highlights.get("MarketCapitalization")),
             "profit_margin": _safe_float(highlights.get("ProfitMargin")),
             "pe_ratio":      _safe_float(highlights.get("PERatio")),
+            "sector":        str(sector) if sector else None,
         }
