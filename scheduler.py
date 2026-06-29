@@ -5,9 +5,12 @@ Jobs:
   06:00  → run full LangGraph pipeline (research → strategies → portfolio → risk)
            pipeline pauses at human_gate_node (INTERRUPT)
   08:30  → send Telegram briefing + approval buttons (resumes after human responds)
-  12:00  → midday portfolio review (informational Telegram message)
-  15:30  → closing prep report
+  12:00  → reconcile fills + midday portfolio review
+  15:30  → reconcile fills + closing prep + performance report
   *:*:00 → live risk monitor (every 60s during market hours)
+
+Fill reconciliation (journal.reconcile) runs at 12:00 and 15:30 to capture
+actual fills for day orders; it is idempotent and never blocks the loop.
 
 Run: python scheduler.py
 """
@@ -130,11 +133,29 @@ async def job_premarket():
         await send_message(f"⚠️ Pre-market job ERROR: {e}")
 
 
+# ── Fill reconciliation ──────────────────────────────────────────────────────
+# Cadence: reconcile journaled orders against actual broker fills at 12:00
+# (job_midday) and 15:30 (job_closing) — fill timing for day orders. Idempotent
+# (terminal orders skipped), so re-running is safe. A failure NEVER crashes the
+# loop. For continuous reconciliation of still-open orders, operators can also
+# call _reconcile_fills() from the 60s live-monitor cycle.
+
+def _reconcile_fills(broker) -> None:
+    try:
+        from analytics.trade_journal import get_journal
+        result = get_journal().reconcile(broker)
+        log.info("Fill reconciliation: %s", result)
+    except Exception as e:
+        log.warning("Fill reconciliation failed (non-fatal): %s", e)
+
+
 # ── Job: 12:00 — Midday review ───────────────────────────────────────────────
 
 async def job_midday():
-    """Informational only — checks positions vs plan, sends Telegram summary."""
-    positions = get_broker().get_positions()
+    """Informational only — reconcile fills, then check positions vs plan."""
+    broker = get_broker()
+    _reconcile_fills(broker)        # capture morning fills
+    positions = broker.get_positions()
     lines = ["📊 **Midday Review**"]
     for p in positions:
         pnl = float(p.unrealized_pl)
@@ -163,6 +184,7 @@ async def job_closing():
         from connectors.market_data import get_market_data_service
 
         journal = get_journal()
+        journal.reconcile(broker)              # capture end-of-day fills before reporting
         snapshot_equity(journal, broker)       # persist today's equity for the curve
         report = PerformanceReport(
             journal=journal,

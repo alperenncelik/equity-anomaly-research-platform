@@ -19,6 +19,19 @@ deterministic `client_order_id` so graph resumes don't double-record.
 
 Inject `TradeJournal(db_path=...)` for tests; use `get_journal()` in production.
 
+### Fill reconciliation
+
+`reconcile(broker)` queries `broker.get_order_status(client_order_id)` for every
+non-terminal order and writes the actual execution into the row's execution
+columns (`filled_qty`, `filled_avg_price`, `filled_at`, `fees`, `status`,
+`last_reconciled_at`); submission columns are immutable. It is **idempotent**
+(terminal orders are skipped; an `unknown` response never overwrites intent — no
+fabrication). The scheduler runs it at **12:00 (job_midday)** and **15:30
+(job_closing, before the report)** to match day-order fill timing; for
+continuous reconciliation of still-open orders, `_reconcile_fills()` can also be
+called from the 60s live-monitor cycle. All realized-P&L/win-rate/profit-factor/
+attribution figures derive from these reconciled fills, not submission intent.
+
 ## Metrics (`analytics/metrics.py`, pure)
 
 `daily_return, total_return, volatility, sharpe, sortino, max_drawdown, calmar,
