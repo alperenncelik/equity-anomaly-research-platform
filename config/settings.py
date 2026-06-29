@@ -36,7 +36,10 @@ class Settings(BaseSettings):
 
     # ── risk ──────────────────────────────────────────────────────────────────
     risk_gross_exposure_limit: float = 1.50
-    risk_net_exposure_limit: float = 1.00
+    # Net exposure posture: 1.00 let the book run fully directional, contradicting
+    # the market-neutral framing. 0.50 = partial neutrality — pairs net ~0 and
+    # PEAD adds a bounded directional tilt (≤50% of capital). Posture choice.
+    risk_net_exposure_limit: float = 0.50
     risk_single_position_limit: float = 0.10
     # Diversification: 3 forced a toy, concentrated book. 10 lets pairs/PEAD hold
     # a diversified set of smaller positions; single-position + gross/net caps

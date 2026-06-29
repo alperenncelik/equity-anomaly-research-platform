@@ -14,6 +14,7 @@ default for the fund's stance). All values remain env-overridable
 | Pairs min observations | 30 | 200 (`PAIRS_MIN_OBSERVATIONS`) | correction | T2 below |
 | Max positions / strategy | 3 | 10 (`RISK_MAX_POSITIONS_PER_STRATEGY`) | posture | T3 below |
 | Pairs universe | 5 pairs | 20 same-sector pairs | posture | T3 below |
+| Net exposure limit | 1.00 | 0.50 (`RISK_NET_EXPOSURE_LIMIT`) | posture | T4 below |
 
 ---
 
@@ -90,3 +91,20 @@ WMT/COST (Consumer Staples); GOOGL/META, VZ/T (Communication Services); PFE/MRK,
 ABBV/BMY (Health Care); HD/LOW, MCD/SBUX (Consumer Discretionary).
 
 **Kind:** posture (diversification stance), not a correctness fix.
+
+## T4 — Net exposure posture (posture)
+
+**Old:** `RISK_NET_EXPOSURE_LIMIT = 1.00` allowed the book to be fully
+directional (|long − short| up to 100% of capital), which contradicts the
+market-neutral framing of the strategy mix.
+
+**New:** `RISK_NET_EXPOSURE_LIMIT = 0.50` — **partial neutrality**. Pairs are
+dollar-neutral (net ~0) and PEAD adds a *bounded* directional tilt of at most
+50% of capital. This keeps a clear net-exposure budget while still allowing
+directional PEAD conviction. Configurable via env.
+
+**Offline book under the new limit:** the offline pipeline's book is the GS/MS
+pair (net ~0) plus one PEAD long (~4% of equity) → net ≈ 4% ≪ 50%, so it passes
+unchanged; no test book adjustment was needed.
+
+**Kind:** posture (neutrality stance).
