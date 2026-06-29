@@ -23,11 +23,10 @@ from datetime import datetime, date
 from dotenv import load_dotenv
 load_dotenv()
 
-# Configure logging early (honours LOG_LEVEL from .env, defaults to INFO).
-logging.basicConfig(
-    level=getattr(logging, os.getenv("LOG_LEVEL", "INFO").upper(), logging.INFO),
-    format="%(asctime)s %(levelname)s %(name)s %(message)s",
-)
+# Configure logging early via the unified setup (level/JSON/file/redaction/
+# correlation id all honoured from the environment).
+from config.logging_setup import setup_logging, set_correlation_id
+setup_logging()
 log = logging.getLogger(__name__)
 
 # Validate configuration up front — fail fast on a malformed value rather than
@@ -61,6 +60,7 @@ async def job_morning_pipeline():
     Start the pipeline. Graph runs until interrupt_before=["human_gate_node"].
     Stores checkpoint in Redis. job_premarket() picks it up at 08:30.
     """
+    set_correlation_id(_thread_id())   # tag this run's logs
     log.info("=== 06:00 Morning pipeline starting ===")
 
     equity = get_broker().get_account_equity()
