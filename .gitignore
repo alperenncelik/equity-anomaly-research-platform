@@ -17,6 +17,11 @@ venv/
 .venv/
 env/
 
+# ── Analytics trade journal (SQLite) — never commit local trade data ─────────
+*.db
+*.sqlite
+*.sqlite3
+
 # ── OS / editor cruft ────────────────────────────────────────────────────────
 .DS_Store
 .Rhistory

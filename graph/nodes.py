@@ -239,6 +239,18 @@ def execute_node(state: HedgeFundState) -> dict:
     # ── Submit to Alpaca ──────────────────────────────────────────────────────
     fills = submit_orders(orders)
 
+    # ── Trade journal (best-effort; a journal failure must NEVER block trading) ─
+    # Idempotent on client_order_id, so re-running this node on a graph resume
+    # does not double-record.
+    try:
+        from analytics.trade_journal import get_journal
+        journal = get_journal()
+        regime = state.get("macro_regime", {}).get("regime")
+        for o, f in zip(orders, fills):
+            journal.record(o, f, run_date=state.get("run_date"), regime=regime)
+    except Exception as e:
+        log.warning("[execute_node] trade journal record failed (non-fatal): %s", e)
+
     report = _build_report(orders, fills, state)
     send_execution_report_sync(report)
 

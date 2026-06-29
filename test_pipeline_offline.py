@@ -14,8 +14,14 @@ Run:
 Exit code 0 = pipeline ran beginning to end and produced orders.
 """
 import json
+import os
+import tempfile
 import zlib
 from datetime import date
+
+# Isolate the trade journal to a throwaway DB so the offline run never writes to
+# the repo's analytics/trades.db (execute_node records every order).
+os.environ.setdefault("ANALYTICS_DB_PATH", os.path.join(tempfile.mkdtemp(), "offline_trades.db"))
 
 import numpy as np
 
