@@ -20,3 +20,8 @@ select = ["E", "F", "W", "I"]
 # E501: long lines tolerated (tables, prompts). E402: entrypoints deliberately
 # import after load_dotenv()/setup_logging(). E741: short loop vars (l) allowed.
 ignore = ["E501", "E402", "E741"]
+
+[tool.black]
+line-length = 100
+target-version = ["py311"]
+extend-exclude = "venv|tests/live"

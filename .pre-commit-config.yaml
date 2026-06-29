@@ -1,0 +1,23 @@
+# Optional pre-commit hooks. Enable with:  pip install pre-commit && pre-commit install
+# Mirrors CI's linter (ruff) and applies black formatting before each commit.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+        # ruff-format is enabled for parity; black is also available via `make format`.
+
+  - repo: https://github.com/psf/black
+    rev: 24.8.0
+    hooks:
+      - id: black
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-yaml
+      - id: detect-private-key   # guard against committing secrets
