@@ -32,6 +32,36 @@ def _benchmark_symbol() -> str:
     return os.getenv("ANALYTICS_BENCHMARK") or "SPY"
 
 
+def _fmt_pct(x) -> str:
+    return f"{x * 100:.2f}%" if isinstance(x, (int, float)) and not isinstance(x, bool) else "n/a"
+
+
+def _fmt_num(x) -> str:
+    return f"{x:.2f}" if isinstance(x, (int, float)) and not isinstance(x, bool) else "n/a"
+
+
+def format_report_summary(report: dict) -> str:
+    """Short, None-safe Telegram summary of a PerformanceReport. Reads every
+    field via .get() so a partial report (early days, short history) never
+    raises."""
+    r = report or {}
+    lines = [
+        "📈 **Performance**",
+        f"Total return: {_fmt_pct(r.get('total_return'))} | Sharpe: {_fmt_num(r.get('sharpe'))}",
+        f"Max drawdown: {_fmt_pct(r.get('max_drawdown'))} | Sortino: {_fmt_num(r.get('sortino'))}",
+        f"vs {r.get('benchmark_symbol', '?')}: beta {_fmt_num(r.get('beta'))} | "
+        f"alpha {_fmt_pct(r.get('alpha'))} | IR {_fmt_num(r.get('information_ratio'))}",
+        f"Win rate: {_fmt_pct(r.get('win_rate'))} | Profit factor: {_fmt_num(r.get('profit_factor'))}",
+    ]
+    by_strategy = ((r.get("attribution") or {}).get("by_strategy")) or {}
+    if by_strategy:
+        parts = ", ".join(
+            f"{k} ${(v or {}).get('realized_pnl') or 0:,.0f}" for k, v in by_strategy.items()
+        )
+        lines.append(f"Realized P&L: {parts}")
+    return "\n".join(lines)
+
+
 # ── alignment ────────────────────────────────────────────────────────────────
 
 def align_returns_by_date(a_by_date: dict, b_by_date: dict):
@@ -191,6 +221,10 @@ class PerformanceReport:
         bench = self._benchmark_block(returns)
         report.update(bench)
         return report
+
+    @staticmethod
+    def format_summary(report: dict) -> str:
+        return format_report_summary(report)
 
     def _benchmark_block(self, returns) -> dict:
         keys = ("beta", "alpha", "excess_return", "tracking_error", "information_ratio")

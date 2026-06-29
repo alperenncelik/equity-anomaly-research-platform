@@ -260,6 +260,31 @@ def test_performance_report_json():
           f"json_ok={json_ok} beta={report['beta']} sharpe={report['sharpe']}")
 
 
+# ── Report summary formatting: None-safe + full ───────────────────────────────
+def test_format_report_summary():
+    # Partial report (everything None) must not raise and shows n/a.
+    partial = {"benchmark_symbol": "SPY", "total_return": None, "sharpe": None,
+               "max_drawdown": None, "sortino": None, "beta": None, "alpha": None,
+               "information_ratio": None, "win_rate": None, "profit_factor": None,
+               "attribution": {"by_strategy": {}}}
+    s_partial = P.format_report_summary(partial)
+    partial_ok = "Performance" in s_partial and "n/a" in s_partial
+
+    full = {
+        "benchmark_symbol": "SPY", "total_return": 0.123, "sharpe": 1.5,
+        "max_drawdown": 0.08, "sortino": 2.0, "beta": 0.9, "alpha": 0.02,
+        "information_ratio": 0.7, "win_rate": 0.6, "profit_factor": 1.8,
+        "attribution": {"by_strategy": {"pairs": {"realized_pnl": 1200.0, "share": 0.8},
+                                        "pead": {"realized_pnl": 300.0, "share": 0.2}}},
+    }
+    s_full = P.format_report_summary(full)
+    full_ok = "12.30%" in s_full and "pairs $1,200" in s_full and "1.50" in s_full
+    # also tolerate a totally empty report
+    empty_ok = isinstance(P.format_report_summary({}), str) and isinstance(P.format_report_summary(None), str)
+    check("format_report_summary", partial_ok and full_ok and empty_ok,
+          f"partial_has_na={'n/a' in s_partial} full_has_pct={'12.30%' in s_full}")
+
+
 if __name__ == "__main__":
     test_journal_writes_n_and_idempotent()
     test_round_trip_realized_pnl()
@@ -274,6 +299,7 @@ if __name__ == "__main__":
     test_attribution_sums_to_total()
     test_equity_snapshot_and_curve()
     test_performance_report_json()
+    test_format_report_summary()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)

@@ -137,7 +137,7 @@ async def job_midday():
 # ── Job: 15:30 — Closing prep ────────────────────────────────────────────────
 
 async def job_closing():
-    """EOD summary before market close."""
+    """EOD summary before market close, plus a performance snapshot/report."""
     from connectors.alpaca_connector import get_positions
     positions = get_positions()
     total_pnl = sum(float(p.unrealized_pl) for p in positions)
@@ -146,6 +146,25 @@ async def job_closing():
         f"Open positions: {len(positions)}\n"
         f"Total unrealised P&L: ${total_pnl:+,.0f}"
     )
+
+    # ── Analytics: snapshot equity + send a short performance report ───────────
+    # Fully additive and defensive — a failure here must NEVER crash the loop.
+    try:
+        import connectors.alpaca_connector as alpaca_mod
+        from connectors.market_data import get_market_data_service
+        from analytics.trade_journal import get_journal
+        from analytics.performance import PerformanceReport, snapshot_equity, format_report_summary
+
+        journal = get_journal()
+        snapshot_equity(journal, alpaca_mod)   # persist today's equity for the curve
+        report = PerformanceReport(
+            journal=journal,
+            market_data=get_market_data_service(),
+            alpaca=alpaca_mod,
+        ).build()
+        await send_message(format_report_summary(report))
+    except Exception as e:
+        log.warning("Closing analytics report failed (non-fatal): %s", e)
 
 
 # ── Live risk monitor — runs every 60s during market hours ───────────────────
