@@ -14,6 +14,7 @@ Run:
 Exit code 0 = pipeline ran beginning to end and produced orders.
 """
 import json
+import zlib
 from datetime import date
 
 import numpy as np
@@ -42,8 +43,19 @@ import connectors.market_data as market_data
 # test injects ONE fake instead of patching per-strategy internals.
 class FakeMarketDataService:
     def get_closes(self, ticker, lookback_days=60):
-        return list(np.linspace(100, 110, lookback_days)
-                    + np.random.RandomState(abs(hash(ticker)) % 99).randn(lookback_days))
+        # Controlled, DETERMINISTIC closes so the covariance VaR / drawdown that
+        # now consume them are stable run-to-run. Only the GS/MS pair diverges
+        # enough to trade (large spread z-score); every other candidate pair is
+        # an identical ramp → zero-variance spread → no signal. This yields the
+        # intended offline book: one pair (GS/MS) + one PEAD name, no conflicts.
+        ramp = np.linspace(100, 110, lookback_days)
+        if ticker in ("GS", "MS"):
+            series = ramp * 2.0
+            if ticker == "GS":
+                series = series + 1.0       # cointegrated with MS (constant spread)
+                series[-1] += 12.0          # recent divergence → tradable z-score
+            return list(series)
+        return list(ramp)
 
     def get_news(self, ticker, limit=10):
         return []

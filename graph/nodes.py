@@ -137,13 +137,16 @@ def risk_node(state: HedgeFundState) -> dict:
 
     log.info("[risk_node] Evaluating portfolio risk")
 
-    # The correlation check needs price history; only wire a provider when it's
-    # explicitly enabled, so the default path makes no extra network calls.
+    # Covariance VaR needs price history, so always wire the (cached) data
+    # service. It gracefully falls back to the fixed-vol estimate if history is
+    # insufficient. The correlation check additionally consumes it when enabled.
     limits = get_risk_limits()
     price_provider = None
-    if limits.correlation_enabled:
+    try:
         from connectors.market_data import get_market_data_service
         price_provider = get_market_data_service()
+    except Exception as e:  # never let a data hiccup block the risk gate
+        log.warning("[risk_node] market-data service unavailable (%s) — VaR will use fixed-vol fallback", e)
 
     check = evaluate_risk(
         portfolio_signals=state["portfolio_signals"],

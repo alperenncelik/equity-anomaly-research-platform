@@ -135,8 +135,8 @@ def evaluate_risk(
             )
         )
 
-    # ── 8. Maximum portfolio risk — parametric VaR (95%, 1-day) ───────────────
-    var_95 = _estimate_var(portfolio_signals)
+    # ── 8. Maximum portfolio risk — covariance VaR (95%, 1-day) ───────────────
+    var_95 = compute_portfolio_var(portfolio_signals, price_provider, limits)
     var_limit = cap * limits.var_limit_pct
     if var_95 > var_limit:
         violations.append(
@@ -284,30 +284,127 @@ def check_correlation(
 
 # ── Risk estimation helpers ───────────────────────────────────────────────────
 
-def _estimate_var(
+Z_95 = 1.645          # one-sided 95% normal quantile
+EWMA_LAMBDA = 0.94    # RiskMetrics decay for EWMA volatility
+
+
+def compute_portfolio_var(
     signals: list["PortfolioSignal"],
-    confidence: float = 0.95,
+    price_provider: Optional[object] = None,
+    limits: Optional[RiskLimits] = None,
 ) -> float:
     """
-    Parametric VaR using a per-strategy historical volatility proxy.
-    In production: pull actual price history from TimescaleDB.
+    1-day 95% portfolio VaR using the covariance of position P&L.
+
+    VaR = Z95 * sqrt(wᵀ Σ w) where w is the signed DOLLAR position per ticker and
+    Σ is a daily covariance matrix built from:
+      * EWMA volatilities (RiskMetrics, lambda=0.94) on the diagonal, and
+      * a Ledoit-Wolf shrinkage correlation structure off-diagonal.
+
+    Because w carries the long/short sign, the two legs of a dollar-neutral pair
+    largely cancel (low VaR) instead of being summed independently.
+
+    Falls back to the per-strategy fixed-vol estimate when no price provider is
+    given or history is insufficient. Always returns a native Python float.
     """
     if not signals:
         return 0.0
+    limits = limits or get_risk_limits()
+    if price_provider is None:
+        return _var_fixed(signals)
 
-    # Annualised volatility assumption per strategy (conservative defaults)
+    loaded = _load_returns(signals, price_provider, limits.returns_lookback, limits.returns_min_obs)
+    if loaded is None:
+        return _var_fixed(signals)
+    tickers, R = loaded
+
+    sigma = _ewma_vol(R)                 # EWMA per-asset daily vol
+    cov_lw = _ledoit_wolf_cov(R)         # robust (shrunk) covariance
+    # Rebuild Σ from EWMA vols on the Ledoit-Wolf correlation structure.
+    diag = np.sqrt(np.maximum(np.diag(cov_lw), 1e-300))
+    corr = cov_lw / np.outer(diag, diag)
+    cov = np.outer(sigma, sigma) * corr
+
+    w = np.array([_ticker_dollars(signals, t) for t in tickers], dtype=float)
+    var_daily = float(w @ cov @ w)
+    if not np.isfinite(var_daily):
+        return _var_fixed(signals)
+    var_daily = max(var_daily, 0.0)      # Σ is PSD; clamp tiny negative round-off
+    return float(Z_95 * np.sqrt(var_daily))
+
+
+def _var_fixed(signals: list["PortfolioSignal"]) -> float:
+    """Per-strategy fixed-volatility VaR (independent sum). Conservative fallback
+    used when price history is unavailable."""
+    if not signals:
+        return 0.0
     VOL_BY_STRATEGY = {"pairs": 0.12, "pead": 0.25}
-    # float(...) keeps DAILY_FACTOR a native Python float, not numpy.float64
-    # (numpy scalars would propagate into the serialized risk_check state).
     DAILY_FACTOR = float(1.0 / np.sqrt(252))
-    Z_95 = 1.645
-
     weighted_vol = sum(
         abs(float(s["size_usd"])) * VOL_BY_STRATEGY.get(s["strategy"], 0.20) * DAILY_FACTOR
         for s in signals
     )
-    portfolio_vol = weighted_vol  # ignoring correlations (conservative)
-    return float(Z_95 * portfolio_vol)
+    return float(Z_95 * weighted_vol)
+
+
+def _ticker_dollars(signals: list["PortfolioSignal"], ticker: str) -> float:
+    """Net signed dollar position for a ticker (a name may appear in several
+    signals, e.g. a pair leg plus a PEAD position)."""
+    return float(sum(_signed(s) for s in signals if s["ticker"] == ticker))
+
+
+def _load_returns(signals, price_provider, lookback: int, min_obs: int):
+    """Pull cached closes and return (tickers, daily log-return matrix n×k), or
+    None if any ticker lacks usable history. Lengths are aligned to the shortest."""
+    tickers = sorted({s["ticker"] for s in signals})
+    series: dict[str, "np.ndarray"] = {}
+    for t in tickers:
+        try:
+            closes = price_provider.get_closes(t, lookback_days=lookback)
+        except Exception as e:
+            log.debug("[risk] VaR: no prices for %s: %s", t, e)
+            return None
+        arr = np.asarray(closes, dtype=float)
+        if arr.size < min_obs + 1 or not np.all(np.isfinite(arr)) or not np.all(arr > 0):
+            return None
+        series[t] = np.diff(np.log(arr))
+    n = min(r.size for r in series.values())
+    if n < min_obs:
+        return None
+    R = np.column_stack([series[t][-n:] for t in tickers])
+    return tickers, R
+
+
+def _ewma_vol(R: "np.ndarray", lam: float = EWMA_LAMBDA) -> "np.ndarray":
+    """EWMA (RiskMetrics) daily volatility per column, most-recent-weighted."""
+    n = R.shape[0]
+    w = lam ** np.arange(n - 1, -1, -1)   # last row (most recent) gets weight lam^0
+    w = w / w.sum()
+    mean = (w[:, None] * R).sum(axis=0)
+    var = (w[:, None] * (R - mean) ** 2).sum(axis=0)
+    return np.sqrt(np.maximum(var, 0.0))
+
+
+def _ledoit_wolf_cov(R: "np.ndarray") -> "np.ndarray":
+    """
+    Ledoit-Wolf (2004) covariance shrinkage toward a scaled-identity target —
+    well-conditioned and robust for small samples. Returns a k×k covariance.
+    """
+    X = R - R.mean(axis=0)
+    n, p = X.shape
+    S = (X.T @ X) / n
+    mu = np.trace(S) / p
+    d2 = np.sum((S - mu * np.eye(p)) ** 2) / p
+    if d2 <= 0:
+        return S
+    # b̄² — dispersion of the per-observation outer products around S
+    sq = 0.0
+    for t in range(n):
+        xt = X[t][:, None]
+        sq += np.sum((xt @ xt.T - S) ** 2)
+    b2 = min(sq / (n ** 2 * p), d2)
+    a2 = d2 - b2
+    return (b2 / d2) * mu * np.eye(p) + (a2 / d2) * S
 
 
 def _estimate_max_drawdown(

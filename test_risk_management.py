@@ -19,7 +19,7 @@ from dataclasses import replace
 import numpy as np
 
 from risk.config import get_risk_limits
-from risk.rule_engine import evaluate_risk, check_correlation
+from risk.rule_engine import evaluate_risk, check_correlation, compute_portfolio_var, _var_fixed
 from risk.sizing import equal_weight, confidence_weights, notional
 
 results: list[tuple[str, bool]] = []
@@ -160,6 +160,60 @@ def test_sizing():
     check("sizing_helpers", ok, f"equal={eq} conf={cw}")
 
 
+# ── 9. Covariance VaR: a hedged pair nets to far lower risk ───────────────────
+class CorrelatedPrices:
+    """A,B share a common random walk (corr ~ 0.99); C,D are independent."""
+    def __init__(self, n=300, seed=7):
+        rs = np.random.RandomState(seed)
+        common = np.cumsum(rs.randn(n)) * 0.5
+        self._series = {
+            "AAA": 100 + common + rs.randn(n) * 0.05,
+            "BBB": 100 + common + rs.randn(n) * 0.05,   # ~ identical to AAA
+            "CCC": 100 + np.cumsum(rs.randn(n)) * 0.5,   # independent
+            "DDD": 100 + np.cumsum(rs.randn(n)) * 0.5,   # independent
+        }
+
+    def get_closes(self, ticker, lookback_days=60):
+        s = self._series.get(ticker)
+        return list(s[-lookback_days:]) if s is not None else []
+
+
+def test_covariance_var_nets_hedged_pair():
+    px = CorrelatedPrices()
+    hedged = [
+        {"ticker": "AAA", "side": "long", "strategy": "pairs", "size_usd": 10_000, "pair_id": "AB", "leg": "a"},
+        {"ticker": "BBB", "side": "short", "strategy": "pairs", "size_usd": 10_000, "pair_id": "AB", "leg": "b"},
+    ]
+    directional = [
+        {"ticker": "AAA", "side": "long", "strategy": "pead", "size_usd": 10_000},
+        {"ticker": "BBB", "side": "long", "strategy": "pead", "size_usd": 10_000},
+    ]
+    var_hedged = compute_portfolio_var(hedged, px)
+    var_directional = compute_portfolio_var(directional, px)
+    # netting: the long/short of two near-identical names should be far smaller
+    ok = var_hedged > 0 and var_directional > 0 and var_hedged < 0.30 * var_directional
+    check("covariance_var_nets_hedged_pair", ok,
+          f"hedged=${var_hedged:,.0f} vs directional=${var_directional:,.0f} "
+          f"(ratio {var_hedged / var_directional:.2f})")
+
+
+def test_covariance_var_native_float():
+    px = CorrelatedPrices()
+    book = [{"ticker": "AAA", "side": "long", "strategy": "pead", "size_usd": 10_000}]
+    v = compute_portfolio_var(book, px)
+    check("covariance_var_native_float", type(v) is float and np.isfinite(v), f"type={type(v).__name__} val={v}")
+
+
+def test_var_fallback_on_short_history():
+    class ShortPrices:
+        def get_closes(self, ticker, lookback_days=60):
+            return [100.0, 101.0, 102.0]   # 2 returns < min_obs → must fall back
+    book = [{"ticker": "AAA", "side": "long", "strategy": "pead", "size_usd": 10_000}]
+    v = compute_portfolio_var(book, ShortPrices())
+    check("var_fallback_short_history", abs(v - _var_fixed(book)) < 1e-9,
+          f"got=${v:,.2f} fixed=${_var_fixed(book):,.2f}")
+
+
 if __name__ == "__main__":
     test_net_exposure()
     test_sector_exposure()
@@ -169,6 +223,9 @@ if __name__ == "__main__":
     test_correlation()
     test_clean_book_passes()
     test_sizing()
+    test_covariance_var_nets_hedged_pair()
+    test_covariance_var_native_float()
+    test_var_fallback_on_short_history()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)

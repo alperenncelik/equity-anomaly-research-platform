@@ -56,6 +56,10 @@ class RiskLimits:
     var_limit_pct: float               # 1-day 95% VaR / capital
     volatility_lookback: int
 
+    # ── Return history for covariance VaR + realized drawdown ──
+    returns_lookback: int              # trading days of closes to pull per ticker
+    returns_min_obs: int               # minimum return observations to use history
+
     # ── Maximum drawdown protection (pre-trade estimate) ──
     max_drawdown_limit: float          # estimated worst-case drawdown / capital
 
@@ -85,6 +89,8 @@ class RiskLimits:
             max_positions_per_strategy=_int("RISK_MAX_POSITIONS_PER_STRATEGY", 3),
             var_limit_pct=_float("RISK_VAR_LIMIT_PCT", 0.02),
             volatility_lookback=_int("RISK_VOLATILITY_LOOKBACK", 20),
+            returns_lookback=_int("RISK_RETURNS_LOOKBACK", 252),
+            returns_min_obs=_int("RISK_RETURNS_MIN_OBS", 30),
             max_drawdown_limit=_float("RISK_MAX_DRAWDOWN_LIMIT", 0.25),
             sector_net_exposure_limit=_float("RISK_SECTOR_NET_EXPOSURE_LIMIT", 0.40),
             pair_total_exposure_limit=_float("RISK_PAIR_TOTAL_EXPOSURE_LIMIT", 0.80),
