@@ -9,6 +9,7 @@ import sys
 import numpy as np
 
 from ai.features import build_feature_set, FeatureSet
+from ai.providers import FeatureProviderRegistry
 
 results: list[tuple[str, bool]] = []
 
@@ -69,10 +70,57 @@ def test_empty_inputs_no_fabrication():
     check("empty_inputs_no_fabrication", ok, f"risk={d['risk']}")
 
 
+class _FakeProvider:
+    def __init__(self, name, slot, ok, block):
+        self.name, self.slot, self._ok, self._block = name, slot, ok, block
+    def available(self):
+        return self._ok
+    def features_for(self, ctx):
+        return self._block
+
+
+def test_registry_aggregates_only_available():
+    reg = FeatureProviderRegistry()
+    reg.register(_FakeProvider("s", "sentiment", True, {"NVDA": 0.5}))
+    reg.register(_FakeProvider("o", "options", False, {"iv": 0.3}))   # unavailable → omitted
+    reg.register(_FakeProvider("i", "insider", True, None))           # available but no block → omitted
+    blocks = reg.aggregate({})
+    ok = blocks == {"sentiment": {"NVDA": 0.5}}
+    # and it composes with the builder
+    fs = build_feature_set(optional_blocks=blocks)
+    compose_ok = fs.sentiment == {"NVDA": 0.5} and fs.options is None and fs.insider is None
+    check("registry_aggregates_only_available", ok and compose_ok, f"blocks={blocks}")
+
+
+def test_registry_skips_broken_provider():
+    class Broken:
+        name, slot = "bad", "sentiment"
+        def available(self): return True
+        def features_for(self, ctx): raise RuntimeError("boom")
+    reg = FeatureProviderRegistry()
+    reg.register(Broken())
+    reg.register(_FakeProvider("o", "options", True, {"iv": 0.2}))
+    blocks = reg.aggregate({})
+    check("registry_skips_broken_provider", blocks == {"options": {"iv": 0.2}}, f"blocks={blocks}")
+
+
+def test_registry_rejects_bad_slot():
+    reg = FeatureProviderRegistry()
+    try:
+        reg.register(_FakeProvider("x", "not_a_slot", True, {}))
+        ok = False
+    except ValueError:
+        ok = True
+    check("registry_rejects_bad_slot", ok)
+
+
 if __name__ == "__main__":
     test_feature_set_shape_and_native()
     test_optional_blocks_filled()
     test_empty_inputs_no_fabrication()
+    test_registry_aggregates_only_available()
+    test_registry_skips_broken_provider()
+    test_registry_rejects_bad_slot()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
