@@ -214,7 +214,7 @@ def execute_node(state: HedgeFundState) -> dict:
     Output keys: orders, execution_report
     """
     from agents.compliance_agent import pre_trade_check
-    from connectors.alpaca_connector import submit_orders
+    from connectors.brokers import get_broker
     from connectors.telegram_connector import send_execution_report_sync
 
     log.info("[execute_node] Starting order execution")
@@ -236,8 +236,8 @@ def execute_node(state: HedgeFundState) -> dict:
     from connectors.order_builder import signals_to_orders
     orders = signals_to_orders(state["portfolio_signals"])
 
-    # ── Submit to Alpaca ──────────────────────────────────────────────────────
-    fills = submit_orders(orders)
+    # ── Submit via the configured broker (BROKER env; default alpaca) ─────────
+    fills = get_broker().submit_orders(orders)
 
     # ── Trade journal (best-effort; a journal failure must NEVER block trading) ─
     # Idempotent on client_order_id, so re-running this node on a graph resume

@@ -1,0 +1,41 @@
+"""
+connectors/brokers/alpaca.py — Alpaca implementation of the Broker Protocol.
+
+Thin adapter that delegates to the existing connectors.alpaca_connector
+functions (the low-level alpaca-py integration), so behavior is identical to the
+pre-abstraction code. Methods are called via the module so monkeypatching in
+tests continues to work.
+"""
+from __future__ import annotations
+
+from typing import Optional
+
+from connectors import alpaca_connector as _ac
+
+
+class AlpacaBroker:
+    name = "alpaca"
+
+    def submit_orders(self, orders: list[dict]) -> list[dict]:
+        return _ac.submit_orders(orders)
+
+    def get_account_equity(self) -> float:
+        return _ac.get_account_equity()
+
+    def get_positions(self) -> list:
+        return _ac.get_positions()
+
+    def cancel_all_orders(self) -> int:
+        return _ac.cancel_all_orders()
+
+    def close_position(self, symbol: str) -> None:
+        return _ac.close_position(symbol)
+
+    def liquidate_all(self) -> int:
+        return _ac.liquidate_all_positions()
+
+    def get_portfolio_history(self) -> Optional[list]:
+        # Not implemented against the Alpaca portfolio-history endpoint yet;
+        # returning None makes the analytics layer fall back to the journal's
+        # daily equity snapshots rather than fabricate a curve.
+        return None

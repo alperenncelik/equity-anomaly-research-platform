@@ -15,12 +15,7 @@ in the alert message — it never triggers the action.
 from __future__ import annotations
 import logging
 
-from connectors.alpaca_connector import (
-    get_account_equity,
-    get_positions,
-    cancel_all_orders,
-    liquidate_all_positions,
-)
+from connectors.brokers import get_broker
 from connectors.telegram_connector import send_message
 from risk.config import get_risk_limits
 
@@ -39,8 +34,9 @@ async def run_live_risk_check() -> None:
     """
     global _session_start_equity
     limits = get_risk_limits()
+    broker = get_broker()
 
-    equity = get_account_equity()
+    equity = broker.get_account_equity()
     if _session_start_equity is None:
         _session_start_equity = equity
         log.info("[live_risk] Session start equity set: $%s", f"{equity:,.0f}")
@@ -52,7 +48,7 @@ async def run_live_risk_check() -> None:
         return  # already acted; skip per-position checks this cycle
 
     # ── Per-position stop-loss check ──────────────────────────────────────────
-    positions = get_positions()
+    positions = broker.get_positions()
     for p in positions:
         try:
             unrealized_pct = float(p.unrealized_plpc)  # Alpaca gives this as a fraction
@@ -68,7 +64,8 @@ async def run_live_risk_check() -> None:
 async def _handle_portfolio_breach(drawdown: float, equity: float) -> None:
     """Portfolio-level hard limit hit — cancel all orders, alert, optional flatten."""
     limits = get_risk_limits()
-    cancelled = cancel_all_orders()
+    broker = get_broker()
+    cancelled = broker.cancel_all_orders()
     msg = (
         f"🚨 **HARD LIMIT BREACH** 🚨\n"
         f"Intraday drawdown {drawdown:.2%} ≥ {limits.intraday_loss_limit:.0%}\n"
@@ -77,7 +74,7 @@ async def _handle_portfolio_breach(drawdown: float, equity: float) -> None:
     )
 
     if limits.liquidate_on_breach:
-        closed = liquidate_all_positions()
+        closed = broker.liquidate_all()
         msg += f"\nLiquidated {closed} position(s)."
     else:
         msg += "\nPositions left open — manual review required."
@@ -88,11 +85,11 @@ async def _handle_portfolio_breach(drawdown: float, equity: float) -> None:
 
 async def _handle_position_stop(position, unrealized_pct: float) -> None:
     """Single-position stop-loss hit — close that position and alert."""
-    from connectors.alpaca_connector import close_position
+    broker = get_broker()
     symbol = position.symbol
     try:
-        close_position(symbol)
-        cancel_all_orders()  # cancel any resting orders on the name
+        broker.close_position(symbol)
+        broker.cancel_all_orders()  # cancel any resting orders on the name
         msg = (
             f"🛑 **STOP-LOSS** {symbol}\n"
             f"Unrealised {unrealized_pct:.2%} ≤ -{get_risk_limits().single_position_stop:.0%}\n"

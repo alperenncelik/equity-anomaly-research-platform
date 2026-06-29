@@ -40,7 +40,7 @@ from apscheduler.triggers.cron import CronTrigger
 
 from graph.pipeline import get_graph
 from graph.state import HedgeFundState
-from connectors.alpaca_connector import get_account_equity
+from connectors.brokers import get_broker
 from connectors.telegram_connector import send_briefing_with_approval, send_message
 from risk.live_monitor import run_live_risk_check
 
@@ -63,7 +63,7 @@ async def job_morning_pipeline():
     """
     log.info("=== 06:00 Morning pipeline starting ===")
 
-    equity = get_account_equity()
+    equity = get_broker().get_account_equity()
     initial_state = HedgeFundState(
         run_date=date.today().isoformat(),
         capital_usd=equity,
@@ -130,8 +130,7 @@ async def job_premarket():
 
 async def job_midday():
     """Informational only — checks positions vs plan, sends Telegram summary."""
-    from connectors.alpaca_connector import get_positions
-    positions = get_positions()
+    positions = get_broker().get_positions()
     lines = ["📊 **Midday Review**"]
     for p in positions:
         pnl = float(p.unrealized_pl)
@@ -143,8 +142,8 @@ async def job_midday():
 
 async def job_closing():
     """EOD summary before market close, plus a performance snapshot/report."""
-    from connectors.alpaca_connector import get_positions
-    positions = get_positions()
+    broker = get_broker()
+    positions = broker.get_positions()
     total_pnl = sum(float(p.unrealized_pl) for p in positions)
     await send_message(
         f"🔔 **Closing Prep — {date.today().isoformat()}**\n"
@@ -155,17 +154,16 @@ async def job_closing():
     # ── Analytics: snapshot equity + send a short performance report ───────────
     # Fully additive and defensive — a failure here must NEVER crash the loop.
     try:
-        import connectors.alpaca_connector as alpaca_mod
         from connectors.market_data import get_market_data_service
         from analytics.trade_journal import get_journal
         from analytics.performance import PerformanceReport, snapshot_equity, format_report_summary
 
         journal = get_journal()
-        snapshot_equity(journal, alpaca_mod)   # persist today's equity for the curve
+        snapshot_equity(journal, broker)       # persist today's equity for the curve
         report = PerformanceReport(
             journal=journal,
             market_data=get_market_data_service(),
-            alpaca=alpaca_mod,
+            alpaca=broker,
         ).build()
         await send_message(format_report_summary(report))
     except Exception as e:
