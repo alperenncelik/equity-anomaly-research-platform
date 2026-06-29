@@ -28,3 +28,6 @@ env/
 *.swp
 .idea/
 .vscode/
+
+# ── Claude Code machine-local settings (do not commit) ───────────────────────
+.claude/settings.local.json
