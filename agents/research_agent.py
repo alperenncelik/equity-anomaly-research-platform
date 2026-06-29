@@ -12,8 +12,12 @@ human reviewer. It does NOT make trading decisions.
 
 from __future__ import annotations
 import logging
+from typing import TYPE_CHECKING, Optional
 
 from agents.llm_client import chat
+
+if TYPE_CHECKING:
+    from ai.features import FeatureSet
 
 log = logging.getLogger(__name__)
 
@@ -26,25 +30,40 @@ Produce a concise pre-market briefing in markdown. Cover, in this order:
 3. Any major macro or geopolitical headlines that could move US equities
 4. A one-line read on overall risk sentiment
 
-Be factual and neutral. Do NOT recommend specific trades or position sizes —
-that is handled downstream. Keep it under 400 words."""
+If a structured feature set is provided, those figures are PRECOMPUTED and
+AUTHORITATIVE — reason over them, do not recompute or invent numbers, and if a
+block is marked unavailable, say so rather than guessing. Be factual and neutral.
+Do NOT recommend specific trades or position sizes — that is handled downstream.
+Keep it under 400 words."""
 
 
-def generate_briefing(run_date: str, capital_usd: float) -> str:
+def generate_briefing(run_date: str, capital_usd: float,
+                      features: Optional["FeatureSet"] = None) -> str:
     """
     Generate the market briefing for the given date.
 
     Args:
         run_date:    ISO date string
         capital_usd: account equity (for context only)
+        features:    optional precomputed FeatureSet to reason over. None at the
+                     research stage of the pipeline (signals not computed yet);
+                     accepted so the agent reasons over features when available.
 
     Returns:
         Markdown briefing string. On failure, returns a short fallback so the
         pipeline can continue (the human reviewer still sees positions + risk).
     """
+    feature_context = ""
+    if features is not None:
+        feature_context = (
+            f"\nPrecomputed feature blocks (authoritative): {features.to_dict()}\n"
+            f"Unavailable blocks: {features.unavailable_blocks()}\n"
+        )
+
     user_prompt = (
         f"Date: {run_date}\n"
-        f"Account equity: ${capital_usd:,.0f}\n\n"
+        f"Account equity: ${capital_usd:,.0f}\n"
+        f"{feature_context}\n"
         "Write today's pre-market briefing. If you do not have live data for "
         "today, summarise the most relevant standing macro conditions and flag "
         "that figures should be verified against a live feed."

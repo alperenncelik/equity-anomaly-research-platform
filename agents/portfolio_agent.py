@@ -28,9 +28,12 @@ from typing import TYPE_CHECKING
 from agents.llm_client import chat
 from risk.config import get_risk_limits
 from risk.sizing import equal_weight, notional
+from ai.features import build_feature_set
+from ai.providers import get_feature_registry
 
 if TYPE_CHECKING:
     from graph.state import PairsSignal, PEADSignal, MacroRegime, PortfolioSignal
+    from ai.features import FeatureSet
 
 log = logging.getLogger(__name__)
 
@@ -46,9 +49,14 @@ SINGLE_POSITION_CAP = _LIMITS.single_position_limit       # 10% of equity per le
 MAX_PER_STRATEGY    = _LIMITS.max_positions_per_strategy  # max pairs, and max PEAD positions
 
 SYSTEM_PROMPT = """You are the portfolio manager for a systematic hedge fund.
-You receive PEAD (post-earnings drift) signals, a macro regime, and account
-equity. Pairs-trading positions are sized separately, so allocate ONLY the PEAD
-signals here.
+You reason over a PRECOMPUTED, AUTHORITATIVE feature set (PEAD signals, macro
+regime, risk) — you do NOT recompute or invent any numbers. Pairs-trading
+positions are sized separately, so allocate ONLY the PEAD signals here.
+
+The surprises, sentiment, confidence and caps you are given are final. SELECT
+and SIZE within the provided gross cap and limits, and JUSTIFY briefly. If a
+feature block is marked unavailable, do not assume its values — note that in
+your rationale.
 
 Rules you MUST follow:
 - Total gross exposure of your PEAD positions must not exceed the cap provided.
@@ -88,14 +96,25 @@ def build_portfolio(
                  regime, len(pairs_signals), len(pead_signals))
         return []
 
+    # ── 0. Assemble the authoritative feature set the agent reasons over ──────
+    # Optional blocks (sentiment/options/insider) come from available providers
+    # only; none are fabricated. Pure + offline-safe (inert providers no-op).
+    optional_blocks = get_feature_registry().aggregate(
+        {"pairs_signals": pairs_signals, "pead_signals": pead_signals}
+    )
+    feature_set = build_feature_set(
+        pairs_signals=pairs_signals, pead_signals=pead_signals,
+        macro_regime=macro_regime, optional_blocks=optional_blocks,
+    )
+
     # ── 1. Deterministic, market-neutral pair legs ────────────────────────────
     pair_positions = _build_pair_positions(pairs_signals, capital_usd, gross_cap)
     pairs_gross = sum(p["size_usd"] for p in pair_positions)
 
-    # ── 2. Directional PEAD, sized by the LLM within the leftover budget ──────
+    # ── 2. Directional PEAD, sized by the LLM reasoning over the feature set ──
     pead_gross_cap = max(0.0, gross_cap - pairs_gross / capital_usd)
     pead_positions = _build_pead_positions(
-        pead_signals, macro_regime, briefing, capital_usd, pead_gross_cap
+        pead_signals, macro_regime, briefing, capital_usd, pead_gross_cap, feature_set
     )
 
     positions = pair_positions + pead_positions
@@ -171,13 +190,14 @@ def _leg(ticker, side, weight, size_usd, pair_id, leg, hedge_ratio) -> "Portfoli
 # ── PEAD: LLM allocation with deterministic fallback ──────────────────────────
 
 def _build_pead_positions(
-    pead, macro, briefing, capital_usd, pead_gross_cap
+    pead, macro, briefing, capital_usd, pead_gross_cap, feature_set=None
 ) -> list["PortfolioSignal"]:
     tradable = [s for s in pead if s["drift_direction"] in ("long", "short")]
     if not tradable or pead_gross_cap <= 0:
         return []
 
-    user_prompt = _build_user_prompt(tradable, macro, briefing, capital_usd, pead_gross_cap)
+    user_prompt = _build_user_prompt(tradable, macro, briefing, capital_usd,
+                                     pead_gross_cap, feature_set)
     try:
         raw = chat(
             backend=PORTFOLIO_BACKEND,
@@ -197,7 +217,7 @@ def _build_pead_positions(
     return _equal_weight_fallback(tradable, capital_usd, pead_gross_cap)
 
 
-def _build_user_prompt(pead, macro, briefing, capital, gross_cap) -> str:
+def _build_user_prompt(pead, macro, briefing, capital, gross_cap, feature_set=None) -> str:
     pead_lines = [
         f'  {s["ticker"]} eps_surprise={s["earnings_surprise_pct"]:.2%} '
         f'rev_surprise={s.get("revenue_surprise_pct", 0.0):.2%} '
@@ -205,11 +225,16 @@ def _build_user_prompt(pead, macro, briefing, capital, gross_cap) -> str:
         f'dir={s["drift_direction"]}'
         for s in pead
     ]
+    # Surface which optional feature blocks are unavailable so the agent does not
+    # assume their values (precomputed-and-authoritative framing).
+    unavailable = feature_set.unavailable_blocks() if feature_set is not None else ["sentiment", "options", "insider"]
     return (
+        "These figures are PRECOMPUTED and AUTHORITATIVE — select and size, do not recompute.\n"
         f"Account equity: ${capital:,.0f}\n"
         f"Macro regime: {macro['regime']} (VIX {macro['vix']:.1f}, "
         f"curve {macro['yield_curve_spread']:.2f})\n"
-        f"Gross exposure cap for PEAD positions: {gross_cap:.0%} of equity\n\n"
+        f"Gross exposure cap for PEAD positions: {gross_cap:.0%} of equity\n"
+        f"Unavailable feature blocks (do not assume values): {unavailable}\n\n"
         f"PEAD signals ({len(pead)}):\n" + ("\n".join(pead_lines) or "  none") + "\n\n"
         f"Briefing context:\n{briefing[:800]}\n\n"
         "Allocate the PEAD signals now. Return JSON only."
