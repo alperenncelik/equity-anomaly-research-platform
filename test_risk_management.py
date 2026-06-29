@@ -14,6 +14,7 @@ No network. Covers each new control plus the centralized config:
 Run:  python test_risk_management.py   (exit 0 = all pass)
 """
 import sys
+import zlib
 from dataclasses import replace
 
 import numpy as np
@@ -316,6 +317,72 @@ def test_dynamic_sector_counts_against_limit():
           f"violations={r['violations']}")
 
 
+# ── 12. Correlation check enabled: flags, trivial cost, no EODHD ──────────────
+def test_correlation_enabled_cost_and_scope():
+    from connectors.market_data import MarketDataService
+    from connectors.cache import SharedCache
+
+    n = 90
+    common = np.cumsum(np.random.RandomState(3).randn(n)) * 0.5  # shared trend → correlated
+
+    class CountingPolygon:
+        def __init__(self):
+            self.calls = []
+        def get_closes(self, ticker, lookback_days=60):
+            self.calls.append((ticker, lookback_days))
+            seed = zlib.crc32(ticker.encode()) % (2 ** 32)
+            return list(100 + common + np.random.RandomState(seed).randn(n) * 0.01)
+        def get_news(self, ticker, limit=10):
+            return []
+
+    class CountingEODHD:
+        def __init__(self):
+            self.calls = 0
+        def get_earnings_calendar(self, lookback_days):
+            self.calls += 1
+            return []
+        def get_fundamentals(self, ticker):
+            self.calls += 1
+            return {}
+
+    class FRED:
+        def get_series_latest(self, series_id, fallback=0.0):
+            return fallback
+
+    poly, eod = CountingPolygon(), CountingEODHD()
+    svc = MarketDataService(polygon=poly, eodhd=eod, fred=FRED(), cache=SharedCache())
+
+    # Three correlated, statically-mapped names (so sector needs no fundamentals).
+    book = [pead("GS", "long", 5_000), pead("MS", "long", 5_000), pead("KO", "long", 5_000)]
+    enabled = replace(
+        LIMITS, correlation_enabled=True, correlation_lookback=60, correlation_limit=0.80,
+        returns_lookback=60, net_exposure_limit=1.0, sector_net_exposure_limit=1.0,
+    )
+    r = evaluate_risk(book, CAP, RISK_ON, price_provider=svc, limits=enabled)
+
+    flagged = has(r["violations"], "correlation")
+    no_eodhd = eod.calls == 0                     # correlation/VaR/drawdown never touch EODHD
+    # VaR + drawdown + correlation all share the cache → one Polygon fetch per name.
+    trivial = len(poly.calls) == 3 and all(lb == 60 for _, lb in poly.calls)
+    check("correlation_enabled_cost_and_scope", flagged and no_eodhd and trivial,
+          f"flagged={flagged} eodhd_calls={eod.calls} polygon_calls={poly.calls}")
+
+
+def test_correlation_disabled_by_default_skips():
+    # With the flag off, the correlation check is skipped even if a provider exists.
+    class Prov:
+        def __init__(self): self.closes = 0
+        def get_closes(self, ticker, lookback_days=60):
+            self.closes += 1
+            return list(100 + np.cumsum(np.random.RandomState(1).randn(80)))
+    prov = Prov()
+    book = [pead("GS", "long", 5_000), pead("MS", "long", 5_000)]
+    off = replace(LIMITS, correlation_enabled=False, returns_lookback=60, net_exposure_limit=1.0)
+    r = evaluate_risk(book, CAP, RISK_ON, price_provider=prov, limits=off)
+    check("correlation_disabled_skips", not has(r["violations"], "correlation"),
+          f"violations={r['violations']}")
+
+
 if __name__ == "__main__":
     test_net_exposure()
     test_sector_exposure()
@@ -333,6 +400,8 @@ if __name__ == "__main__":
     test_drawdown_fallback_short_history()
     test_dynamic_sector_classification()
     test_dynamic_sector_counts_against_limit()
+    test_correlation_enabled_cost_and_scope()
+    test_correlation_disabled_by_default_skips()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
