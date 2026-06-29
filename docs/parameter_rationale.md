@@ -15,6 +15,7 @@ default for the fund's stance). All values remain env-overridable
 | Max positions / strategy | 3 | 10 (`RISK_MAX_POSITIONS_PER_STRATEGY`) | posture | T3 below |
 | Pairs universe | 5 pairs | 20 same-sector pairs | posture | T3 below |
 | Net exposure limit | 1.00 | 0.50 (`RISK_NET_EXPOSURE_LIMIT`) | posture | T4 below |
+| Pairs z-entry | 1.5 | 2.0 (`PAIRS_Z_ENTRY`) | posture | T5 below |
 
 ---
 
@@ -108,3 +109,31 @@ pair (net ~0) plus one PEAD long (~4% of equity) → net ≈ 4% ≪ 50%, so it p
 unchanged; no test book adjustment was needed.
 
 **Kind:** posture (neutrality stance).
+
+## T5 — Pairs entry threshold (posture)
+
+**Old:** `z_entry = 1.5`. **New:** `PAIRS_Z_ENTRY = 2.0` — the textbook 2σ entry:
+open a spread position only when it is at least two standard deviations from its
+mean. A higher bar means fewer, higher-conviction entries and fewer false
+signals from normal noise. Configurable via env; the strategy reads it when
+`z_entry` is not passed explicitly. **Kind:** posture.
+
+---
+
+## Summary — corrections vs posture
+
+**Corrections** (fixing a bug or statistically-invalid value):
+- T1 macro growth signal: `MANEMP` (a 12.6M level vs 50, always true) →
+  `CFNAIMA3 > 0` (verified live that ISM/NAPM PMI is gone from FRED).
+- T2 pairs formation window: 60 → 252 days (60 is spurious); min obs 30 → 200,
+  with insufficient history now surfaced loudly.
+
+**Posture choices** (defensible institutional defaults, all env-overridable):
+- T3 diversification: max positions/strategy 3 → 10; pairs universe 5 → 20
+  same-sector pairs.
+- T4 net exposure: 1.00 → 0.50 (partial neutrality).
+- T5 entry threshold: z-entry 1.5 → 2.0 (2σ).
+
+Every value above is overridable via `config/settings.py` + `.env.example`; the
+new value is the default. Live data sources were verified before committing
+(T1 FRED PMI availability; T2 Polygon history depth).

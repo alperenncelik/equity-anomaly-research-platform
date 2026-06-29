@@ -87,14 +87,15 @@ COINT_P_THRESHOLD     = 0.05
 
 def run_pairs_strategy(
     regime: Literal["risk_on", "neutral", "risk_off"],
-    z_entry: float = 1.5,
+    z_entry: Optional[float] = None,
     z_exit:  float = 0.5,
     market_data: Optional[MarketDataService] = None,
 ) -> list[PairsSignal]:
     """
     Args:
         regime:      Macro regime from macro_regime.py — risk_off returns empty list.
-        z_entry:     Z-score threshold to open a (spread) position.
+        z_entry:     |z| threshold to open a (spread) position. Default (None) uses
+                     the config value PAIRS_Z_ENTRY (2.0 = textbook 2σ entry).
         z_exit:      Z-score threshold to close (used by the live risk monitor, not here).
         market_data: injected data service. Defaults to the shared singleton.
 
@@ -108,6 +109,8 @@ def run_pairs_strategy(
 
     md = market_data if market_data is not None else get_market_data_service()
     settings = get_settings()
+    if z_entry is None:
+        z_entry = settings.pairs_z_entry
     formation_days = settings.pairs_formation_days
     zscore_days = settings.pairs_zscore_days
     min_obs = settings.pairs_min_observations

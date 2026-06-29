@@ -74,6 +74,7 @@ class Settings(BaseSettings):
     pairs_formation_days: int = 252         # ~1y cointegration/hedge-ratio window
     pairs_zscore_days: int = 60             # trailing window for the spread z-score
     pairs_min_observations: int = 200       # min usable history; else surface loudly
+    pairs_z_entry: float = 2.0              # textbook entry threshold (|z| > 2σ)
 
     # ── macro regime ──────────────────────────────────────────────────────────
     # Growth signal for the regime overlay. ISM/NAPM PMI series were removed from
