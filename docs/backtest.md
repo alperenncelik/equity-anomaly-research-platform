@@ -10,14 +10,24 @@ trading behavior.
 For each business day `D` in `[start, end]`, using **only** data available on/before
 `D` (`MarketDataService.get_closes_asof(<=D)` — no look-ahead):
 
-1. **Mark + exit** open pair positions: re-measure each position's spread z-score
-   (with the entry hedge ratio) and close on mean reversion (`|z| <= PAIRS_Z_EXIT`)
-   or the max-hold safety cap (`BACKTEST_MAX_HOLD_DAYS`).
+1. **Mark + exit** open pair positions via the shared risk overlay
+   (`risk/pairs_rules.pairs_exit_reason`, priority order):
+   - `stop_loss` — `|z| >= PAIRS_Z_STOP` (spread diverging, not reverting);
+   - `cointegration_break` — re-validated coint p-value `> COINT_P_THRESHOLD`
+     (the pair stopped being a pair);
+   - `mean_reversion` — `|z| <= PAIRS_Z_EXIT` (profit realization);
+   - `max_hold` — `BACKTEST_MAX_HOLD_DAYS` safety cap;
+   - `end_of_backtest` — final-day flush.
+   A `None`/unavailable z or coint p never forces an exit (no closing on missing data).
 2. **Enter** new positions from the as-of signals — the same gates/math as
    `run_pairs_strategy` (cointegration, hedge ratio, z-score, half-life, confidence
    are **reused** from `strategies/pairs_trading.py`, not reimplemented), one per
-   pair, capped by `RISK_MAX_POSITIONS_PER_STRATEGY`.
+   pair, capped by `RISK_MAX_POSITIONS_PER_STRATEGY`. The risk overlay also caps
+   ENTRY at `PAIRS_Z_ENTRY <= |z| < PAIRS_Z_STOP` (a blown-out spread is skipped).
 3. **Record** gross- and net-of-cost equity.
+
+The same `risk/pairs_rules` helper drives the **live** exits
+(`risk/position_manager.manage_exits`), so live and backtest can't drift.
 
 Sizing is **beta-neutral**: gross notional per pair = `BACKTEST_POSITION_NOTIONAL_PCT
 × initial capital`, split so `q_b = beta × q_a`. A pair's P&L = `direction × q_a ×
