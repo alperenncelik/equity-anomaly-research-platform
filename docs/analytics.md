@@ -47,5 +47,14 @@ win_rate, profit_factor`. Conventions: 252-day annualization, sample std
 - `strategy_attribution` — realized P&L per strategy + shares (sum to total).
 - `PerformanceReport.build()` — one JSON-serializable dict of the 11 headline
   metrics; degrades gracefully on short history.
-- Equity curve: broker portfolio history if exposed, else journal snapshots.
+- Equity curve: broker portfolio history (Alpaca portfolio-history endpoint) if
+  available, else journal snapshots.
 - `format_report_summary()` — None-safe Telegram summary (sent at 15:30).
+
+## Dev tooling
+
+- `scripts/equity_chart.py` — offline, dev-only matplotlib chart of the paper PnL
+  curve + drawdown (matplotlib is a `requirements-dev.txt` dep; the runtime image
+  never imports it). `--source auto|alpaca|journal`, `--out <png>`. Uses the same
+  `get_equity_curve()` source selection as the report; with <2 points it explains
+  and exits rather than fabricate.

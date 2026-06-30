@@ -13,6 +13,7 @@ copy-paste template. Secrets are never committed.
 | `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` | broker credentials |
 | `ALPACA_PAPER` | `true` = paper, `false` = live |
 | `BROKER` | active broker adapter: `alpaca` (default), `ibkr` (stub) |
+| `ALPACA_PORTFOLIO_PERIOD`, `ALPACA_PORTFOLIO_TIMEFRAME` | equity-curve window from Alpaca's portfolio-history endpoint (default `1M` / `1D`) |
 | `DEEPSEEK_API_KEY` | LLM API (research/portfolio/compliance/explainer) |
 | `ANTHROPIC_API_KEY` | optional LLM fallback |
 | `POLYGON_API_KEY` | prices + news |

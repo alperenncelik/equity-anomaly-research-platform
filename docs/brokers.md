@@ -24,8 +24,11 @@ class Broker(Protocol):
 
 - **AlpacaBroker** (`connectors/brokers/alpaca.py`) — default. Thin wrapper that
   delegates to the existing `connectors/alpaca_connector` (paper or live via
-  `ALPACA_PAPER`). `get_portfolio_history()` returns `None` (analytics falls back
-  to journal equity snapshots rather than fabricate a curve).
+  `ALPACA_PAPER`). `get_portfolio_history()` pulls the account equity curve from
+  Alpaca's portfolio-history endpoint (native floats, oldest→newest; window set by
+  `ALPACA_PORTFOLIO_PERIOD`/`ALPACA_PORTFOLIO_TIMEFRAME`, default `1M`/`1D`). On
+  any failure or empty series it returns `None`, so analytics falls back to the
+  journal equity snapshots rather than fabricate a curve.
 - **IBKRBroker** (`connectors/brokers/ibkr.py`) — documented **stub**. Conforms
   to the Protocol but every method raises; it never fabricates fills. The file
   documents exactly how to implement each method against the IB API.
