@@ -14,6 +14,7 @@ Exposes:
     cancel_all_orders()       -> int
     liquidate_all_positions() -> int
     close_position(symbol)    -> None
+    get_portfolio_history()   -> list[float] | None
     get_last_price(ticker)    -> float | None
 """
 
@@ -30,9 +31,12 @@ from alpaca.trading.client import TradingClient
 from alpaca.trading.enums import OrderSide, QueryOrderStatus, TimeInForce
 from alpaca.trading.requests import (
     GetOrdersRequest,
+    GetPortfolioHistoryRequest,
     LimitOrderRequest,
     MarketOrderRequest,
 )
+
+from config.settings import get_settings
 
 if TYPE_CHECKING:
     from graph.state import Order
@@ -108,6 +112,37 @@ def get_positions() -> list:
     except Exception as e:
         log.error("[alpaca] get_positions failed: %s", e)
         return []
+
+
+def _map_portfolio_history(history) -> list | None:
+    """Map an alpaca-py PortfolioHistory to a list of native-float equity values
+    (oldest→newest), dropping None / non-finite points. Returns None when there is
+    no usable series — so the analytics layer falls back to the journal snapshots
+    rather than fabricate a curve. Pure (takes any object with `.equity`) →
+    unit-testable without network."""
+    raw = getattr(history, "equity", None) or []
+    vals = [v for v in (_to_float_or_none(x) for x in raw) if v is not None]
+    return vals or None
+
+
+def get_portfolio_history(
+    period: str | None = None, timeframe: str | None = None
+) -> list | None:
+    """Account equity curve from Alpaca's portfolio-history endpoint, as native
+    floats oldest→newest. period/timeframe default to settings
+    (alpaca_portfolio_period / _timeframe). Returns None on any failure or empty
+    series — never raises, never fabricates."""
+    try:
+        s = get_settings()
+        req = GetPortfolioHistoryRequest(
+            period=period or s.alpaca_portfolio_period,
+            timeframe=timeframe or s.alpaca_portfolio_timeframe,
+        )
+        history = _trading().get_portfolio_history(req)
+        return _map_portfolio_history(history)
+    except Exception as e:
+        log.warning("[alpaca] get_portfolio_history failed: %s", e)
+        return None
 
 
 # ── Orders ────────────────────────────────────────────────────────────────────

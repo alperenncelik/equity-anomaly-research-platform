@@ -42,7 +42,7 @@ class AlpacaBroker:
         return _ac.get_order_status(client_order_id)
 
     def get_portfolio_history(self) -> Optional[list]:
-        # Not implemented against the Alpaca portfolio-history endpoint yet;
-        # returning None makes the analytics layer fall back to the journal's
-        # daily equity snapshots rather than fabricate a curve.
-        return None
+        # Equity curve from Alpaca's portfolio-history endpoint (native floats,
+        # oldest→newest). Returns None on failure/empty so the analytics layer
+        # falls back to the journal's daily snapshots rather than fabricate.
+        return _ac.get_portfolio_history()
