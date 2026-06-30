@@ -133,6 +133,11 @@ class Settings(BaseSettings):
     # ── broker ────────────────────────────────────────────────────────────────
     broker: str = "alpaca"
     alpaca_paper: bool = True
+    # Equity-curve window pulled from Alpaca's portfolio-history endpoint (feeds the
+    # daily performance report and scripts/equity_chart.py). Defaults match Alpaca's
+    # own defaults; "1D" timeframe keeps it daily (one equity point per session).
+    alpaca_portfolio_period: str = "1M"  # e.g. 1D, 1W, 1M, 3M, 1A, all
+    alpaca_portfolio_timeframe: str = "1D"  # 1Min, 5Min, 15Min, 1H, 1D
 
     # ── ai feature flags (providers stay inert without a real backend) ────────
     feature_sentiment_enabled: bool = False
