@@ -61,3 +61,50 @@ def signals_to_orders(signals: list["PortfolioSignal"]) -> list["Order"]:
                  sig["side"], sig["ticker"], qty, price, sig["strategy"])
 
     return orders
+
+
+def drop_held_orders(orders: list["Order"], broker) -> list["Order"]:
+    """
+    Anti-stacking guard: drop orders for names/pairs already open at the broker so
+    the daily run cannot pile a second lot on top of an existing position.
+
+    A ticker already held → its order is skipped. For pair legs, if EITHER leg of
+    the pair is held, BOTH legs are skipped (so we never half-open a pair on top
+    of an existing one). Fails OPEN — if positions can't be fetched, all orders
+    are submitted (and it's logged) rather than silently dropping trades.
+    """
+    try:
+        held = {getattr(p, "symbol", None) for p in broker.get_positions()}
+    except Exception as e:
+        log.warning("[order_builder] anti-stacking: could not fetch positions (%s) — submitting all", e)
+        return list(orders)
+
+    held.discard(None)
+    if not held:
+        return list(orders)
+
+    # Pairs whose pair_id has at least one leg currently held.
+    held_pairs: set[str] = set()
+    for o in orders:
+        pair_id = _pair_id_of(o.get("strategy_tag"))
+        if pair_id and any(leg in held for leg in pair_id.split("-", 1)):
+            held_pairs.add(pair_id)
+
+    kept: list["Order"] = []
+    for o in orders:
+        pair_id = _pair_id_of(o.get("strategy_tag"))
+        if o["ticker"] in held:
+            log.info("[order_builder] anti-stacking: skip %s — already held", o["ticker"])
+            continue
+        if pair_id and pair_id in held_pairs:
+            log.info("[order_builder] anti-stacking: skip %s — pair %s already open",
+                     o["ticker"], pair_id)
+            continue
+        kept.append(o)
+    return kept
+
+
+def _pair_id_of(strategy_tag) -> str | None:
+    if strategy_tag and ":" in str(strategy_tag):
+        return str(strategy_tag).split(":", 1)[1]
+    return None

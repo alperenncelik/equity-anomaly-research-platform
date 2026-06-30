@@ -232,11 +232,15 @@ def execute_node(state: HedgeFundState) -> dict:
         }
 
     # ── Build orders ──────────────────────────────────────────────────────────
-    from connectors.order_builder import signals_to_orders
+    from connectors.order_builder import drop_held_orders, signals_to_orders
     orders = signals_to_orders(state["portfolio_signals"])
 
+    # ── Anti-stacking: don't re-open names/pairs already held at the broker ────
+    broker = get_broker()
+    orders = drop_held_orders(orders, broker)
+
     # ── Submit via the configured broker (BROKER env; default alpaca) ─────────
-    fills = get_broker().submit_orders(orders)
+    fills = broker.submit_orders(orders)
 
     # ── Trade journal (best-effort; a journal failure must NEVER block trading) ─
     # Idempotent on client_order_id, so re-running this node on a graph resume
