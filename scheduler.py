@@ -51,6 +51,21 @@ from graph.state import HedgeFundState
 from risk.live_monitor import run_live_risk_check
 
 
+# ── Timezone — schedule everything in US market time ─────────────────────────
+# IMPORTANT: pass an explicit tzinfo OBJECT, never the bare string "US/Eastern".
+# Newer APScheduler (3.11+, which dropped pytz) silently falls back to UTC when
+# handed a string, so every job fired 6h early (midday review ran pre-open and
+# came back empty). Build a real tzinfo — prefer pytz (required by APScheduler
+# <=3.10) and fall back to stdlib zoneinfo (3.11+). Both objects are honored by
+# the scheduler AND the per-trigger timezone, which is what actually fixes it.
+try:
+    import pytz
+    EASTERN = pytz.timezone("US/Eastern")
+except Exception:  # APScheduler 3.11+ dropped pytz -> stdlib ZoneInfo is accepted
+    from zoneinfo import ZoneInfo
+    EASTERN = ZoneInfo("America/New_York")
+
+
 # Thread ID ties all graph runs for the same calendar day together
 # → Redis checkpoint resumes from where the graph left off
 def _thread_id() -> str:
@@ -246,16 +261,16 @@ async def main():
     from graph.pipeline import asetup_checkpointer
     await asetup_checkpointer()
 
-    scheduler = AsyncIOScheduler(timezone="US/Eastern")
+    scheduler = AsyncIOScheduler(timezone=EASTERN)
 
-    scheduler.add_job(job_morning_pipeline, CronTrigger(hour=6,  minute=0))
-    scheduler.add_job(job_premarket,        CronTrigger(hour=8,  minute=30))
-    scheduler.add_job(job_midday,           CronTrigger(hour=12, minute=0))
-    scheduler.add_job(job_closing,          CronTrigger(hour=15, minute=30))
+    scheduler.add_job(job_morning_pipeline, CronTrigger(hour=6,  minute=0,  timezone=EASTERN))
+    scheduler.add_job(job_premarket,        CronTrigger(hour=8,  minute=30, timezone=EASTERN))
+    scheduler.add_job(job_midday,           CronTrigger(hour=12, minute=0,  timezone=EASTERN))
+    scheduler.add_job(job_closing,          CronTrigger(hour=15, minute=30, timezone=EASTERN))
 
     # Reset live-risk session baseline at the open (09:30 ET)
     from risk.live_monitor import reset_session
-    scheduler.add_job(reset_session, CronTrigger(hour=9, minute=30))
+    scheduler.add_job(reset_session, CronTrigger(hour=9, minute=30, timezone=EASTERN))
 
     scheduler.start()
     log.info("Scheduler started. Live risk monitor running.")
