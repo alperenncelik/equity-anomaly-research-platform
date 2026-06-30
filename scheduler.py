@@ -50,7 +50,6 @@ from graph.pipeline import get_graph
 from graph.state import HedgeFundState
 from risk.live_monitor import run_live_risk_check
 
-
 # ── Timezone — schedule everything in US market time ─────────────────────────
 # IMPORTANT: pass an explicit tzinfo OBJECT, never the bare string "US/Eastern".
 # Newer APScheduler (3.11+, which dropped pytz) silently falls back to UTC when
