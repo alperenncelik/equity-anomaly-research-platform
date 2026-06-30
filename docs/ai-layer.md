@@ -40,3 +40,22 @@ intended source.
   (None at the research stage; topology unchanged).
 
 To add a provider or agent, see [cookbooks](cookbooks.md#add-a-feature-provider-or-agent).
+
+## `/why` command (Telegram)
+
+Typing **`/why`** to the bot replies with a per-position rationale for the most
+recent brief (today's Redis checkpoint, `run-<date>`):
+
+- The **figures are printed by code** (deterministic, from graph state): pairs
+  show `z / half-life / hedge / cointegrated (p<0.05)`; PEAD shows
+  `EPS surprise / rev surprise / sentiment / catalyst`; plus a macro header.
+- Each position gets **one `→` sentence from the LLM**, grounded ONLY in those
+  figures — the LLM explains, it never produces or alters numbers (rule 2).
+
+Implementation: `agents.why_explainer.build_why_report(...)` (pure, deterministic
+given an injected `explain_fn`) + `llm_explain` (one batched `deepseek-chat`
+call). Wired as `CommandHandler("why")` in `connectors/telegram_connector.py`,
+authorized to the configured `TELEGRAM_CHAT_ID` only. It replies *"No active
+brief for today yet."* when there's no checkpoint/positions, chunks long replies
+under Telegram's limit, and on any LLM error falls back to numbers-only — it
+never crashes or hangs the bot.

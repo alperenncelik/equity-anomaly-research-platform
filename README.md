@@ -97,6 +97,13 @@ interface + register + set an env flag. See **[docs/cookbooks.md](docs/cookbooks
 5. **Monitor.** Watch logs (`LOG_JSON=true` for shippers), the live risk monitor
    alerts, and the daily performance report.
 
+## Telegram commands
+
+- **✅ / ❌** approval buttons resume / cancel the day's run at the human gate.
+- **`/why`** — per-position rationale for today's brief: real figures (from
+  graph state) + a one-sentence LLM explanation each (see
+  [docs/ai-layer.md](docs/ai-layer.md#why-command-telegram)).
+
 ## Safety notes
 
 - The risk engine is the backstop and runs on **rules, not the LLM**; the LLM
