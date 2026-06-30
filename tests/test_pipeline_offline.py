@@ -111,7 +111,6 @@ compliance.chat = lambda **k: "OK"
 explainer.chat = lambda **k: "explained"
 
 pairs._is_cointegrated = lambda a, b, p_threshold=0.05: True  # deterministic (no statsmodels call)
-pead._get_sentiment = lambda t, txt: 0.3  # no FinBERT network
 order_builder.get_last_price = lambda t: 150.0  # broker (Alpaca) — out of data-layer scope
 alpaca.submit_orders = lambda orders: [
     {"ticker": o["ticker"], "filled": True, "order_id": "sim", "error": None} for o in orders
@@ -139,6 +138,7 @@ def human_gate(state):
 
 
 def test_offline_pipeline():
+    pead._get_sentiment = lambda t, txt, md=None: 0.3  # no network (LLM/FinBERT) in offline run
     b = StateGraph(HedgeFundState)
     b.add_node("research_node", nodes.research_node)
     b.add_node("strategies_node", nodes.strategies_node)

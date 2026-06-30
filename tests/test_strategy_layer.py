@@ -20,6 +20,10 @@ import strategies.pead_strategy as pead
 from agents.portfolio_agent import _build_pair_positions
 from risk.rule_engine import _count_positions
 
+# Capture the genuine sentiment function at import (other test modules rebind the
+# module attribute to a stub) so the real backend path can be exercised below.
+_REAL_GET_SENTIMENT = pead._get_sentiment
+
 results: list[tuple[str, bool]] = []
 
 
@@ -153,7 +157,7 @@ def test_pead_revenue_and_quality():
         ],
         fundamentals={"market_cap": 2.5e12, "profit_margin": 0.5, "pe_ratio": 60.0},
     )
-    pead._get_sentiment = lambda t, txt: 0.4
+    pead._get_sentiment = lambda t, txt, md=None: 0.4
     sigs = pead.run_pead_strategy(regime="risk_on", market_data=md)
     ok = (
         len(sigs) == 1
@@ -179,7 +183,7 @@ def test_pead_microcap_filtered():
         ],
         fundamentals={"market_cap": 5.0e8},  # $500M < $2B floor
     )
-    pead._get_sentiment = lambda t, txt: 0.4
+    pead._get_sentiment = lambda t, txt, md=None: 0.4
     sigs = pead.run_pead_strategy(regime="risk_on", market_data=md)
     check("pead_microcap_filtered", len(sigs) == 0, f"signals={len(sigs)} (expected 0)")
 
@@ -200,7 +204,7 @@ def test_pead_conflict_filtered():
         ],
         fundamentals={"market_cap": 1.0e11},
     )
-    pead._get_sentiment = lambda t, txt: 0.4
+    pead._get_sentiment = lambda t, txt, md=None: 0.4
     sigs = pead.run_pead_strategy(regime="risk_on", market_data=md)
     check("pead_conflict_filtered", len(sigs) == 0, f"signals={len(sigs)} (expected 0)")
 
@@ -221,7 +225,7 @@ def test_pead_graceful_missing_data():
 
         # NOTE: no get_fundamentals method at all
 
-    pead._get_sentiment = lambda t, txt: 0.3
+    pead._get_sentiment = lambda t, txt, md=None: 0.3
     sigs = pead.run_pead_strategy(regime="risk_on", market_data=BareMD(), today="2026-06-30")
     # revenue unavailable is now None (NOT a misleading 0.0)
     ok = (
@@ -246,7 +250,7 @@ def _earn(ticker, actual, consensus, report_date="2026-06-28", snippet="x"):
 def test_pead_zero_actual_placeholder_skipped():
     # EODHD 'not reported' placeholder: actual=0 with non-zero consensus → NO phantom short.
     md = FakeMD(earnings=[_earn("ZGN", 0, 0.26)], fundamentals={"market_cap": 5e9})
-    pead._get_sentiment = lambda t, txt: 0.0
+    pead._get_sentiment = lambda t, txt, md=None: 0.0
     sigs = pead.run_pead_strategy(regime="risk_on", market_data=md, today="2026-06-30")
     check("pead_zero_actual_placeholder_skipped", sigs == [], f"sigs={sigs}")
 
@@ -260,7 +264,7 @@ def test_pead_null_actual_skipped():
 def test_pead_implausible_surprise_skipped():
     # |surprise| = |(5-1)/1| = 4.0 > PEAD_MAX_ABS_SURPRISE (1.0) → data artifact, skip.
     md = FakeMD(earnings=[_earn("WILD", 5.0, 1.0)], fundamentals={"market_cap": 5e9})
-    pead._get_sentiment = lambda t, txt: 0.4
+    pead._get_sentiment = lambda t, txt, md=None: 0.4
     sigs = pead.run_pead_strategy(regime="risk_on", market_data=md, today="2026-06-30")
     check("pead_implausible_surprise_skipped", sigs == [], f"sigs={sigs}")
 
@@ -271,14 +275,14 @@ def test_pead_future_report_date_skipped():
         earnings=[_earn("LATER", 1.2, 1.0, report_date="2026-07-01")],
         fundamentals={"market_cap": 5e9},
     )
-    pead._get_sentiment = lambda t, txt: 0.4
+    pead._get_sentiment = lambda t, txt, md=None: 0.4
     sigs = pead.run_pead_strategy(regime="risk_on", market_data=md, today="2026-06-30")
     check("pead_future_report_date_skipped", sigs == [], f"sigs={sigs}")
 
 
 def test_pead_valid_surprise_emits():
     md = FakeMD(earnings=[_earn("AAPL", 1.2, 1.0)], fundamentals={"market_cap": 3e12})
-    pead._get_sentiment = lambda t, txt: 0.4
+    pead._get_sentiment = lambda t, txt, md=None: 0.4
     sigs = pead.run_pead_strategy(regime="risk_on", market_data=md, today="2026-06-30")
     ok = (
         len(sigs) == 1
@@ -291,7 +295,7 @@ def test_pead_valid_surprise_emits():
 def test_pead_sentiment_unavailable_is_none():
     # Larger EPS surprise so the EPS-only signal still clears the threshold.
     md = FakeMD(earnings=[_earn("AAPL", 1.5, 1.0)], fundamentals={"market_cap": 3e12})
-    pead._get_sentiment = lambda t, txt: None  # FinBERT not deployed → unavailable
+    pead._get_sentiment = lambda t, txt, md=None: None  # FinBERT not deployed → unavailable
     sigs = pead.run_pead_strategy(regime="risk_on", market_data=md, today="2026-06-30")
     ok = (
         len(sigs) == 1
@@ -299,6 +303,61 @@ def test_pead_sentiment_unavailable_is_none():
         and sigs[0]["revenue_surprise_pct"] is None
     )
     check("pead_sentiment_unavailable_is_none", ok, f"signal={sigs[0] if sigs else None}")
+
+
+class _NewsMD(FakeMD):
+    """FakeMD + a get_news endpoint for the LLM sentiment backend."""
+
+    def get_news(self, ticker, limit=10):
+        return [{"title": f"{ticker} crushes earnings, raises guidance"}]
+
+
+def test_pead_real_sentiment_llm_backend():
+    # FEATURE_SENTIMENT_ENABLED + llm backend → PEAD picks up a real sentiment_score
+    # through the shared scorer (score_news monkeypatched — no network).
+    import os
+
+    import ai.news_sentiment as ns
+    from config.settings import reload_settings
+
+    saved_get, saved_score = pead._get_sentiment, ns.score_news
+    pead._get_sentiment = _REAL_GET_SENTIMENT  # exercise the genuine backend switch
+    ns.score_news = lambda news, **k: 0.5
+    os.environ["FEATURE_SENTIMENT_ENABLED"] = "true"
+    os.environ["SENTIMENT_BACKEND"] = "llm"
+    reload_settings()
+    try:
+        md = _NewsMD(earnings=[_earn("AAPL", 1.2, 1.0)], fundamentals={"market_cap": 3e12})
+        sigs = pead.run_pead_strategy(regime="risk_on", market_data=md, today="2026-06-30")
+    finally:
+        pead._get_sentiment, ns.score_news = saved_get, saved_score
+        os.environ.pop("FEATURE_SENTIMENT_ENABLED", None)
+        os.environ.pop("SENTIMENT_BACKEND", None)
+        reload_settings()
+    ok = len(sigs) == 1 and sigs[0]["sentiment_score"] == 0.5 and type(sigs[0]["sentiment_score"]) is float
+    check("pead_real_sentiment_llm_backend", ok, f"signal={sigs[0] if sigs else None}")
+
+
+def test_pead_sentiment_inert_when_flag_off():
+    # Flag off (default) → sentiment is None and the news endpoint is never touched,
+    # preserving today's EPS-only behavior. EPS surprise alone clears the threshold.
+    from config.settings import reload_settings
+
+    class _BoomMD(FakeMD):
+        def get_news(self, ticker, limit=10):
+            raise AssertionError("get_news must not be called when sentiment is disabled")
+
+    saved_get = pead._get_sentiment
+    pead._get_sentiment = _REAL_GET_SENTIMENT
+    reload_settings()  # defaults: FEATURE_SENTIMENT_ENABLED unset → False
+    try:
+        md = _BoomMD(earnings=[_earn("AAPL", 1.5, 1.0)], fundamentals={"market_cap": 3e12})
+        sigs = pead.run_pead_strategy(regime="risk_on", market_data=md, today="2026-06-30")
+    finally:
+        pead._get_sentiment = saved_get
+        reload_settings()
+    ok = len(sigs) == 1 and sigs[0]["sentiment_score"] is None
+    check("pead_sentiment_inert_when_flag_off", ok, f"signal={sigs[0] if sigs else None}")
 
 
 # ── Pairs sizing policy (Task 5 decision) ─────────────────────────────────────
@@ -355,6 +414,8 @@ if __name__ == "__main__":
     test_pead_future_report_date_skipped()
     test_pead_valid_surprise_emits()
     test_pead_sentiment_unavailable_is_none()
+    test_pead_real_sentiment_llm_backend()
+    test_pead_sentiment_inert_when_flag_off()
     test_pairs_sizing_dollar_neutral_ignores_beta()
 
     passed = sum(1 for _, ok in results if ok)

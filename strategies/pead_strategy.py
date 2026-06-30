@@ -109,7 +109,7 @@ def run_pead_strategy(
             continue
 
         # ── Sentiment confirmation (None when not computed — no transcript) ───
-        sentiment = _get_sentiment(ticker, e.get("transcript_snippet", ""))
+        sentiment = _get_sentiment(ticker, e.get("transcript_snippet", ""), md)
         # Math is unchanged: an unavailable sentiment contributes 0 (neutral),
         # but it is STORED as None so consumers never show a misleading 0.
         combined = (blended + (sentiment or 0.0)) / 2.0
@@ -244,10 +244,37 @@ def _passes_fundamental_filters(eps_surprise, rev_surprise, fundamentals) -> tup
 # ── Sentiment + confidence ───────────────────────────────────────────────────────
 
 
-def _get_sentiment(ticker: str, text: str) -> Optional[float]:
-    """Call local FinBERT on the transcript snippet. Returns a score in [-1, +1],
-    or None when NOT computed (no transcript, or the endpoint is unavailable) — so
-    callers can show 'n/a' rather than a misleading 0."""
+def _get_sentiment(ticker: str, text: str, md=None) -> Optional[float]:
+    """Sentiment in [-1, +1] for a name, or None when not computed.
+
+    Inert until FEATURE_SENTIMENT_ENABLED=true (preserves today's behavior). When
+    enabled, switches on sentiment_backend:
+      - "llm" (default): score recent news via the shared LLM scorer
+        (ai.news_sentiment.score_news), using the injected MarketDataService.
+      - "finbert": legacy FinBERT endpoint on the transcript snippet (`text`).
+    Never raises into the caller."""
+    s = get_settings()
+    if not s.feature_sentiment_enabled:
+        return None  # sentiment layer inert until explicitly enabled
+    if s.sentiment_backend == "finbert":
+        return _finbert_sentiment(ticker, text)
+
+    # ── "llm" backend: recent news → shared scorer ────────────────────────────
+    try:
+        if md is None:
+            from connectors.market_data import get_market_data_service
+            md = get_market_data_service()
+        news = md.get_news(ticker, limit=s.sentiment_max_headlines)
+    except Exception as e:
+        log.warning("[pead] news fetch failed for %s: %s", ticker, e)
+        return None
+    from ai.news_sentiment import score_news
+    return score_news(news)
+
+
+def _finbert_sentiment(ticker: str, text: str) -> Optional[float]:
+    """Legacy FinBERT-server path (future "finbert" adapter). Returns a score in
+    [-1, +1], or None when there is no transcript or the endpoint is unavailable."""
     if not text.strip():
         return None
     try:
