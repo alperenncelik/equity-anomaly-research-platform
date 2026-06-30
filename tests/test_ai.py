@@ -174,15 +174,106 @@ def test_builtin_providers_inert():
 
 
 def test_inert_provider_never_fabricates():
-    from ai.providers.sentiment import SentimentFeatureProvider
+    # options/insider remain inert: refuse rather than invent values.
+    from ai.providers.insider import InsiderFeatureProvider
+    from ai.providers.options import OptionsFeatureProvider
 
+    raised = 0
+    for cls in (OptionsFeatureProvider, InsiderFeatureProvider):
+        p = cls()
+        try:
+            p.features_for({"tickers": ["NVDA"]})
+        except NotImplementedError:
+            raised += 1
+        assert not p.available()
+    check("inert_provider_never_fabricates", raised == 2, f"raised={raised}/2")
+
+
+# ── Sentiment provider (LLM backend) ──────────────────────────────────────────
+class _FakeMD:
+    def get_news(self, ticker, limit=10):
+        return [{"title": f"{ticker} beats earnings"}]
+
+
+def _toggle_sentiment(enabled: bool, backend: str = "llm"):
+    import os
+
+    from config.settings import reload_settings
+    if enabled:
+        os.environ["FEATURE_SENTIMENT_ENABLED"] = "true"
+    else:
+        os.environ.pop("FEATURE_SENTIMENT_ENABLED", None)
+    os.environ["SENTIMENT_BACKEND"] = backend
+    return reload_settings()
+
+
+def _restore_sentiment():
+    import os
+
+    from config.settings import reload_settings
+    os.environ.pop("FEATURE_SENTIMENT_ENABLED", None)
+    os.environ.pop("SENTIMENT_BACKEND", None)
+    reload_settings()
+
+
+def test_sentiment_available_gating():
+    from ai.providers.sentiment import SentimentFeatureProvider
     p = SentimentFeatureProvider()
-    raised = False
     try:
-        p.features_for({})  # must refuse rather than invent values
-    except NotImplementedError:
-        raised = True
-    check("inert_provider_never_fabricates", raised and not p.available())
+        _toggle_sentiment(False)
+        off = p.available()
+        _toggle_sentiment(True, backend="llm")
+        on = p.available()
+        _toggle_sentiment(True, backend="finbert")   # backend not wired here
+        finbert = p.available()
+    finally:
+        _restore_sentiment()
+    check("sentiment_available_gating", (not off) and on and (not finbert),
+          f"off={off} on={on} finbert={finbert}")
+
+
+def test_sentiment_features_for_scores_tickers():
+    import ai.news_sentiment as ns
+    from ai.providers.sentiment import SentimentFeatureProvider
+    saved = ns.score_news
+    ns.score_news = lambda news, **k: 0.5      # deterministic, no LLM
+    try:
+        _toggle_sentiment(True)
+        p = SentimentFeatureProvider()
+        block = p.features_for({"pead_signals": [{"ticker": "BB"}],
+                                "pairs_signals": [{"pair": ("GS", "MS")}],
+                                "market_data": _FakeMD()})
+    finally:
+        ns.score_news = saved
+        _restore_sentiment()
+    ok = block == {"BB": 0.5, "GS": 0.5, "MS": 0.5} and all(type(v) is float for v in block.values())
+    check("sentiment_features_for_scores_tickers", ok, f"block={block}")
+
+
+def test_registry_includes_sentiment_when_enabled():
+    import ai.news_sentiment as ns
+    saved = ns.score_news
+    ns.score_news = lambda news, **k: -0.3
+    try:
+        _toggle_sentiment(True)
+        blocks = get_feature_registry().aggregate(
+            {"pead_signals": [{"ticker": "BB"}], "market_data": _FakeMD()}
+        )
+    finally:
+        ns.score_news = saved
+        _restore_sentiment()
+    ok = "sentiment" in blocks and blocks["sentiment"] == {"BB": -0.3}
+    check("registry_includes_sentiment_when_enabled", ok, f"blocks={blocks}")
+
+
+def test_sentiment_no_tickers_returns_none():
+    from ai.providers.sentiment import SentimentFeatureProvider
+    try:
+        _toggle_sentiment(True)
+        out = SentimentFeatureProvider().features_for({"market_data": _FakeMD()})
+    finally:
+        _restore_sentiment()
+    check("sentiment_no_tickers_returns_none", out is None, f"out={out}")
 
 
 if __name__ == "__main__":
@@ -194,6 +285,10 @@ if __name__ == "__main__":
     test_registry_rejects_bad_slot()
     test_builtin_providers_inert()
     test_inert_provider_never_fabricates()
+    test_sentiment_available_gating()
+    test_sentiment_features_for_scores_tickers()
+    test_registry_includes_sentiment_when_enabled()
+    test_sentiment_no_tickers_returns_none()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
