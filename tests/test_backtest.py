@@ -17,6 +17,7 @@ sizing, fills, costs, metrics wiring) is the real engine code.
 
 from __future__ import annotations
 
+import os
 import sys
 from datetime import date, timedelta
 
@@ -329,6 +330,107 @@ def test_metrics_wired_through_analytics():
     check("metrics_wired_through_analytics", wired and bench_ok, f"beta={s.get('beta')}")
 
 
+# ── 7. disk cache for point-in-time pulls (offline) ───────────────────────────
+
+
+class _CountingAsof:
+    """Provider that counts get_closes_asof calls and returns a fixed series
+    (or an empty result when `empty=True`)."""
+
+    def __init__(self, empty: bool = False):
+        self.calls = 0
+        self.empty = empty
+
+    def get_closes_asof(self, ticker, end_date, lookback_days=60):
+        self.calls += 1
+        return [] if self.empty else [101.0, 101.5, 102.0]
+
+    def get_closes(self, ticker, lookback_days=60):
+        self.calls += 1
+        return [] if self.empty else [101.0, 101.5, 102.0]
+
+
+def test_disk_cache_miss_then_hit():
+    import tempfile
+
+    from backtest.cache import DiskCachedPriceProvider
+
+    with tempfile.TemporaryDirectory() as d:
+        prov = _CountingAsof()
+        cached = DiskCachedPriceProvider(prov, cache_dir=d)
+        first = cached.get_closes_asof("AAA", "2023-03-15", 60)  # miss → provider + write
+        path = os.path.join(d, "AAA", "2023-03-15_60.json")
+        wrote_file = os.path.exists(path)
+        second = cached.get_closes_asof("AAA", "2023-03-15", 60)  # hit → no provider call
+        st = cached.stats()
+        ok = (
+            first == [101.0, 101.5, 102.0]
+            and second == first
+            and wrote_file
+            and prov.calls == 1  # provider hit exactly once
+            and st["hits"] == 1
+            and st["misses"] == 1
+            and st["files"] == 1
+        )
+    check("disk_cache_miss_then_hit", ok, f"calls={prov.calls} stats={st}")
+
+
+def test_disk_cache_distinct_keys():
+    import tempfile
+
+    from backtest.cache import DiskCachedPriceProvider
+
+    with tempfile.TemporaryDirectory() as d:
+        prov = _CountingAsof()
+        cached = DiskCachedPriceProvider(prov, cache_dir=d)
+        cached.get_closes_asof("AAA", "2023-03-15", 60)  # miss
+        cached.get_closes_asof("AAA", "2023-03-16", 60)  # different date → miss
+        cached.get_closes_asof("AAA", "2023-03-15", 30)  # different lookback → miss
+        cached.get_closes_asof("AAA", "2023-03-15", 60)  # repeat → hit
+        ok = prov.calls == 3 and cached.stats()["files"] == 3
+    check("disk_cache_distinct_keys", ok, f"calls={prov.calls}")
+
+
+def test_no_cache_bypasses_entirely():
+    import tempfile
+
+    from backtest.cache import DiskCachedPriceProvider, wrap_if_enabled
+
+    with tempfile.TemporaryDirectory() as d:
+        prov = _CountingAsof()
+        passthru = wrap_if_enabled(prov, cache_dir=d, enabled=False)
+        passthru.get_closes_asof("AAA", "2023-03-15", 60)
+        passthru.get_closes_asof("AAA", "2023-03-15", 60)
+        # bypass returns the raw provider (not wrapped) and never caches
+        is_raw = passthru is prov and not isinstance(passthru, DiskCachedPriceProvider)
+        no_files = not os.listdir(d)
+        ok = is_raw and prov.calls == 2 and no_files
+    check("no_cache_bypasses_entirely", ok, f"calls={prov.calls} is_raw={is_raw}")
+
+
+def test_disk_cache_empty_short_circuits():
+    import json as _json
+    import tempfile
+
+    from backtest.cache import DiskCachedPriceProvider
+
+    with tempfile.TemporaryDirectory() as d:
+        prov = _CountingAsof(empty=True)
+        cached = DiskCachedPriceProvider(prov, cache_dir=d)
+        first = cached.get_closes_asof("ZZZ", "2023-03-15", 60)  # miss → empty, sentinel written
+        path = os.path.join(d, "ZZZ", "2023-03-15_60.json")
+        with open(path) as f:
+            on_disk = _json.load(f)  # the sentinel, distinguishable from "not cached"
+        second = cached.get_closes_asof("ZZZ", "2023-03-15", 60)  # hit → NO refetch
+        ok = (
+            first == []
+            and second == []
+            and on_disk is None  # null sentinel (file exists ⇒ cached; null ⇒ empty)
+            and prov.calls == 1  # known-missing is NOT refetched
+        )
+    check("disk_cache_empty_short_circuits", ok, f"calls={prov.calls} on_disk={on_disk}")
+
+
 if __name__ == "__main__":
     test_cost_model_math()
     test_business_days()
@@ -339,6 +441,10 @@ if __name__ == "__main__":
     test_known_pair_entry_exit_and_pnl()
     test_costs_reduce_net_vs_gross()
     test_metrics_wired_through_analytics()
+    test_disk_cache_miss_then_hit()
+    test_disk_cache_distinct_keys()
+    test_no_cache_bypasses_entirely()
+    test_disk_cache_empty_short_circuits()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
