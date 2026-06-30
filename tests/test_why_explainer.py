@@ -95,6 +95,14 @@ def test_llm_explain_returns_empty_on_bad_json():
     check("llm_explain_returns_empty_on_bad_json", out == {}, f"out={out}")
 
 
+def test_chunk_preserves_and_bounds():
+    from connectors.telegram_connector import _chunk
+    text = "\n".join(f"line-{i}" for i in range(2000))
+    parts = _chunk(text, limit=4000)
+    ok = len(parts) > 1 and all(len(p) <= 4000 for p in parts) and "\n".join(parts) == text
+    check("chunk_preserves_and_bounds", ok, f"parts={len(parts)}")
+
+
 if __name__ == "__main__":
     test_report_maps_and_renders_numbers()
     test_llm_error_falls_back_to_numbers_only()
@@ -102,6 +110,7 @@ if __name__ == "__main__":
     test_no_positions_returns_no_brief()
     test_llm_explain_uses_injected_chat_and_parses_json()
     test_llm_explain_returns_empty_on_bad_json()
+    test_chunk_preserves_and_bounds()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)

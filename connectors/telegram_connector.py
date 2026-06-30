@@ -19,7 +19,7 @@ import threading
 from typing import TYPE_CHECKING
 
 from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup, Update
-from telegram.ext import Application, CallbackQueryHandler, ContextTypes
+from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
 
 if TYPE_CHECKING:
     from graph.state import MacroRegime, PortfolioSignal, RiskCheck
@@ -211,6 +211,78 @@ async def handle_approval_callback(update: Update, context: ContextTypes.DEFAULT
             log.info("[telegram] resumed: %s", node)
 
 
+# ── /why command — per-position rationale for today's brief ──────────────────
+
+def _authorized(update: Update) -> bool:
+    """Only respond to the configured trader chat; ignore everyone else."""
+    chat = getattr(update, "effective_chat", None)
+    return bool(chat and CHAT_ID and chat.id == CHAT_ID)
+
+
+def _chunk(text: str, limit: int = 4000) -> list[str]:
+    """Split a message into Telegram-safe pieces (< 4096 chars), on line breaks
+    where possible, hard-splitting any single over-long line."""
+    parts: list[str] = []
+    cur = ""
+    for line in text.split("\n"):
+        while len(line) > limit:
+            if cur:
+                parts.append(cur)
+                cur = ""
+            parts.append(line[:limit])
+            line = line[limit:]
+        if cur and len(cur) + len(line) + 1 > limit:
+            parts.append(cur)
+            cur = line
+        else:
+            cur = f"{cur}\n{line}" if cur else line
+    if cur:
+        parts.append(cur)
+    return parts
+
+
+async def handle_why_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    /why — explain each proposed position in today's brief: the REAL figures from
+    the Redis checkpoint plus a one-sentence LLM rationale per position. Read-only;
+    never crashes the bot (LLM errors degrade to numbers-only inside the builder).
+    """
+    if not _authorized(update):
+        return  # silently ignore non-owner chats
+    chat = update.effective_chat
+    try:
+        from datetime import date
+
+        from agents.why_explainer import build_why_report, llm_explain
+        from graph.pipeline import get_graph
+
+        thread_id = f"run-{date.today().isoformat()}"
+        config = {"configurable": {"thread_id": thread_id}}
+        snapshot = await get_graph().aget_state(config)
+        state = (snapshot.values if snapshot else None) or {}
+
+        if not state.get("portfolio_signals"):
+            await chat.send_message("No active brief for today yet.")
+            return
+
+        report = build_why_report(
+            state.get("portfolio_signals") or [],
+            state.get("pairs_signals") or [],
+            state.get("pead_signals") or [],
+            state.get("macro_regime") or {},
+            explain_fn=llm_explain,
+            run_label=thread_id,
+        )
+        for piece in _chunk(report):
+            await chat.send_message(piece, parse_mode=None)
+    except Exception as e:  # the command must NEVER crash or hang the bot
+        log.error("[telegram] /why failed: %s", e, exc_info=True)
+        try:
+            await chat.send_message("⚠️ /why is temporarily unavailable.")
+        except Exception:
+            pass
+
+
 # ── Bot application setup ─────────────────────────────────────────────────────
 
 def build_bot_app() -> Application:
@@ -218,5 +290,6 @@ def build_bot_app() -> Application:
     if not BOT_TOKEN:
         raise ValueError("TELEGRAM_BOT_TOKEN not set")
     app = Application.builder().token(BOT_TOKEN).build()
+    app.add_handler(CommandHandler("why", handle_why_command))
     app.add_handler(CallbackQueryHandler(handle_approval_callback))
     return app
