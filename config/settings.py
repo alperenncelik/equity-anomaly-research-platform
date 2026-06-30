@@ -60,6 +60,11 @@ class Settings(BaseSettings):
     risk_single_position_stop: float = 0.08
     risk_liquidate_on_breach: bool = False
 
+    # ── status command ──────────────────────────────────────────────────────────
+    # Baseline equity for the /status total-return figure. Set to the paper
+    # account's starting value; for a live account set it to your funding amount.
+    status_starting_equity_usd: float = 100000.0
+
     # ── analytics ─────────────────────────────────────────────────────────────
     analytics_db_path: str = "./analytics/trades.db"
     analytics_rf_annual: float = 0.0
