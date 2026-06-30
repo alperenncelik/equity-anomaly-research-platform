@@ -78,6 +78,7 @@ copy-paste template. Secrets are never committed.
 | `PAIRS_Z_ENTRY` | `2.0` | open a pair when \|z\| > this |
 | `PAIRS_Z_EXIT` | `0.5` | **exit**: close both legs when \|z\| ≤ this (mean reversion) |
 | `PEAD_MAX_HOLD_DAYS` | `10` | **exit**: force-close a PEAD name after N trading days |
+| `PEAD_MAX_ABS_SURPRISE` | `1.0` | skip \|EPS surprise\| above this (data artifacts, e.g. ±100% placeholders) |
 
 The two **exit** knobs drive `risk/position_manager.py` (see
 [risk-management.md](risk-management.md#automatic-position-exits)).
