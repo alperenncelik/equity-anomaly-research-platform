@@ -84,6 +84,9 @@ class Settings(BaseSettings):
     # Post-earnings drift decays within ~1–3 months; cap the holding period so
     # PEAD names don't linger indefinitely (they otherwise never close today).
     pead_max_hold_days: int = 10           # trading days (weekday-based) before forced exit
+    # Data-quality plausibility bound: an |EPS surprise| above this is treated as
+    # a data artifact (e.g. EODHD's actual=0 placeholder → ±100%) and skipped.
+    pead_max_abs_surprise: float = 1.0     # 100% — beyond this is almost certainly bad data
 
     # ── macro regime ──────────────────────────────────────────────────────────
     # Growth signal for the regime overlay. ISM/NAPM PMI series were removed from
