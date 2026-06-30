@@ -102,6 +102,23 @@ class Settings(BaseSettings):
     macro_growth_series: str = "CFNAIMA3"
     macro_growth_cutoff: float = 0.0
 
+    # ── ML (Phase 1: offline meta-labeling) ──────────────────────────────────────
+    # All OFFLINE-only; the live scheduler never imports the ml/ trainer. A
+    # meta-labeling model is a SECONDARY classifier that scores each primary
+    # strategy signal P(win) so a later (Phase 2) shadow gate can size/skip — it
+    # never replaces the deterministic strategy or risk math.
+    # Refuse to "train" on too little data — below this many closed observations
+    # the trainer reports insufficient_data instead of fitting noise.
+    ml_min_train_obs: int = 60
+    ml_walk_forward_splits: int = 5         # expanding-window walk-forward folds
+    # Embargo as a fraction of the sample, dropping train rows whose label window
+    # abuts the test window — prevents leakage from overlapping holding periods.
+    ml_embargo_pct: float = 0.02
+    ml_model: str = "gradient_boosting"     # gradient_boosting | logistic
+    # A trained model is only "useful" if its out-of-sample precision clears this;
+    # below it the trainer flags the model low_precision (don't gate on it yet).
+    ml_min_precision: float = 0.55
+
     # ── broker ────────────────────────────────────────────────────────────────
     broker: str = "alpaca"
     alpaca_paper: bool = True
@@ -135,6 +152,10 @@ class Settings(BaseSettings):
     @property
     def pead(self) -> dict:
         return {k: v for k, v in self.model_dump().items() if k.startswith("pead_")}
+
+    @property
+    def ml(self) -> dict:
+        return {k: v for k, v in self.model_dump().items() if k.startswith("ml_")}
 
     @property
     def broker_cfg(self) -> dict:
