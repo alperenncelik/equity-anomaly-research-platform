@@ -57,12 +57,24 @@ we're continuing the hedge_fund project."*
   metrics). sklearn/joblib are in `requirements-dev.txt` only — the live image stays lean.
   Doc: `docs/ml-phase1.md`. The trainer refuses to fit below `ML_MIN_TRAIN_OBS=60` closed
   obs, so it's harmless to run now; it trains for real as live capture accumulates.
-- **ML roadmap**: Phase 0 capture ✅ → Phase 1 harness ✅ → **Phase 2 (next)** shadow-mode
-  scoring gate (additive agent/adapter that logs `P(win)` beside each live signal without
-  changing sizing; promote to a real gate only once a model is consistently OOS-`ok`) →
-  Phase 3 monitoring + retrain. Optional: point-in-time historical backfill (connectors gain
-  as-of/end-date methods) to enlarge pairs+macro training data; PEAD sentiment/fundamentals
-  stay null for history (no fabrication).
+- **ML Phase 2 — shadow-mode scoring**: DONE (code committed; verify `make test` on the Mac).
+  Live `execute_node` stores each signal's decision-time `P(win)` in a new
+  `ml_observations.meta_score` column (additive migration), gated by `ML_SHADOW_ENABLED`,
+  best-effort (never blocks trading), and **inert until a model card exists**. Runtime scoring
+  is pure-numpy (`ml/scorer.py`) over a dependency-free logistic **model card** exported
+  offline (`ml/meta_label.export_logistic_card`, `scripts/train_meta_models.py`) — so the live
+  image still has no scikit-learn. `ml/shadow.py` evaluates stored scores vs realized labels
+  (pure-numpy AUC/precision). Cards live under `<analytics DB dir>/meta_models` →
+  `/app/data/meta_models` on the appdata volume. Doc: `docs/ml-phase2.md`.
+  - **To activate**: (1) offline `python scripts/train_meta_models.py` once ≥`ML_MIN_TRAIN_OBS=60`
+    closed obs exist, (2) copy the `{pairs,pead}.json` cards into the server volume
+    (`/root/hedge_fund/data/meta_models/`), (3) scorer picks them up — still shadow-only.
+- **ML roadmap**: Phase 0 capture ✅ → Phase 1 harness ✅ → Phase 2 shadow scoring ✅ →
+  **Phase 3 (next)** monitoring (track live shadow metrics over time) + scheduled offline
+  retrain/re-export + — once trust is earned — an additive sizing/skip gate that consumes
+  `P(win)` within the existing risk caps. Optional: point-in-time historical backfill
+  (connectors gain as-of/end-date methods) to enlarge pairs+macro training data; PEAD
+  sentiment/fundamentals stay null for history (no fabrication).
 
 ## Open housekeeping (small, not urgent)
 

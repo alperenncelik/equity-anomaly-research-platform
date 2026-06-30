@@ -144,6 +144,7 @@ interface + register + set an env flag. See **[docs/cookbooks.md](docs/cookbooks
 - [docs/pead-data-quality.md](docs/pead-data-quality.md) — PEAD earnings data-quality rules
 - [docs/ml-capture.md](docs/ml-capture.md) — ML data capture (Phase 0): leak-free dataset
 - [docs/ml-phase1.md](docs/ml-phase1.md) — ML Phase 1: offline meta-labeling harness (dataset, walk-forward, trainer)
+- [docs/ml-phase2.md](docs/ml-phase2.md) — ML Phase 2: shadow-mode scoring (model card + pure-numpy live scorer)
 - Subsystems: [data](docs/data-layer.md) · [risk](docs/risk-management.md) ·
   [analytics](docs/analytics.md) · [ai](docs/ai-layer.md) · [brokers](docs/brokers.md)
 
