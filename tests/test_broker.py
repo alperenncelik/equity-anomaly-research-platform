@@ -38,21 +38,42 @@ def test_alpaca_delegates_to_connector():
         return [{"ticker": "X", "filled": True}]
 
     orig = ac.submit_orders
+    orig_hist = ac.get_portfolio_history
     ac.submit_orders = fake_submit
+    ac.get_portfolio_history = lambda: [100.0, 101.0]
     try:
         fills = AlpacaBroker().submit_orders(
             [{"ticker": "X", "side": "buy", "qty": 1, "strategy_tag": "pead"}]
         )
+        hist = AlpacaBroker().get_portfolio_history()
     finally:
         ac.submit_orders = orig
-    # delegated to the (monkeypatched) connector, and portfolio history is None
-    # (→ analytics falls back to journal snapshots rather than fabricating).
+        ac.get_portfolio_history = orig_hist
+    # both submit_orders and get_portfolio_history delegate to the (monkeypatched)
+    # connector module — so behavior tracks the underlying alpaca integration.
     ok = (
         calls.get("orders")
         and fills == [{"ticker": "X", "filled": True}]
-        and AlpacaBroker().get_portfolio_history() is None
+        and hist == [100.0, 101.0]
     )
-    check("alpaca_delegates_to_connector", ok, f"fills={fills}")
+    check("alpaca_delegates_to_connector", ok, f"fills={fills} hist={hist}")
+
+
+def test_alpaca_map_portfolio_history_native_no_fabrication():
+    from types import SimpleNamespace
+
+    from connectors.alpaca_connector import _map_portfolio_history
+
+    # equity series with a None gap and a non-finite point → dropped, rest native
+    h = _map_portfolio_history(
+        SimpleNamespace(equity=["100", 101.5, None, float("inf"), 103])
+    )
+    ok = h == [100.0, 101.5, 103.0] and all(type(v) is float for v in h)
+    # no usable series → None (fall back to journal, never an empty/fake curve)
+    ok = ok and _map_portfolio_history(SimpleNamespace(equity=[])) is None
+    ok = ok and _map_portfolio_history(SimpleNamespace(equity=None)) is None
+    ok = ok and _map_portfolio_history(SimpleNamespace(equity=[None, None])) is None
+    check("alpaca_map_portfolio_history_native_no_fabrication", ok, f"h={h}")
 
 
 def test_ibkr_stub_raises_never_fabricates():
@@ -193,6 +214,7 @@ def test_alpaca_map_order_native_and_no_fabrication():
 if __name__ == "__main__":
     test_default_is_alpaca_and_conforms()
     test_alpaca_delegates_to_connector()
+    test_alpaca_map_portfolio_history_native_no_fabrication()
     test_ibkr_stub_raises_never_fabricates()
     test_unknown_broker_fails_fast()
     test_get_order_status_in_protocol_and_fake()
