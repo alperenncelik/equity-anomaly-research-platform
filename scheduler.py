@@ -7,7 +7,8 @@ Jobs:
   08:30  → send Telegram briefing + approval buttons (resumes after human responds)
   12:00  → reconcile fills + midday portfolio review
   15:30  → reconcile fills + closing prep + performance report
-  *:*:00 → live risk monitor (every 60s during market hours)
+  *:*:00 → live risk monitor + automatic exits (every 60s during market hours):
+           stop-loss/drawdown breach, pairs mean-reversion exit, PEAD holding-period exit
 
 Fill reconciliation (journal.reconcile) runs at 12:00 and 15:30 to capture
 actual fills for day orders; it is idempotent and never blocks the loop.
@@ -196,13 +197,29 @@ async def job_closing():
         log.warning("Closing analytics report failed (non-fatal): %s", e)
 
 
+# ── Automatic position exits (mean-reversion / holding-period) ───────────────
+# Runs every 60s right after the live risk check. Idempotent and fully wrapped —
+# manage_exits never closes on uncertainty and never raises; here we only send
+# the alerts it returns. This is the "normal" profit/holding exit path, distinct
+# from the stop-loss/drawdown breach path in run_live_risk_check().
+
+async def _run_position_exits() -> None:
+    try:
+        from risk.position_manager import manage_exits
+        report = manage_exits(get_broker())   # market_data + journal default to singletons
+        for alert in report.get("alerts", []):
+            await send_message(alert)
+    except Exception as e:
+        log.error("Position exit cycle error: %s", e, exc_info=True)
+
+
 # ── Live risk monitor — runs every 60s during market hours ───────────────────
 
 async def live_risk_loop():
     """
     Async loop independent of LangGraph.
-    Checks VaR + stop-losses every minute during US market hours (13:30–20:00 UTC).
-    Hard limit breach → cancel all orders + Telegram alert.
+    Checks VaR + stop-losses, then applies mean-reversion / holding-period exits,
+    every minute during US market hours (13:30–20:00 UTC).
     """
     while True:
         now = datetime.utcnow()
@@ -214,6 +231,9 @@ async def live_risk_loop():
                 await run_live_risk_check()
             except Exception as e:
                 log.error("Live risk check error: %s", e, exc_info=True)
+            # Profit/holding exits — separate try so a failure here can't affect
+            # the risk check (and vice-versa).
+            await _run_position_exits()
 
         await asyncio.sleep(60)
 
