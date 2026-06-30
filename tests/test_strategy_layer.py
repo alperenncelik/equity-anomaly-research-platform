@@ -60,7 +60,11 @@ class FakeMD:
 def test_pairs_signal():
     pairs.CANDIDATE_PAIRS = [("AAA", "BBB")]
     pairs._is_cointegrated = lambda a, b, p_threshold=0.05: True  # deterministic
-    sigs = pairs.run_pairs_strategy(regime="risk_on", z_entry=1.0, market_data=FakeMD())
+    # FakeMD makes |z| intentionally large; raise z_stop so the shape check still
+    # produces a signal (the z_stop entry cap is exercised in test_pairs_z_stop).
+    sigs = pairs.run_pairs_strategy(
+        regime="risk_on", z_entry=1.0, z_stop=100.0, market_data=FakeMD()
+    )
     ok = (
         len(sigs) == 1
         and sigs[0]["pair"] == ("AAA", "BBB")
@@ -76,6 +80,15 @@ def test_pairs_signal():
         )
     )
     check("pairs_signal_shape", ok, f"signal={sigs[0] if sigs else None}")
+
+
+def test_pairs_z_stop_skips_blown_out_entry():
+    # Risk overlay: FakeMD's spread is blown out (|z| ≈ 7.7) — a z_stop of 3.5 must
+    # SKIP the entry (not a clean mean-reversion setup), so no signal is produced.
+    pairs.CANDIDATE_PAIRS = [("AAA", "BBB")]
+    pairs._is_cointegrated = lambda a, b, p_threshold=0.05: True
+    sigs = pairs.run_pairs_strategy(regime="risk_on", z_entry=1.0, z_stop=3.5, market_data=FakeMD())
+    check("pairs_z_stop_skips_blown_out_entry", sigs == [], f"n={len(sigs)}")
 
 
 # ── 2. Two-leg dollar-neutral expansion ───────────────────────────────────────
@@ -334,7 +347,11 @@ def test_pead_real_sentiment_llm_backend():
         os.environ.pop("FEATURE_SENTIMENT_ENABLED", None)
         os.environ.pop("SENTIMENT_BACKEND", None)
         reload_settings()
-    ok = len(sigs) == 1 and sigs[0]["sentiment_score"] == 0.5 and type(sigs[0]["sentiment_score"]) is float
+    ok = (
+        len(sigs) == 1
+        and sigs[0]["sentiment_score"] == 0.5
+        and type(sigs[0]["sentiment_score"]) is float
+    )
     check("pead_real_sentiment_llm_backend", ok, f"signal={sigs[0] if sigs else None}")
 
 
@@ -402,6 +419,7 @@ def test_pairs_sizing_dollar_neutral_ignores_beta():
 
 if __name__ == "__main__":
     test_pairs_signal()
+    test_pairs_z_stop_skips_blown_out_entry()
     test_two_leg_expansion()
     test_pair_counts_as_one()
     test_pead_revenue_and_quality()

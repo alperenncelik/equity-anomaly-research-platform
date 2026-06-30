@@ -39,6 +39,7 @@ from typing import Literal, Optional
 from config.settings import get_settings
 from connectors.market_data import MarketDataService, get_market_data_service
 from graph.state import PairsSignal
+from risk.pairs_rules import pairs_entry_allowed
 
 log = logging.getLogger(__name__)
 
@@ -90,6 +91,7 @@ def run_pairs_strategy(
     z_entry: Optional[float] = None,
     z_exit: float = 0.5,
     market_data: Optional[MarketDataService] = None,
+    z_stop: Optional[float] = None,
 ) -> list[PairsSignal]:
     """
     Args:
@@ -98,6 +100,9 @@ def run_pairs_strategy(
                      the config value PAIRS_Z_ENTRY (2.0 = textbook 2σ entry).
         z_exit:      Z-score threshold to close (used by the live risk monitor, not here).
         market_data: injected data service. Defaults to the shared singleton.
+        z_stop:      Risk-overlay upper bound — entries with |z| >= z_stop are
+                     SKIPPED (a blown-out spread is not a clean entry). Default
+                     (None) uses PAIRS_Z_STOP (3.5σ).
 
     Returns:
         List of PairsSignal dicts (each ready to be expanded into two legs).
@@ -111,6 +116,8 @@ def run_pairs_strategy(
     settings = get_settings()
     if z_entry is None:
         z_entry = settings.pairs_z_entry
+    if z_stop is None:
+        z_stop = settings.pairs_z_stop
     formation_days = settings.pairs_formation_days
     zscore_days = settings.pairs_zscore_days
     min_obs = settings.pairs_min_observations
@@ -144,7 +151,9 @@ def run_pairs_strategy(
             hedge_ratio, spread = _hedge_ratio_and_spread(prices_a, prices_b)
             z = _spread_zscore(spread, window=zscore_days)
 
-            if abs(z) < z_entry:
+            # Risk overlay: open only on a CLEAN divergence (z_entry <= |z| < z_stop).
+            # A spread already blown out beyond z_stop is skipped (see risk/pairs_rules).
+            if not pairs_entry_allowed(z, z_entry, z_stop):
                 continue
 
             half_life = _half_life(spread)
@@ -177,13 +186,27 @@ def run_pairs_strategy(
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
-def _is_cointegrated(a: list[float], b: list[float], p_threshold: float = 0.05) -> bool:
-    """Engle-Granger cointegration test."""
+def _cointegration_pvalue(a: list[float], b: list[float]) -> Optional[float]:
+    """Engle-Granger cointegration p-value as a native float, or None when it
+    can't be computed (degenerate input / solver failure). None means UNKNOWN —
+    callers must never treat it as "broke" (no fabrication / no spurious exit)."""
     import numpy as np
     from statsmodels.tsa.stattools import coint
 
-    _, p_value, _ = coint(np.asarray(a, dtype=float), np.asarray(b, dtype=float))
-    return float(p_value) < p_threshold
+    try:
+        _, p_value, _ = coint(np.asarray(a, dtype=float), np.asarray(b, dtype=float))
+        p = float(p_value)
+    except Exception:
+        return None
+    return p if p == p else None  # NaN → None
+
+
+def _is_cointegrated(a: list[float], b: list[float], p_threshold: float = 0.05) -> bool:
+    """Engle-Granger cointegration test (True ⟺ p < threshold). Delegates to
+    _cointegration_pvalue so the live exits / backtest re-validation share one
+    implementation; an uncomputable p-value is treated as NOT cointegrated."""
+    p = _cointegration_pvalue(a, b)
+    return p is not None and p < p_threshold
 
 
 def _hedge_ratio_and_spread(a: list[float], b: list[float]):
