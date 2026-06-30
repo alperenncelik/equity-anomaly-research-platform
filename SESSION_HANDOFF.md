@@ -46,6 +46,31 @@ we're continuing the hedge_fund project."*
 
 ## Next up
 
+- **AI news / sentiment layer (planned for next session)** — activate the dormant
+  `sentiment` feature slot. The scaffolding already exists: `ai/providers/sentiment.py`
+  (`SentimentFeatureProvider`, slot=`sentiment`, currently `available()=False`), the
+  registry (`ai/providers/__init__.py`) that auto-aggregates it into the FeatureSet, news
+  fetch (`MarketDataService.get_news` → Polygon, cached), `PEADSignal.sentiment_score` +
+  PEAD's `_get_sentiment` hook, ML capture already records `sentiment_score` (null today),
+  and config flags (`FEATURE_SENTIMENT_ENABLED`, `FINBERT_URL`).
+  - **DECISIONS (locked):** Backend = **LLM-API sentiment classifier**, NOT a self-hosted
+    FinBERT server. Rationale: the VPS is 2 vCPU / **3.7 GB RAM / 0 swap** (already the 4 GB
+    tier); FinBERT resident ~1.5 GB on a no-swap box risks OOM-killing the trader. LLM-API
+    adds ~0 RAM (app already calls DeepSeek/Anthropic). Keep it **pluggable**
+    (`sentiment_backend = llm | finbert`) so FinBERT can be added later on a bigger box with
+    no rework. Scope = **sentiment feature only** (core); briefing-news + event/catalyst
+    extraction are later phases.
+  - **Plan (additive):** (1) `ai/news_sentiment.py` → `score_news(headlines)`: low-temp
+    strict-JSON call via `agents/llm_client`, bounded −1..+1, defensive (no news / parse fail
+    → `None`, never fabricate); (2) implement `SentimentFeatureProvider.features_for()` to
+    fetch news for ctx tickers + score → `sentiment` block; `available()` gates on
+    `FEATURE_SENTIMENT_ENABLED` + backend ready; (3) route PEAD `_get_sentiment` to the same
+    scorer (FinBERT path stays behind config as fallback); (4) settings: `sentiment_backend`,
+    `sentiment_max_headlines`, `sentiment_lookback`, `sentiment_min_headlines`; (5) ML capture
+    `sentiment_score` fills in automatically (optionally add a pairs news feature); (6)
+    network-free tests (stub LLM+news), `docs/ai-layer.md` update, deploy. Honor: no-fabrication,
+    native floats / JSON-safe, additive (slot exists, no topology change), server-ready.
+
 - **ML Phase 0 — data capture**: DONE & deployed. `ml_observations` table, leak-free
   capture from `execute_node`, `update_outcomes` at every reconcile point. DB persists on
   the `appdata` volume (`/app/data/trades.db`), so capture survives rebuilds. Verified live
