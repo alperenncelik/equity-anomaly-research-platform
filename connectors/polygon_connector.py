@@ -24,6 +24,13 @@ log = logging.getLogger(__name__)
 BASE_URL = "https://api.polygon.io"
 
 
+def _as_date(value) -> date:
+    """Coerce a date or 'YYYY-MM-DD' string to a date (raises on anything else)."""
+    if isinstance(value, date):
+        return value
+    return date.fromisoformat(str(value))
+
+
 class PolygonClient:
     """Low-level Polygon REST client. Construct with an explicit api_key/session
     for testing, or leave defaults to read POLYGON_API_KEY from the environment."""
@@ -85,6 +92,56 @@ class PolygonClient:
             )
 
         return closes[-lookback_days:]
+
+    def _aggs_closes(self, ticker: str, start: date, end: date, lookback_days: int) -> list[float]:
+        """Fetch adjusted daily closes for [start, end] (inclusive, ascending) and
+        return the last `lookback_days` of them. Shared by get_closes (end=today)
+        and get_closes_asof (end=an historical date). Raises RuntimeError on a
+        missing key / failed request — never fabricates."""
+        if not self.api_key:
+            raise RuntimeError("POLYGON_API_KEY not set")
+
+        url = (
+            f"{self.base_url}/v2/aggs/ticker/{ticker}/range/1/day/"
+            f"{start.isoformat()}/{end.isoformat()}"
+            f"?adjusted=true&sort=asc&limit=5000&apiKey={self.api_key}"
+        )
+        try:
+            resp = self._session.get(url, timeout=self.timeout)
+            resp.raise_for_status()
+        except requests.exceptions.HTTPError as e:
+            status = getattr(e.response, "status_code", "?")
+            body = e.response.text[:200] if e.response is not None else ""
+            log.error("[polygon] _aggs_closes(%s) HTTP %s: %s", ticker, status, body)
+            raise RuntimeError(f"Polygon aggs failed for {ticker} (HTTP {status})") from e
+        except requests.exceptions.RequestException as e:
+            log.error("[polygon] _aggs_closes(%s) request error: %s", ticker, e)
+            raise RuntimeError(f"Polygon aggs failed for {ticker}: {e}") from e
+
+        results = resp.json().get("results", [])
+        closes = [bar["c"] for bar in results if "c" in bar]
+        return closes[-lookback_days:]
+
+    def get_closes_asof(self, ticker: str, end_date, lookback_days: int = 60) -> list[float]:
+        """POINT-IN-TIME adjusted closes: the last `lookback_days` trading-day
+        closes on or before `end_date` (a date or ISO 'YYYY-MM-DD' string). Used by
+        the OFFLINE backtest engine so a simulated day D sees only data available
+        on/before D — no look-ahead. (Caveat: Polygon's adjusted=true back-adjusts
+        for splits/dividends that occurred after D; this is the standard backtest
+        convention but is a documented limitation.)
+
+        This is purely additive — get_closes() (the live path) is unchanged.
+        """
+        end = _as_date(end_date)
+        start = end - timedelta(days=int(lookback_days * 1.6) + 5)  # weekend/holiday buffer
+        closes = self._aggs_closes(ticker, start, end, lookback_days)
+        if not closes:
+            log.warning(
+                "[polygon] %s returned no closes as-of %s (check ticker/plan/range)",
+                ticker,
+                end.isoformat(),
+            )
+        return closes
 
     def get_news(self, ticker: str, limit: int = 10) -> list[dict]:
         """

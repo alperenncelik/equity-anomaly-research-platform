@@ -67,6 +67,10 @@ class PriceProvider(Protocol):
     def get_closes(self, ticker: str, lookback_days: int = 60) -> list[float]: ...
     def get_news(self, ticker: str, limit: int = 10) -> list[dict]: ...
 
+    # Point-in-time variant for the OFFLINE backtest engine (additive; live code
+    # uses get_closes). end_date is a date or 'YYYY-MM-DD' string.
+    def get_closes_asof(self, ticker: str, end_date, lookback_days: int = 60) -> list[float]: ...
+
 
 class EarningsProvider(Protocol):
     def get_earnings_calendar(self, lookback_days: int) -> list[dict]: ...
@@ -133,6 +137,17 @@ class MarketDataService:
             ("polygon:news", ticker, limit),
             self._cfg.ttl_news,
             lambda: self.polygon.get_news(ticker, limit),
+        )
+
+    def get_closes_asof(self, ticker: str, end_date, lookback_days: int = 60) -> list[float]:
+        """POINT-IN-TIME closes for the OFFLINE backtest (last `lookback_days`
+        closes on/before end_date). The cache key includes the as-of date so each
+        simulated day is a distinct entry and backtest days never collide with each
+        other or with the live get_closes() cache. Additive — live code unchanged."""
+        return self._cache.get_or_compute(
+            ("polygon:closes_asof", ticker, str(end_date), lookback_days),
+            self._cfg.ttl_closes,
+            lambda: self.polygon.get_closes_asof(ticker, end_date, lookback_days),
         )
 
     # ── Earnings + fundamentals (EODHD) ──────────────────────────────────────
