@@ -85,6 +85,15 @@ class Settings(BaseSettings):
     # z_exit of its mean (profit realization). Matches the z_exit=0.5 already
     # referenced by run_pairs_strategy.
     pairs_z_exit: float = 0.5
+    # Spread STOP-LOSS (risk overlay). A spread that keeps DIVERGING instead of
+    # reverting is the main failure mode (a broken-cointegration pair held to
+    # max_hold for a large loss). z_stop caps it on both sides:
+    #   ENTRY only when z_entry <= |z| < z_stop (a blown-out spread is not a clean
+    #          mean-reversion entry — skip it);
+    #   EXIT   an open position once |z| >= z_stop (diverging further — cut it).
+    # The same value drives the live exits and the backtest (single source). 3.5σ
+    # sits well beyond the 2.0σ entry so normal entries are unaffected.
+    pairs_z_stop: float = 3.5
 
     # ── PEAD strategy ─────────────────────────────────────────────────────────
     # Post-earnings drift decays within ~1–3 months; cap the holding period so
