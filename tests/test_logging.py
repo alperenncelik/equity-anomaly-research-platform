@@ -4,6 +4,7 @@ test_logging.py — logging setup (config/logging_setup.py), network-free.
 Covers correlation-id injection, secret redaction, JSON formatting, and an
 idempotent setup_logging().
 """
+
 import json
 import logging
 import sys
@@ -53,7 +54,11 @@ def test_json_formatter_valid():
     line = JsonFormatter().format(rec)
     try:
         obj = json.loads(line)
-        ok = obj["message"] == "hi there" and obj["correlation_id"] == "abc" and obj["level"] == "INFO"
+        ok = (
+            obj["message"] == "hi there"
+            and obj["correlation_id"] == "abc"
+            and obj["level"] == "INFO"
+        )
     except (ValueError, KeyError):
         ok = False
     check("json_formatter_valid", ok, f"line={line}")
@@ -64,7 +69,7 @@ def test_setup_idempotent():
     n1 = len(logging.getLogger().handlers)
     setup_logging(level="INFO", json_format=False)
     n2 = len(logging.getLogger().handlers)
-    ok = n1 == n2 == 1   # handlers replaced, not accumulated
+    ok = n1 == n2 == 1  # handlers replaced, not accumulated
     check("setup_idempotent", ok, f"handlers={n1}->{n2}")
 
 

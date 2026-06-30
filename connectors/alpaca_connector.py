@@ -71,6 +71,7 @@ def _data() -> StockHistoricalDataClient:
 
 # ── Account ───────────────────────────────────────────────────────────────────
 
+
 def get_account_equity() -> float:
     """Return current account equity (cash + positions) in USD."""
     try:
@@ -111,6 +112,7 @@ def get_positions() -> list:
 
 # ── Orders ────────────────────────────────────────────────────────────────────
 
+
 def submit_orders(orders: list["Order"]) -> list[dict]:
     """
     Submit a list of Order dicts to Alpaca.
@@ -130,31 +132,48 @@ def submit_orders(orders: list["Order"]) -> list[dict]:
 
             if o["order_type"] == "limit" and o.get("limit_price") is not None:
                 req = LimitOrderRequest(
-                    symbol=o["ticker"], qty=o["qty"], side=side,
+                    symbol=o["ticker"],
+                    qty=o["qty"],
+                    side=side,
                     time_in_force=TimeInForce.DAY,
-                    limit_price=o["limit_price"], client_order_id=coid,
+                    limit_price=o["limit_price"],
+                    client_order_id=coid,
                 )
             else:
                 req = MarketOrderRequest(
-                    symbol=o["ticker"], qty=o["qty"], side=side,
-                    time_in_force=TimeInForce.DAY, client_order_id=coid,
+                    symbol=o["ticker"],
+                    qty=o["qty"],
+                    side=side,
+                    time_in_force=TimeInForce.DAY,
+                    client_order_id=coid,
                 )
 
             submitted = client.submit_order(req)
-            reports.append({
-                "ticker":   o["ticker"],
-                "filled":   True,    # accepted; actual fill confirmed by live monitor
-                "order_id": str(submitted.id),
-                "error":    None,
-            })
-            log.info("[alpaca] Submitted %s %s x%d (id=%s)",
-                     o["side"], o["ticker"], o["qty"], submitted.id)
+            reports.append(
+                {
+                    "ticker": o["ticker"],
+                    "filled": True,  # accepted; actual fill confirmed by live monitor
+                    "order_id": str(submitted.id),
+                    "error": None,
+                }
+            )
+            log.info(
+                "[alpaca] Submitted %s %s x%d (id=%s)",
+                o["side"],
+                o["ticker"],
+                o["qty"],
+                submitted.id,
+            )
 
         except Exception as e:
-            reports.append({
-                "ticker": o["ticker"], "filled": False,
-                "order_id": None, "error": str(e),
-            })
+            reports.append(
+                {
+                    "ticker": o["ticker"],
+                    "filled": False,
+                    "order_id": None,
+                    "error": str(e),
+                }
+            )
             log.error("[alpaca] Order failed for %s: %s", o["ticker"], e)
 
     return reports
@@ -164,9 +183,7 @@ def cancel_all_orders() -> int:
     """Cancel every open order. Returns count cancelled."""
     try:
         client = _trading()
-        open_orders = client.get_orders(
-            filter=GetOrdersRequest(status=QueryOrderStatus.OPEN)
-        )
+        open_orders = client.get_orders(filter=GetOrdersRequest(status=QueryOrderStatus.OPEN))
         client.cancel_orders()
         log.warning("[alpaca] Cancelled %d open order(s)", len(open_orders))
         return len(open_orders)
@@ -194,6 +211,7 @@ def close_position(symbol: str) -> None:
 
 
 # ── Order status (fill reconciliation) ────────────────────────────────────────
+
 
 def _to_float_or_none(value):
     """Native float, or None for None / unparseable / non-finite."""
@@ -238,12 +256,18 @@ def get_order_status(client_order_id: str) -> dict:
         order = _trading().get_order_by_client_id(client_order_id)
     except Exception as e:
         log.warning("[alpaca] get_order_status(%s) failed: %s", client_order_id, e)
-        return {"status": "unknown", "filled_qty": 0.0, "filled_avg_price": None,
-                "filled_at": None, "fees": None}
+        return {
+            "status": "unknown",
+            "filled_qty": 0.0,
+            "filled_avg_price": None,
+            "filled_at": None,
+            "fees": None,
+        }
     return _map_order(order)
 
 
 # ── Market data ───────────────────────────────────────────────────────────────
+
 
 def get_last_price(ticker: str) -> float | None:
     """Latest trade price for a ticker. Returns None on failure."""

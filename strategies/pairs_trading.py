@@ -49,31 +49,31 @@ log = logging.getLogger(__name__)
 # docs/parameter_rationale.md (T3) for the selection rationale.
 CANDIDATE_PAIRS: list[tuple[str, str]] = [
     # Financials
-    ("GS", "MS"),     # investment banks
-    ("JPM", "BAC"),   # money-center banks
-    ("C", "WFC"),     # money-center banks
-    ("USB", "PNC"),   # regional banks
+    ("GS", "MS"),  # investment banks
+    ("JPM", "BAC"),  # money-center banks
+    ("C", "WFC"),  # money-center banks
+    ("USB", "PNC"),  # regional banks
     # Energy
-    ("XOM", "CVX"),   # integrated majors
-    ("COP", "EOG"),   # exploration & production
-    ("SLB", "HAL"),   # oilfield services
+    ("XOM", "CVX"),  # integrated majors
+    ("COP", "EOG"),  # exploration & production
+    ("SLB", "HAL"),  # oilfield services
     # Technology
     ("NVDA", "AMD"),  # semiconductors
-    ("AAPL", "MSFT"), # mega-cap tech
-    ("AVGO", "QCOM"), # semiconductors
+    ("AAPL", "MSFT"),  # mega-cap tech
+    ("AVGO", "QCOM"),  # semiconductors
     ("ADBE", "CRM"),  # application software
     # Consumer Staples
-    ("KO", "PEP"),    # beverages
-    ("PG", "CL"),     # household products
+    ("KO", "PEP"),  # beverages
+    ("PG", "CL"),  # household products
     ("WMT", "COST"),  # staples retail
     # Communication Services
-    ("GOOGL", "META"),# interactive media
-    ("VZ", "T"),      # telecom
+    ("GOOGL", "META"),  # interactive media
+    ("VZ", "T"),  # telecom
     # Health Care
-    ("PFE", "MRK"),   # pharma
+    ("PFE", "MRK"),  # pharma
     ("ABBV", "BMY"),  # pharma
     # Consumer Discretionary
-    ("HD", "LOW"),    # home-improvement retail
+    ("HD", "LOW"),  # home-improvement retail
     ("MCD", "SBUX"),  # restaurants
 ]
 
@@ -81,14 +81,14 @@ CANDIDATE_PAIRS: list[tuple[str, str]] = [
 REGIME_SCALE = {"risk_on": 1.0, "neutral": 0.6, "risk_off": 0.0}
 
 # ── Quality bounds (formation window + min history are config-driven) ─────────
-HALF_LIFE_MAX_DAYS    = 30.0    # mean reversion slower than this is low quality
-COINT_P_THRESHOLD     = 0.05
+HALF_LIFE_MAX_DAYS = 30.0  # mean reversion slower than this is low quality
+COINT_P_THRESHOLD = 0.05
 
 
 def run_pairs_strategy(
     regime: Literal["risk_on", "neutral", "risk_off"],
     z_entry: Optional[float] = None,
-    z_exit:  float = 0.5,
+    z_exit: float = 0.5,
     market_data: Optional[MarketDataService] = None,
 ) -> list[PairsSignal]:
     """
@@ -128,7 +128,11 @@ def run_pairs_strategy(
                 log.warning(
                     "[pairs] (%s,%s) only %d closes (< %d min for a %d-day formation "
                     "window) — insufficient history; emitting no signal for this pair",
-                    leg_a, leg_b, n, min_obs, formation_days,
+                    leg_a,
+                    leg_b,
+                    n,
+                    min_obs,
+                    formation_days,
                 )
                 continue
             # align lengths (defensive: providers may return different counts)
@@ -152,14 +156,16 @@ def run_pairs_strategy(
 
             confidence = _confidence(z, half_life, scale)
 
-            signals.append(PairsSignal(
-                pair=(leg_a, leg_b),
-                hedge_ratio=round(float(hedge_ratio), 4),
-                z_score=round(float(z), 3),
-                half_life=round(float(half_life), 2),
-                side=side,
-                confidence=round(float(confidence), 3),
-            ))
+            signals.append(
+                PairsSignal(
+                    pair=(leg_a, leg_b),
+                    hedge_ratio=round(float(hedge_ratio), 4),
+                    z_score=round(float(z), 3),
+                    half_life=round(float(half_life), 2),
+                    side=side,
+                    confidence=round(float(confidence), 3),
+                )
+            )
 
         except Exception as e:
             log.warning("[pairs] Error processing (%s,%s): %s", leg_a, leg_b, e)
@@ -170,10 +176,12 @@ def run_pairs_strategy(
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
+
 def _is_cointegrated(a: list[float], b: list[float], p_threshold: float = 0.05) -> bool:
     """Engle-Granger cointegration test."""
     import numpy as np
     from statsmodels.tsa.stattools import coint
+
     _, p_value, _ = coint(np.asarray(a, dtype=float), np.asarray(b, dtype=float))
     return float(p_value) < p_threshold
 
@@ -186,6 +194,7 @@ def _hedge_ratio_and_spread(a: list[float], b: list[float]):
     reported on the signal so the portfolio layer can balance the two legs.
     """
     import numpy as np
+
     a_arr = np.asarray(a, dtype=float)
     b_arr = np.asarray(b, dtype=float)
     beta = float(np.polyfit(b_arr, a_arr, 1)[0])
@@ -199,6 +208,7 @@ def _spread_zscore(spread, window: int | None = None) -> float:
     The hedge ratio is estimated on the long formation window; the z-score uses a
     shorter recent window so entries react to recent divergence."""
     import numpy as np
+
     s = np.asarray(spread, dtype=float)
     recent = s[-window:] if window and window < s.size else s
     sd = float(np.std(recent))
@@ -214,6 +224,7 @@ def _half_life(spread) -> float:
     Returns 0.0 when the spread is not mean-reverting (b >= 0) or is degenerate.
     """
     import numpy as np
+
     s = np.asarray(spread, dtype=float)
     if len(s) < 3:
         return 0.0

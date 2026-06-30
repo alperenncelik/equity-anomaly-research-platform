@@ -21,6 +21,7 @@ Calmar convention: annualized_return / |max_drawdown|, where annualized_return =
 (E_last/E_first)^(252/N) - 1 over whatever history is supplied (used even when
 that is shorter than the conventional 36 months).
 """
+
 from __future__ import annotations
 
 import math
@@ -32,6 +33,7 @@ TRADING_DAYS = 252
 
 
 # ── config / safety helpers ─────────────────────────────────────────────────────
+
 
 def _default_rf_annual() -> float:
     raw = os.getenv("ANALYTICS_RF_ANNUAL")
@@ -75,6 +77,7 @@ def _arr(x) -> np.ndarray:
 
 # ── return series ───────────────────────────────────────────────────────────────
 
+
 def daily_return(equity_series) -> np.ndarray:
     """Simple daily returns r_t = E_t / E_{t-1} - 1. Empty array if < 2 points."""
     e = _arr(equity_series)
@@ -95,6 +98,7 @@ def total_return(equity_series):
 
 
 # ── dispersion / ratio metrics (require min sample) ─────────────────────────────
+
 
 def volatility(returns, periods: int = TRADING_DAYS):
     """Annualized volatility: std(r, ddof=1) * sqrt(252)."""
@@ -123,7 +127,7 @@ def sortino(returns, rf_annual: float | None = None):
         return None
     rf_d = _rf_daily(rf_annual)
     downside = np.minimum(0.0, r - rf_d)
-    dd = math.sqrt(float(np.mean(downside ** 2)))
+    dd = math.sqrt(float(np.mean(downside**2)))
     if dd == 0:
         return None
     return _safe((float(np.mean(r)) - rf_d) / dd * math.sqrt(TRADING_DAYS))
@@ -160,6 +164,7 @@ def calmar(returns, equity_series, rf_annual: float | None = None):
 
 
 # ── trade-based metrics (round-trips from the journal) ──────────────────────────
+
 
 def win_rate(round_trips):
     """#winners / #closed round-trips. None if there are no closed trips."""

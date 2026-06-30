@@ -11,6 +11,7 @@ flip its env flag so available() returns True.
     from ai.providers import get_feature_registry
     blocks = get_feature_registry().aggregate(ctx)   # {"sentiment": {...}, ...}
 """
+
 from __future__ import annotations
 
 import logging
@@ -42,7 +43,9 @@ class FeatureProviderRegistry:
 
     def register(self, provider: FeatureProvider) -> FeatureProvider:
         if getattr(provider, "slot", None) not in VALID_SLOTS:
-            raise ValueError(f"provider {provider!r} has invalid slot {getattr(provider, 'slot', None)!r}")
+            raise ValueError(
+                f"provider {provider!r} has invalid slot {getattr(provider, 'slot', None)!r}"
+            )
         self._providers.append(provider)
         return provider
 
@@ -56,7 +59,9 @@ class FeatureProviderRegistry:
                 if p.available():
                     out.append(p)
             except Exception as e:  # a broken provider must not break the registry
-                log.warning("[features] provider %s available() raised: %s", getattr(p, "name", p), e)
+                log.warning(
+                    "[features] provider %s available() raised: %s", getattr(p, "name", p), e
+                )
         return out
 
     def aggregate(self, ctx: dict | None = None) -> dict:

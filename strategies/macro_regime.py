@@ -40,7 +40,7 @@ log = logging.getLogger(__name__)
 # growth series + cutoff are config-driven (see config.settings.macro_*).
 VIX_RISK_ON_MAX = 20.0
 VIX_RISK_OFF_MIN = 30.0
-CURVE_RISK_OFF = -0.25   # 10Y-2Y spread below this → risk_off
+CURVE_RISK_OFF = -0.25  # 10Y-2Y spread below this → risk_off
 
 
 def run_macro_regime(market_data: Optional[MarketDataService] = None) -> MacroRegime:
@@ -60,7 +60,12 @@ def run_macro_regime(market_data: Optional[MarketDataService] = None) -> MacroRe
 
     log.info(
         "[macro] VIX=%.1f | 10Y-2Y=%.2f | growth(%s)=%.2f → %s (conf=%.2f)",
-        vix, curve, settings.macro_growth_series, growth, regime, confidence,
+        vix,
+        curve,
+        settings.macro_growth_series,
+        growth,
+        regime,
+        confidence,
     )
 
     return MacroRegime(
@@ -82,7 +87,7 @@ def _classify(
     risk_on_votes = [
         vix < VIX_RISK_ON_MAX,
         curve > 0,
-        growth > growth_cutoff,     # above-trend growth (CFNAIMA3 > 0)
+        growth > growth_cutoff,  # above-trend growth (CFNAIMA3 > 0)
     ]
     risk_off_triggers = [
         vix > VIX_RISK_OFF_MIN,

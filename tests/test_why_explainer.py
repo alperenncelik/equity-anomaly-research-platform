@@ -1,6 +1,7 @@
 """
 test_why_explainer.py — /why report builder, network-free with fake explain_fn.
 """
+
 import sys
 
 from agents.why_explainer import NO_BRIEF, build_why_report, llm_explain
@@ -14,18 +15,51 @@ def check(name: str, ok: bool, detail: str = "") -> None:
     assert ok, f"{name}: {detail}"
 
 
-MACRO = {"regime": "neutral", "vix": 18.2, "yield_curve_spread": 0.35, "growth": 0.12,
-         "confidence": 0.5}
-PAIRS = [{"pair": ("NVDA", "AMD"), "hedge_ratio": 0.36, "z_score": -2.31,
-          "half_life": 12.0, "side": "long", "confidence": 0.7}]
-PEAD = [{"ticker": "BB", "earnings_surprise_pct": 0.142, "revenue_surprise_pct": 0.031,
-         "sentiment_score": 0.42, "drift_direction": "long", "confidence": 0.8,
-         "catalyst_date": "2026-06-29"}]
+MACRO = {
+    "regime": "neutral",
+    "vix": 18.2,
+    "yield_curve_spread": 0.35,
+    "growth": 0.12,
+    "confidence": 0.5,
+}
+PAIRS = [
+    {
+        "pair": ("NVDA", "AMD"),
+        "hedge_ratio": 0.36,
+        "z_score": -2.31,
+        "half_life": 12.0,
+        "side": "long",
+        "confidence": 0.7,
+    }
+]
+PEAD = [
+    {
+        "ticker": "BB",
+        "earnings_surprise_pct": 0.142,
+        "revenue_surprise_pct": 0.031,
+        "sentiment_score": 0.42,
+        "drift_direction": "long",
+        "confidence": 0.8,
+        "catalyst_date": "2026-06-29",
+    }
+]
 PORTFOLIO = [
-    {"ticker": "NVDA", "side": "long", "strategy": "pairs", "size_usd": 9950.0,
-     "pair_id": "NVDA-AMD", "leg": "a"},
-    {"ticker": "AMD", "side": "short", "strategy": "pairs", "size_usd": 9720.0,
-     "pair_id": "NVDA-AMD", "leg": "b"},
+    {
+        "ticker": "NVDA",
+        "side": "long",
+        "strategy": "pairs",
+        "size_usd": 9950.0,
+        "pair_id": "NVDA-AMD",
+        "leg": "a",
+    },
+    {
+        "ticker": "AMD",
+        "side": "short",
+        "strategy": "pairs",
+        "size_usd": 9720.0,
+        "pair_id": "NVDA-AMD",
+        "leg": "b",
+    },
     {"ticker": "BB", "side": "long", "strategy": "pead", "size_usd": 10000.0},
 ]
 
@@ -46,9 +80,11 @@ def test_report_maps_and_renders_numbers():
         and "⬇ AMD short $9,720 [pairs NVDA-AMD]" in rep
         # PEAD mapped by ticker, exact numbers
         and "⬆ BB long $10,000 [pead]" in rep
-        and "EPS surprise +14.2% | rev surprise +3.1% | sentiment +0.42 | catalyst 2026-06-29" in rep
+        and "EPS surprise +14.2% | rev surprise +3.1% | sentiment +0.42 | catalyst 2026-06-29"
+        in rep
         # LLM sentences present
-        and "→ Rationale for NVDA." in rep and "→ Rationale for BB." in rep
+        and "→ Rationale for NVDA." in rep
+        and "→ Rationale for BB." in rep
     )
     check("report_maps_and_renders_numbers", ok, rep.replace("\n", " ⏎ ")[:200])
 
@@ -58,28 +94,42 @@ def test_llm_error_falls_back_to_numbers_only():
         raise RuntimeError("LLM down")
 
     rep = build_why_report(PORTFOLIO, PAIRS, PEAD, MACRO, boom)
-    ok = ("→" not in rep                                   # no sentences
-          and "z=-2.31 | half-life 12d | hedge 0.36" in rep  # numbers still there
-          and "EPS surprise +14.2%" in rep)
+    ok = (
+        "→" not in rep  # no sentences
+        and "z=-2.31 | half-life 12d | hedge 0.36" in rep  # numbers still there
+        and "EPS surprise +14.2%" in rep
+    )
     check("llm_error_falls_back_to_numbers_only", ok, "no exception, numbers-only")
 
 
 def test_partial_sentences_render_available_only():
-    rep = build_why_report(PORTFOLIO, PAIRS, PEAD, MACRO,
-                           explain_fn=lambda items: {"NVDA": "Only NVDA explained."})
+    rep = build_why_report(
+        PORTFOLIO, PAIRS, PEAD, MACRO, explain_fn=lambda items: {"NVDA": "Only NVDA explained."}
+    )
     ok = rep.count("→") == 1 and "→ Only NVDA explained." in rep
     check("partial_sentences_render_available_only", ok)
 
 
 def test_pead_unavailable_shows_na_not_zero():
     # revenue + sentiment genuinely unavailable (None) must render "n/a", not 0.
-    pead = [{"ticker": "BB", "earnings_surprise_pct": 0.142, "revenue_surprise_pct": None,
-             "sentiment_score": None, "drift_direction": "long", "confidence": 0.8,
-             "catalyst_date": "2026-06-29"}]
+    pead = [
+        {
+            "ticker": "BB",
+            "earnings_surprise_pct": 0.142,
+            "revenue_surprise_pct": None,
+            "sentiment_score": None,
+            "drift_direction": "long",
+            "confidence": 0.8,
+            "catalyst_date": "2026-06-29",
+        }
+    ]
     portfolio = [{"ticker": "BB", "side": "long", "strategy": "pead", "size_usd": 10000.0}]
     rep = build_why_report(portfolio, [], pead, MACRO, _fake_explain)
-    ok = ("EPS surprise +14.2% | rev surprise n/a | sentiment n/a | catalyst 2026-06-29" in rep
-          and "+0.0%" not in rep and "+0.00" not in rep)
+    ok = (
+        "EPS surprise +14.2% | rev surprise n/a | sentiment n/a | catalyst 2026-06-29" in rep
+        and "+0.0%" not in rep
+        and "+0.00" not in rep
+    )
     check("pead_unavailable_shows_na_not_zero", ok, rep.replace("\n", " ⏎ "))
 
 
@@ -96,19 +146,24 @@ def test_llm_explain_uses_injected_chat_and_parses_json():
         return '{"NVDA": "cheap leg of a reverting spread"}'
 
     out = llm_explain([{"id": "NVDA", "side": "long", "figures": "z=-2.31"}], chat_fn=fake_chat)
-    ok = (out == {"NVDA": "cheap leg of a reverting spread"}
-          and calls["backend"] == "deepseek-chat" and calls["json_mode"] is True)
+    ok = (
+        out == {"NVDA": "cheap leg of a reverting spread"}
+        and calls["backend"] == "deepseek-chat"
+        and calls["json_mode"] is True
+    )
     check("llm_explain_uses_injected_chat", ok, f"out={out}")
 
 
 def test_llm_explain_returns_empty_on_bad_json():
-    out = llm_explain([{"id": "X", "side": "long", "figures": "z=0"}],
-                      chat_fn=lambda **k: "not json")
+    out = llm_explain(
+        [{"id": "X", "side": "long", "figures": "z=0"}], chat_fn=lambda **k: "not json"
+    )
     check("llm_explain_returns_empty_on_bad_json", out == {}, f"out={out}")
 
 
 def test_chunk_preserves_and_bounds():
     from connectors.telegram_connector import _chunk
+
     text = "\n".join(f"line-{i}" for i in range(2000))
     parts = _chunk(text, limit=4000)
     ok = len(parts) > 1 and all(len(p) <= 4000 for p in parts) and "\n".join(parts) == text

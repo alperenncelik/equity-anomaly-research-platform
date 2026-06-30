@@ -62,6 +62,7 @@ log = logging.getLogger(__name__)
 # ── Provider protocols (structural typing — any object with these methods works,
 #    which is what makes the service trivially mockable in tests) ─────────────
 
+
 class PriceProvider(Protocol):
     def get_closes(self, ticker: str, lookback_days: int = 60) -> list[float]: ...
     def get_news(self, ticker: str, limit: int = 10) -> list[dict]: ...
@@ -109,40 +110,51 @@ class MarketDataService:
         log.info(
             "[market_data] cache TTLs (s): closes=%.0f news=%.0f earnings=%.0f fred=%.0f | "
             "rate/%.0fs: polygon=%d eodhd=%d fred=%d",
-            self._cfg.ttl_closes, self._cfg.ttl_news, self._cfg.ttl_earnings, self._cfg.ttl_fred,
-            w, self._cfg.rate_polygon, self._cfg.rate_eodhd, self._cfg.rate_fred,
+            self._cfg.ttl_closes,
+            self._cfg.ttl_news,
+            self._cfg.ttl_earnings,
+            self._cfg.ttl_fred,
+            w,
+            self._cfg.rate_polygon,
+            self._cfg.rate_eodhd,
+            self._cfg.rate_fred,
         )
 
     # ── Prices / news (Polygon) ──────────────────────────────────────────────
     def get_closes(self, ticker: str, lookback_days: int = 60) -> list[float]:
         return self._cache.get_or_compute(
-            ("polygon:closes", ticker, lookback_days), self._cfg.ttl_closes,
+            ("polygon:closes", ticker, lookback_days),
+            self._cfg.ttl_closes,
             lambda: self.polygon.get_closes(ticker, lookback_days),
         )
 
     def get_news(self, ticker: str, limit: int = 10) -> list[dict]:
         return self._cache.get_or_compute(
-            ("polygon:news", ticker, limit), self._cfg.ttl_news,
+            ("polygon:news", ticker, limit),
+            self._cfg.ttl_news,
             lambda: self.polygon.get_news(ticker, limit),
         )
 
     # ── Earnings + fundamentals (EODHD) ──────────────────────────────────────
     def get_recent_earnings(self, lookback_days: int) -> list[dict]:
         return self._cache.get_or_compute(
-            ("eodhd:earnings", lookback_days), self._cfg.ttl_earnings,
+            ("eodhd:earnings", lookback_days),
+            self._cfg.ttl_earnings,
             lambda: self.eodhd.get_earnings_calendar(lookback_days),
         )
 
     def get_fundamentals(self, ticker: str) -> dict:
         return self._cache.get_or_compute(
-            ("eodhd:fundamentals", ticker), self._cfg.ttl_fundamentals,
+            ("eodhd:fundamentals", ticker),
+            self._cfg.ttl_fundamentals,
             lambda: self.eodhd.get_fundamentals(ticker),
         )
 
     # ── Macro (FRED) ─────────────────────────────────────────────────────────
     def get_fred_latest(self, series_id: str, fallback: float = 0.0) -> float:
         return self._cache.get_or_compute(
-            ("fred:series", series_id), self._cfg.ttl_fred,
+            ("fred:series", series_id),
+            self._cfg.ttl_fred,
             lambda: self.fred.get_series_latest(series_id, fallback),
         )
 
@@ -155,6 +167,7 @@ class MarketDataService:
         async def fetch() -> list[float]:
             async with self._limiters["polygon"]:
                 return await asyncio.to_thread(self.polygon.get_closes, ticker, lookback_days)
+
         return await self._cache.aget_or_compute(
             ("polygon:closes", ticker, lookback_days), self._cfg.ttl_closes, fetch
         )
@@ -163,6 +176,7 @@ class MarketDataService:
         async def fetch() -> list[dict]:
             async with self._limiters["polygon"]:
                 return await asyncio.to_thread(self.polygon.get_news, ticker, limit)
+
         return await self._cache.aget_or_compute(
             ("polygon:news", ticker, limit), self._cfg.ttl_news, fetch
         )
@@ -171,6 +185,7 @@ class MarketDataService:
         async def fetch() -> list[dict]:
             async with self._limiters["eodhd"]:
                 return await asyncio.to_thread(self.eodhd.get_earnings_calendar, lookback_days)
+
         return await self._cache.aget_or_compute(
             ("eodhd:earnings", lookback_days), self._cfg.ttl_earnings, fetch
         )
@@ -179,6 +194,7 @@ class MarketDataService:
         async def fetch() -> dict:
             async with self._limiters["eodhd"]:
                 return await asyncio.to_thread(self.eodhd.get_fundamentals, ticker)
+
         return await self._cache.aget_or_compute(
             ("eodhd:fundamentals", ticker), self._cfg.ttl_fundamentals, fetch
         )
@@ -187,6 +203,7 @@ class MarketDataService:
         async def fetch() -> float:
             async with self._limiters["fred"]:
                 return await asyncio.to_thread(self.fred.get_series_latest, series_id, fallback)
+
         return await self._cache.aget_or_compute(
             ("fred:series", series_id), self._cfg.ttl_fred, fetch
         )

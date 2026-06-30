@@ -13,6 +13,7 @@ Run:
 
 Exit code 0 = pipeline ran beginning to end and produced orders.
 """
+
 import json
 import os
 import tempfile
@@ -55,8 +56,8 @@ class FakeMarketDataService:
         if ticker in ("GS", "MS"):
             series = ramp * 2.0
             if ticker == "GS":
-                series = series + 1.0       # cointegrated with MS (constant spread)
-                series[-1] += 12.0          # recent divergence → tradable z-score
+                series = series + 1.0  # cointegrated with MS (constant spread)
+                series[-1] += 12.0  # recent divergence → tradable z-score
             return list(series)
         return list(ramp)
 
@@ -64,9 +65,17 @@ class FakeMarketDataService:
         return []
 
     def get_recent_earnings(self, lookback_days):
-        return [{"ticker": "NVDA", "actual_eps": 1.2, "consensus_eps": 1.0,
-                 "revenue_actual": 26.0e9, "revenue_estimate": 24.5e9,
-                 "report_date": "2026-06-28", "transcript_snippet": ""}]
+        return [
+            {
+                "ticker": "NVDA",
+                "actual_eps": 1.2,
+                "consensus_eps": 1.0,
+                "revenue_actual": 26.0e9,
+                "revenue_estimate": 24.5e9,
+                "report_date": "2026-06-28",
+                "transcript_snippet": "",
+            }
+        ]
 
     def get_fundamentals(self, ticker):
         # Large-cap, profitable — passes PEAD's fundamental filters.
@@ -83,19 +92,27 @@ market_data.get_market_data_service = lambda: FakeMarketDataService()
 
 # ── Stub the remaining external IO leaves (LLMs, FinBERT, broker, telegram) ──
 research.chat = lambda **k: "Markets steady overnight. Risk sentiment neutral-positive."
-portfolio.chat = lambda **k: json.dumps({
-    "positions": [
-        {"ticker": "GS",   "weight": 0.05, "side": "long",  "strategy": "pairs", "size_usd": 5000},
-        {"ticker": "NVDA", "weight": 0.04, "side": "short", "strategy": "pead",  "size_usd": 4000},
-    ],
-    "rationale": "diversified",
-})
+portfolio.chat = lambda **k: json.dumps(
+    {
+        "positions": [
+            {"ticker": "GS", "weight": 0.05, "side": "long", "strategy": "pairs", "size_usd": 5000},
+            {
+                "ticker": "NVDA",
+                "weight": 0.04,
+                "side": "short",
+                "strategy": "pead",
+                "size_usd": 4000,
+            },
+        ],
+        "rationale": "diversified",
+    }
+)
 compliance.chat = lambda **k: "OK"
 explainer.chat = lambda **k: "explained"
 
 pairs._is_cointegrated = lambda a, b, p_threshold=0.05: True  # deterministic (no statsmodels call)
-pead._get_sentiment = lambda t, txt: 0.3                      # no FinBERT network
-order_builder.get_last_price = lambda t: 150.0               # broker (Alpaca) — out of data-layer scope
+pead._get_sentiment = lambda t, txt: 0.3  # no FinBERT network
+order_builder.get_last_price = lambda t: 150.0  # broker (Alpaca) — out of data-layer scope
 alpaca.submit_orders = lambda orders: [
     {"ticker": o["ticker"], "filled": True, "order_id": "sim", "error": None} for o in orders
 ]
@@ -133,19 +150,29 @@ def test_offline_pipeline():
     b.add_edge("research_node", "strategies_node")
     b.add_edge("strategies_node", "portfolio_node")
     b.add_edge("portfolio_node", "risk_node")
-    b.add_conditional_edges("risk_node", risk_router,
-                            {"human_gate_node": "human_gate_node", "abort": END})
-    b.add_conditional_edges("human_gate_node", approval_router,
-                            {"execute_node": "execute_node", "abort": END})
+    b.add_conditional_edges(
+        "risk_node", risk_router, {"human_gate_node": "human_gate_node", "abort": END}
+    )
+    b.add_conditional_edges(
+        "human_gate_node", approval_router, {"execute_node": "execute_node", "abort": END}
+    )
     b.add_edge("execute_node", END)
     graph = b.compile(checkpointer=InMemorySaver(), interrupt_before=["human_gate_node"])
 
     cfg = {"configurable": {"thread_id": "offline-test"}}
     init = {
-        "run_date": date.today().isoformat(), "capital_usd": 100000.0,
-        "briefing": "", "pairs_signals": [], "pead_signals": [], "macro_regime": {},
-        "portfolio_signals": [], "risk_check": {}, "approved": None, "approval_note": "",
-        "orders": [], "execution_report": "",
+        "run_date": date.today().isoformat(),
+        "capital_usd": 100000.0,
+        "briefing": "",
+        "pairs_signals": [],
+        "pead_signals": [],
+        "macro_regime": {},
+        "portfolio_signals": [],
+        "risk_check": {},
+        "approved": None,
+        "approval_note": "",
+        "orders": [],
+        "execution_report": "",
     }
 
     print(">>> Running pipeline to human gate ...")
@@ -154,9 +181,14 @@ def test_offline_pipeline():
 
     state = graph.get_state(cfg).values
     assert_serde_safe(state)
-    print("    regime:", state["macro_regime"]["regime"],
-          "| positions:", len(state["portfolio_signals"]),
-          "| risk passed:", state["risk_check"]["passed"])
+    print(
+        "    regime:",
+        state["macro_regime"]["regime"],
+        "| positions:",
+        len(state["portfolio_signals"]),
+        "| risk passed:",
+        state["risk_check"]["passed"],
+    )
 
     print(">>> Approving and resuming ...")
     graph.update_state(cfg, {"approved": True, "approval_note": "offline approve"})
@@ -166,7 +198,9 @@ def test_offline_pipeline():
     final = graph.get_state(cfg).values
     assert_serde_safe(final)
     assert final.get("orders"), "no orders produced"
-    print(">>> Orders:", len(final["orders"]), "| report:", final["execution_report"].splitlines()[0])
+    print(
+        ">>> Orders:", len(final["orders"]), "| report:", final["execution_report"].splitlines()[0]
+    )
     print("\nPASS: pipeline ran beginning to end; state is checkpoint-serializable.")
 
 

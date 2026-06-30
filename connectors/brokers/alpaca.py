@@ -6,6 +6,7 @@ functions (the low-level alpaca-py integration), so behavior is identical to the
 pre-abstraction code. Methods are called via the module so monkeypatching in
 tests continues to work.
 """
+
 from __future__ import annotations
 
 from typing import Optional

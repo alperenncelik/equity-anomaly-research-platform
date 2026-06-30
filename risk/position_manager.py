@@ -22,6 +22,7 @@ compute z, can't parse a date) the position is LEFT OPEN and logged — we never
 close on uncertainty. Every item is wrapped, and the whole function is wrapped,
 so it can never crash the caller's loop. All returned numbers are native floats.
 """
+
 from __future__ import annotations
 
 import logging
@@ -51,21 +52,27 @@ def _position_meta(p) -> tuple[Optional[str], float, bool]:
     return symbol, abs(qty), is_long
 
 
-def _close(broker, journal, position, strategy_tag: str, today: str,
-           reason: str, alerts: list[str]) -> None:
+def _close(
+    broker, journal, position, strategy_tag: str, today: str, reason: str, alerts: list[str]
+) -> None:
     """Close one leg at market, cancel-safe, and record the close in the journal."""
     symbol, qty, is_long = _position_meta(position)
     broker.close_position(symbol)
-    close_side = "sell" if is_long else "buy"   # opposite of the open
+    close_side = "sell" if is_long else "buy"  # opposite of the open
     order = {
-        "ticker": symbol, "side": close_side, "qty": int(qty),
-        "order_type": "market", "limit_price": None, "strategy_tag": strategy_tag,
+        "ticker": symbol,
+        "side": close_side,
+        "qty": int(qty),
+        "order_type": "market",
+        "limit_price": None,
+        "strategy_tag": strategy_tag,
     }
     try:
         journal.record(
             order,
             {"ticker": symbol, "filled": False, "order_id": None, "error": None},
-            run_date=today, regime=None,
+            run_date=today,
+            regime=None,
         )
     except Exception as e:  # journaling must never block the close
         log.warning("[exits] could not journal close of %s: %s", symbol, e)
@@ -73,8 +80,9 @@ def _close(broker, journal, position, strategy_tag: str, today: str,
     log.info("[exits] closed %s [%s] — %s", symbol, strategy_tag, reason)
 
 
-def manage_exits(broker, market_data=None, journal=None, *,
-                 settings=None, today: str | None = None) -> dict:
+def manage_exits(
+    broker, market_data=None, journal=None, *, settings=None, today: str | None = None
+) -> dict:
     """
     Inspect open broker positions and apply mean-reversion (pairs) and
     holding-period (PEAD) exits. Returns a JSON-safe report:
@@ -86,9 +94,11 @@ def manage_exits(broker, market_data=None, journal=None, *,
         settings = settings or get_settings()
         if market_data is None:
             from connectors.market_data import get_market_data_service
+
             market_data = get_market_data_service()
         if journal is None:
             from analytics.trade_journal import get_journal
+
             journal = get_journal()
         today = today or date.today().isoformat()
 
@@ -103,11 +113,11 @@ def manage_exits(broker, market_data=None, journal=None, *,
         for t in journal.all_trades():
             tk, tag = t.get("ticker"), t.get("strategy_tag")
             if tk and tag:
-                tag_by_ticker[tk] = tag                      # rows are id-ordered → latest wins
+                tag_by_ticker[tk] = tag  # rows are id-ordered → latest wins
             if tk and (tag or "").split(":")[0] == "pead" and t.get("run_date"):
                 rd = t["run_date"]
                 if tk not in pead_open_date or rd < pead_open_date[tk]:
-                    pead_open_date[tk] = rd                   # earliest open date
+                    pead_open_date[tk] = rd  # earliest open date
 
         pair_legs: dict[str, dict] = {}
         pead_held: dict[str, object] = {}
@@ -128,7 +138,7 @@ def manage_exits(broker, market_data=None, journal=None, *,
 
         if report["closed_pairs"] or report["closed_pead"]:
             try:
-                broker.cancel_all_orders()   # drop any resting orders before/after exits
+                broker.cancel_all_orders()  # drop any resting orders before/after exits
             except Exception as e:
                 log.warning("[exits] cancel_all_orders failed: %s", e)
     except Exception as e:  # absolute backstop — exits must never crash the loop
@@ -144,8 +154,12 @@ def _manage_pairs(broker, market_data, journal, settings, today, pair_legs, repo
             b = market_data.get_closes(leg_b, lookback_days=settings.pairs_formation_days)
             n = min(len(a), len(b))
             if n < settings.pairs_min_observations:
-                log.warning("[exits] pair %s only %d closes (<%d) — leaving OPEN",
-                            pid, n, settings.pairs_min_observations)
+                log.warning(
+                    "[exits] pair %s only %d closes (<%d) — leaving OPEN",
+                    pid,
+                    n,
+                    settings.pairs_min_observations,
+                )
                 continue
             _, spread = _hedge_ratio_and_spread(a[-n:], b[-n:])
             z = _spread_zscore(spread, window=settings.pairs_zscore_days)
@@ -156,27 +170,40 @@ def _manage_pairs(broker, market_data, journal, settings, today, pair_legs, repo
 
         if abs(z) <= settings.pairs_z_exit:
             for symbol, position in legs.items():
-                _close(broker, journal, position, f"pairs:{pid}", today,
-                       f"pair {pid} reverted (z={float(z):.2f} ≤ {settings.pairs_z_exit})",
-                       report["alerts"])
+                _close(
+                    broker,
+                    journal,
+                    position,
+                    f"pairs:{pid}",
+                    today,
+                    f"pair {pid} reverted (z={float(z):.2f} ≤ {settings.pairs_z_exit})",
+                    report["alerts"],
+                )
             report["closed_pairs"].append(pid)
 
 
 def _manage_pead(broker, journal, settings, today, pead_held, pead_open_date, report) -> None:
     import numpy as np
+
     for symbol, position in pead_held.items():
         try:
             opened = pead_open_date.get(symbol)
             if not opened:
                 log.info("[exits] PEAD %s has no journal open date — leaving OPEN", symbol)
                 continue
-            age = int(np.busday_count(opened, today))   # trading (weekday) days held
+            age = int(np.busday_count(opened, today))  # trading (weekday) days held
         except Exception as e:
             log.warning("[exits] PEAD %s age calc failed (%s) — leaving OPEN", symbol, e)
             continue
 
         if age >= settings.pead_max_hold_days:
-            _close(broker, journal, position, "pead", today,
-                   f"PEAD held {age} trading days (≥ {settings.pead_max_hold_days})",
-                   report["alerts"])
+            _close(
+                broker,
+                journal,
+                position,
+                "pead",
+                today,
+                f"PEAD held {age} trading days (≥ {settings.pead_max_hold_days})",
+                report["alerts"],
+            )
             report["closed_pead"].append(symbol)

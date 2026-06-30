@@ -73,7 +73,7 @@ class EODHDClient:
             raw = resp.json().get("earnings", [])
         except requests.exceptions.HTTPError as e:
             status = getattr(e.response, "status_code", "?")
-            body = (e.response.text[:200] if e.response is not None else "")
+            body = e.response.text[:200] if e.response is not None else ""
             log.error("[eodhd] earnings fetch HTTP %s: %s", status, body)
             return []
         except requests.exceptions.RequestException as e:
@@ -90,17 +90,19 @@ class EODHDClient:
             # EODHD returns codes like "AAPL.US" — keep only US equities, strip suffix
             if not code.endswith(".US"):
                 continue
-            earnings.append({
-                "ticker":             code.replace(".US", ""),
-                "actual_eps":         _safe_float(row.get("actual")),
-                "consensus_eps":      _safe_float(row.get("estimate")),
-                # Revenue actual/estimate are present on some feeds/plans; default
-                # to None so PEAD's revenue-surprise term is skipped when absent.
-                "revenue_actual":     _safe_float(row.get("revenue_actual")),
-                "revenue_estimate":   _safe_float(row.get("revenue_estimate")),
-                "report_date":        row.get("report_date", to_date),
-                "transcript_snippet": "",  # filled by a separate transcript fetch if available
-            })
+            earnings.append(
+                {
+                    "ticker": code.replace(".US", ""),
+                    "actual_eps": _safe_float(row.get("actual")),
+                    "consensus_eps": _safe_float(row.get("estimate")),
+                    # Revenue actual/estimate are present on some feeds/plans; default
+                    # to None so PEAD's revenue-surprise term is skipped when absent.
+                    "revenue_actual": _safe_float(row.get("revenue_actual")),
+                    "revenue_estimate": _safe_float(row.get("revenue_estimate")),
+                    "report_date": row.get("report_date", to_date),
+                    "transcript_snippet": "",  # filled by a separate transcript fetch if available
+                }
+            )
 
         log.info("[eodhd] returned %d US earnings rows", len(earnings))
         return earnings
@@ -135,8 +137,8 @@ class EODHDClient:
         sector = general.get("GicSector") or general.get("Sector") or None
 
         return {
-            "market_cap":    _safe_float(highlights.get("MarketCapitalization")),
+            "market_cap": _safe_float(highlights.get("MarketCapitalization")),
             "profit_margin": _safe_float(highlights.get("ProfitMargin")),
-            "pe_ratio":      _safe_float(highlights.get("PERatio")),
-            "sector":        str(sector) if sector else None,
+            "pe_ratio": _safe_float(highlights.get("PERatio")),
+            "sector": str(sector) if sector else None,
         }

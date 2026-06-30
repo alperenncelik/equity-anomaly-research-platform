@@ -26,6 +26,7 @@ how this app runs its async code).
 No sleep() / no busy-wait anywhere: waiters park on a lock or a future and are
 woken by the runtime when the in-flight fetch completes.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -41,10 +42,10 @@ _MISS = object()  # sentinel distinct from any cacheable value (incl. None)
 
 class SharedCache:
     def __init__(self) -> None:
-        self._store: dict[Hashable, tuple[Any, float]] = {}      # key -> (value, expires_at monotonic)
-        self._meta_lock = threading.Lock()                       # guards _store + registries; held only briefly
-        self._key_locks: dict[Hashable, threading.Lock] = {}     # per-key sync single-flight
-        self._inflight: dict[Hashable, "asyncio.Future"] = {}    # per-key async single-flight
+        self._store: dict[Hashable, tuple[Any, float]] = {}  # key -> (value, expires_at monotonic)
+        self._meta_lock = threading.Lock()  # guards _store + registries; held only briefly
+        self._key_locks: dict[Hashable, threading.Lock] = {}  # per-key sync single-flight
+        self._inflight: dict[Hashable, "asyncio.Future"] = {}  # per-key async single-flight
         self._hits = 0
         self._misses = 0
 

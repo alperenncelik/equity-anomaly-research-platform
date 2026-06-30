@@ -1,6 +1,7 @@
 """
 test_order_builder.py — anti-stacking guard, network-free with a fake broker.
 """
+
 import sys
 from types import SimpleNamespace
 
@@ -27,8 +28,14 @@ class FakeBroker:
 
 
 def _order(ticker, tag="pead"):
-    return {"ticker": ticker, "side": "buy", "qty": 10, "order_type": "market",
-            "limit_price": None, "strategy_tag": tag}
+    return {
+        "ticker": ticker,
+        "side": "buy",
+        "qty": 10,
+        "order_type": "market",
+        "limit_price": None,
+        "strategy_tag": tag,
+    }
 
 
 def test_skips_already_held_ticker():

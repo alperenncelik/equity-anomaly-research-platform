@@ -6,6 +6,7 @@ this module rather than failing. Asserts the trainer NEVER fabricates a model on
 too little or single-class data, produces out-of-sample metrics on learnable
 data, and only marks a model 'ok' when its OOS precision clears the bar.
 """
+
 import sys
 
 import numpy as np
@@ -27,14 +28,26 @@ def check(name: str, ok: bool, detail: str = "") -> None:
 
 def _obs(i, label, z):
     return {
-        "obs_id": f"p{i}", "strategy": "pairs", "status": "closed", "label": label,
+        "obs_id": f"p{i}",
+        "strategy": "pairs",
+        "status": "closed",
+        "label": label,
         "opened_at": "2026-01-01T00:00:00+00:00",  # overwritten below via index spacing
         "closed_at": "2026-01-01T00:00:00+00:00",
         "realized_return_pct": 0.01 if label == "win" else -0.01,
-        "features": {"size_usd": 1000.0, "vix": 18.0, "yield_curve_spread": 0.2,
-                     "growth": 0.1, "macro_confidence": 0.6, "regime": "risk_on",
-                     "side": "long", "z_score": z, "half_life": 5.0,
-                     "hedge_ratio": 1.1, "pairs_confidence": 0.7},
+        "features": {
+            "size_usd": 1000.0,
+            "vix": 18.0,
+            "yield_curve_spread": 0.2,
+            "growth": 0.1,
+            "macro_confidence": 0.6,
+            "regime": "risk_on",
+            "side": "long",
+            "z_score": z,
+            "half_life": 5.0,
+            "hedge_ratio": 1.1,
+            "pairs_confidence": 0.7,
+        },
     }
 
 
@@ -69,15 +82,19 @@ def test_single_class_guard():
 
 def test_learnable_data_trains_and_scores():
     ds = build_matrix(_separable(120), "pairs")
-    res = train_meta_model(ds, model="gradient_boosting", n_splits=4,
-                           min_train_obs=60, min_precision=0.55)
+    res = train_meta_model(
+        ds, model="gradient_boosting", n_splits=4, min_train_obs=60, min_precision=0.55
+    )
     ok = res.status == "ok" and res.model is not None and bool(res.metrics)
     ok = ok and res.metrics["n_oos"] > 0 and res.metrics["precision"] >= 0.55
     # final model can score new rows
     proba = res.model.predict_proba(ds.X[:5])[:, 1]
     ok = ok and proba.shape == (5,) and bool(np.all((proba >= 0) & (proba <= 1)))
-    check("learnable_data_trains_and_scores", bool(ok),
-          f"status={res.status} prec={res.metrics.get('precision'):.3f} auc={res.metrics.get('auc')}")
+    check(
+        "learnable_data_trains_and_scores",
+        bool(ok),
+        f"status={res.status} prec={res.metrics.get('precision'):.3f} auc={res.metrics.get('auc')}",
+    )
 
 
 def test_oos_excludes_seed_block_no_leak():
@@ -86,8 +103,7 @@ def test_oos_excludes_seed_block_no_leak():
     # OOS predictions never cover the whole sample (the seed block is never tested)
     ok = 0 < res.oof_index.shape[0] < ds.n and res.oof_index.max() < ds.n
     ok &= len(set(res.oof_index.tolist())) == res.oof_index.shape[0]  # no dup
-    check("oos_excludes_seed_block_no_leak", bool(ok),
-          f"oos={res.oof_index.shape[0]}/{ds.n}")
+    check("oos_excludes_seed_block_no_leak", bool(ok), f"oos={res.oof_index.shape[0]}/{ds.n}")
 
 
 if __name__ == "__main__":

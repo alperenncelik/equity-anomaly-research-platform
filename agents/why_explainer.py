@@ -13,6 +13,7 @@ Two parts:
 All output is English. All figures are native Python floats rendered as strings;
 the report is a plain string (JSON/checkpoint-irrelevant — it's a chat message).
 """
+
 from __future__ import annotations
 
 import json
@@ -40,12 +41,13 @@ ExplainFn = Callable[[list[dict]], dict]
 
 # ── number formatting (CODE prints these — never the LLM) ─────────────────────
 
+
 def _f(x) -> float:
     try:
         v = float(x)
     except (TypeError, ValueError):
         return 0.0
-    return v if v == v else 0.0   # drop NaN
+    return v if v == v else 0.0  # drop NaN
 
 
 def _macro_header(macro: dict) -> str:
@@ -84,6 +86,7 @@ def _pead_figures(p: dict) -> str:
 
 
 # ── pure report builder ───────────────────────────────────────────────────────
+
 
 def build_why_report(
     portfolio_signals: list[dict],
@@ -125,16 +128,24 @@ def build_why_report(
         seen[ticker] = n + 1
         item_id = ticker if n == 0 else f"{ticker}#{n}"
 
-        items.append({
-            "id": item_id, "ticker": ticker, "side": sig["side"],
-            "size_usd": _f(sig.get("size_usd")), "label": label, "figures": figures,
-        })
+        items.append(
+            {
+                "id": item_id,
+                "ticker": ticker,
+                "side": sig["side"],
+                "size_usd": _f(sig.get("size_usd")),
+                "label": label,
+                "figures": figures,
+            }
+        )
 
     # One batched explanation call; never let it raise.
     sentences: dict = {}
     if explain_fn is not None:
         try:
-            sentences = explain_fn([{k: it[k] for k in ("id", "side", "figures")} for it in items]) or {}
+            sentences = (
+                explain_fn([{k: it[k] for k in ("id", "side", "figures")} for it in items]) or {}
+            )
         except Exception as e:
             log.warning("[why] explain_fn failed (%s) — numbers-only", e)
             sentences = {}
@@ -154,6 +165,7 @@ def build_why_report(
 
 # ── default explain_fn (batched LLM call; injectable chat) ────────────────────
 
+
 def llm_explain(items: list[dict], *, chat_fn=None) -> dict:
     """Batched one-sentence explanations: {id: sentence}. Returns {} on any error
     so the report falls back to numbers-only. The LLM only explains the figures."""
@@ -167,8 +179,12 @@ def llm_explain(items: list[dict], *, chat_fn=None) -> dict:
     )
     try:
         raw = chat_fn(
-            backend=EXPLAIN_BACKEND, system=SYSTEM_PROMPT, user=user,
-            temperature=0.2, max_tokens=min(80 * len(items) + 40, 800), json_mode=True,
+            backend=EXPLAIN_BACKEND,
+            system=SYSTEM_PROMPT,
+            user=user,
+            temperature=0.2,
+            max_tokens=min(80 * len(items) + 40, 800),
+            json_mode=True,
         )
         data = json.loads(str(raw).replace("```json", "").replace("```", "").strip())
         return {str(k): str(v) for k, v in data.items() if isinstance(v, str)}

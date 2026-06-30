@@ -16,6 +16,7 @@ Guarantees
   stable shape regardless of which categories happen to appear in a sample.
 * numpy/pandas only — no scikit-learn import here.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -26,8 +27,12 @@ import pandas as pd
 # ── feature vocabularies (fixed → stable, deterministic columns) ──────────────
 COMMON_NUMERIC = ["size_usd", "vix", "yield_curve_spread", "growth", "macro_confidence"]
 PAIRS_NUMERIC = ["z_score", "half_life", "hedge_ratio", "pairs_confidence"]
-PEAD_NUMERIC = ["earnings_surprise_pct", "revenue_surprise_pct", "sentiment_score",
-                "pead_confidence"]
+PEAD_NUMERIC = [
+    "earnings_surprise_pct",
+    "revenue_surprise_pct",
+    "sentiment_score",
+    "pead_confidence",
+]
 
 # One-hot categoricals: {field: ordered category vocabulary}. An unknown/missing
 # value encodes as all-zeros (no column gets a spurious 1).
@@ -38,8 +43,10 @@ COMMON_CATEGORICAL = {
 PEAD_CATEGORICAL = {"drift_direction": ["long", "short", "skip"]}
 
 _NUMERIC = {"pairs": COMMON_NUMERIC + PAIRS_NUMERIC, "pead": COMMON_NUMERIC + PEAD_NUMERIC}
-_CATEGORICAL = {"pairs": dict(COMMON_CATEGORICAL),
-                "pead": {**COMMON_CATEGORICAL, **PEAD_CATEGORICAL}}
+_CATEGORICAL = {
+    "pairs": dict(COMMON_CATEGORICAL),
+    "pead": {**COMMON_CATEGORICAL, **PEAD_CATEGORICAL},
+}
 
 
 def feature_names(strategy: str) -> list[str]:
@@ -53,13 +60,14 @@ def feature_names(strategy: str) -> list[str]:
 @dataclass
 class Dataset:
     """A per-strategy trainable matrix. X may contain NaN (impute downstream)."""
+
     strategy: str
     feature_names: list[str]
-    X: np.ndarray                       # (n, d) float64, NaN = unavailable
-    y: np.ndarray                       # (n,) int {0,1}: 1 = win
-    returns: np.ndarray                 # (n,) float realized_return_pct (may be NaN)
-    t_open: np.ndarray                  # (n,) datetime64[ns], decision time
-    t_close: np.ndarray                 # (n,) datetime64[ns], exit time
+    X: np.ndarray  # (n, d) float64, NaN = unavailable
+    y: np.ndarray  # (n,) int {0,1}: 1 = win
+    returns: np.ndarray  # (n,) float realized_return_pct (may be NaN)
+    t_open: np.ndarray  # (n,) datetime64[ns], decision time
+    t_close: np.ndarray  # (n,) datetime64[ns], exit time
     obs_ids: list[str] = field(default_factory=list)
 
     @property
@@ -100,8 +108,7 @@ def _label_to_binary(label, drop_flat: bool):
     return None  # unknown/missing label → drop
 
 
-def build_matrix(observations: list[dict], strategy: str,
-                 drop_flat: bool = True) -> Dataset:
+def build_matrix(observations: list[dict], strategy: str, drop_flat: bool = True) -> Dataset:
     """
     Pure: build one strategy's Dataset from already-loaded observation dicts
     (each shaped like `TradeJournal.export_observations()` output). Only CLOSED
@@ -132,8 +139,7 @@ def build_matrix(observations: list[dict], strategy: str,
 
     if rows:
         X = np.asarray(rows, dtype="float64")
-        order = np.argsort(pd.to_datetime(t_open, utc=True, errors="coerce").values,
-                           kind="stable")
+        order = np.argsort(pd.to_datetime(t_open, utc=True, errors="coerce").values, kind="stable")
     else:
         X = np.empty((0, len(cols)), dtype="float64")
         order = np.empty((0,), dtype=int)
@@ -157,8 +163,9 @@ def build_matrix(observations: list[dict], strategy: str,
     )
 
 
-def load_datasets(journal=None, drop_flat: bool = True,
-                  strategies=("pairs", "pead")) -> dict[str, Dataset]:
+def load_datasets(
+    journal=None, drop_flat: bool = True, strategies=("pairs", "pead")
+) -> dict[str, Dataset]:
     """
     Build per-strategy Datasets from the trade journal's observations. Injects the
     documented singleton by default; pass a TradeJournal for tests. Returns
@@ -166,6 +173,7 @@ def load_datasets(journal=None, drop_flat: bool = True,
     """
     if journal is None:
         from analytics.trade_journal import get_journal
+
         journal = get_journal()
     observations = journal.export_observations()
     return {s: build_matrix(observations, s, drop_flat=drop_flat) for s in strategies}

@@ -59,9 +59,11 @@ from risk.live_monitor import run_live_risk_check
 # the scheduler AND the per-trigger timezone, which is what actually fixes it.
 try:
     import pytz
+
     EASTERN = pytz.timezone("US/Eastern")
 except Exception:  # APScheduler 3.11+ dropped pytz -> stdlib ZoneInfo is accepted
     from zoneinfo import ZoneInfo
+
     EASTERN = ZoneInfo("America/New_York")
 
 
@@ -77,12 +79,13 @@ GRAPH = get_graph()
 
 # ── Job: 06:00 — Full pipeline run ───────────────────────────────────────────
 
+
 async def job_morning_pipeline():
     """
     Start the pipeline. Graph runs until interrupt_before=["human_gate_node"].
     Stores checkpoint in Redis. job_premarket() picks it up at 08:30.
     """
-    set_correlation_id(_thread_id())   # tag this run's logs
+    set_correlation_id(_thread_id())  # tag this run's logs
     log.info("=== 06:00 Morning pipeline starting ===")
 
     equity = get_broker().get_account_equity()
@@ -92,11 +95,22 @@ async def job_morning_pipeline():
         briefing="",
         pairs_signals=[],
         pead_signals=[],
-        macro_regime={"regime": "neutral", "vix": 0.0,
-                      "yield_curve_spread": 0.0, "growth": 0.0, "confidence": 0.0},
+        macro_regime={
+            "regime": "neutral",
+            "vix": 0.0,
+            "yield_curve_spread": 0.0,
+            "growth": 0.0,
+            "confidence": 0.0,
+        },
         portfolio_signals=[],
-        risk_check={"passed": False, "var_95": 0.0, "max_drawdown": 0.0,
-                    "gross_exposure": 0.0, "net_exposure": 0.0, "violations": []},
+        risk_check={
+            "passed": False,
+            "var_95": 0.0,
+            "max_drawdown": 0.0,
+            "gross_exposure": 0.0,
+            "net_exposure": 0.0,
+            "violations": [],
+        },
         approved=None,
         approval_note="",
         orders=[],
@@ -117,6 +131,7 @@ async def job_morning_pipeline():
 
 
 # ── Job: 08:30 — Send Telegram briefing + approval buttons ───────────────────
+
 
 async def job_premarket():
     """
@@ -155,9 +170,11 @@ async def job_premarket():
 # loop. For continuous reconciliation of still-open orders, operators can also
 # call _reconcile_fills() from the 60s live-monitor cycle.
 
+
 def _reconcile_fills(broker) -> None:
     try:
         from analytics.trade_journal import get_journal
+
         journal = get_journal()
         result = journal.reconcile(broker)
         # ML capture: fill realized outcomes for positions that have now closed.
@@ -169,10 +186,11 @@ def _reconcile_fills(broker) -> None:
 
 # ── Job: 12:00 — Midday review ───────────────────────────────────────────────
 
+
 async def job_midday():
     """Informational only — reconcile fills, then check positions vs plan."""
     broker = get_broker()
-    _reconcile_fills(broker)        # capture morning fills
+    _reconcile_fills(broker)  # capture morning fills
     positions = broker.get_positions()
     lines = ["📊 **Midday Review**"]
     for p in positions:
@@ -182,6 +200,7 @@ async def job_midday():
 
 
 # ── Job: 15:30 — Closing prep ────────────────────────────────────────────────
+
 
 async def job_closing():
     """EOD summary before market close, plus a performance snapshot/report."""
@@ -202,9 +221,9 @@ async def job_closing():
         from connectors.market_data import get_market_data_service
 
         journal = get_journal()
-        journal.reconcile(broker)              # capture end-of-day fills before reporting
-        journal.update_outcomes(broker)        # ML capture: label positions that closed today
-        snapshot_equity(journal, broker)       # persist today's equity for the curve
+        journal.reconcile(broker)  # capture end-of-day fills before reporting
+        journal.update_outcomes(broker)  # ML capture: label positions that closed today
+        snapshot_equity(journal, broker)  # persist today's equity for the curve
         report = PerformanceReport(
             journal=journal,
             market_data=get_market_data_service(),
@@ -221,12 +240,14 @@ async def job_closing():
 # the alerts it returns. This is the "normal" profit/holding exit path, distinct
 # from the stop-loss/drawdown breach path in run_live_risk_check().
 
+
 async def _run_position_exits() -> None:
     try:
         from analytics.trade_journal import get_journal
         from risk.position_manager import manage_exits
+
         broker = get_broker()
-        report = manage_exits(broker)         # market_data + journal default to singletons
+        report = manage_exits(broker)  # market_data + journal default to singletons
         for alert in report.get("alerts", []):
             await send_message(alert)
         # ML capture: label any observation whose position just closed (no-op
@@ -238,6 +259,7 @@ async def _run_position_exits() -> None:
 
 # ── Live risk monitor — runs every 60s during market hours ───────────────────
 
+
 async def live_risk_loop():
     """
     Async loop independent of LangGraph.
@@ -246,7 +268,7 @@ async def live_risk_loop():
     """
     while True:
         now = datetime.utcnow()
-        market_open  = now.replace(hour=13, minute=30, second=0, microsecond=0)
+        market_open = now.replace(hour=13, minute=30, second=0, microsecond=0)
         market_close = now.replace(hour=20, minute=0, second=0, microsecond=0)
 
         if market_open <= now <= market_close and now.weekday() < 5:  # Mon–Fri
@@ -263,21 +285,24 @@ async def live_risk_loop():
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 
+
 async def main():
     # Create the async Redis checkpoint indexes once, inside the running loop,
     # before any graph run streams a checkpoint.
     from graph.pipeline import asetup_checkpointer
+
     await asetup_checkpointer()
 
     scheduler = AsyncIOScheduler(timezone=EASTERN)
 
-    scheduler.add_job(job_morning_pipeline, CronTrigger(hour=6,  minute=0,  timezone=EASTERN))
-    scheduler.add_job(job_premarket,        CronTrigger(hour=8,  minute=30, timezone=EASTERN))
-    scheduler.add_job(job_midday,           CronTrigger(hour=12, minute=0,  timezone=EASTERN))
-    scheduler.add_job(job_closing,          CronTrigger(hour=15, minute=30, timezone=EASTERN))
+    scheduler.add_job(job_morning_pipeline, CronTrigger(hour=6, minute=0, timezone=EASTERN))
+    scheduler.add_job(job_premarket, CronTrigger(hour=8, minute=30, timezone=EASTERN))
+    scheduler.add_job(job_midday, CronTrigger(hour=12, minute=0, timezone=EASTERN))
+    scheduler.add_job(job_closing, CronTrigger(hour=15, minute=30, timezone=EASTERN))
 
     # Reset live-risk session baseline at the open (09:30 ET)
     from risk.live_monitor import reset_session
+
     scheduler.add_job(reset_session, CronTrigger(hour=9, minute=30, timezone=EASTERN))
 
     scheduler.start()
@@ -285,6 +310,7 @@ async def main():
 
     # ── Start Telegram bot polling (receives ✅/❌ button callbacks) ──────────
     from connectors.telegram_connector import build_bot_app
+
     bot_app = build_bot_app()
     await bot_app.initialize()
     await bot_app.start()

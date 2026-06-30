@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-RESEARCH_BACKEND = "deepseek-chat"   # swap to "qwen-72b" when Spark is online
+RESEARCH_BACKEND = "deepseek-chat"  # swap to "qwen-72b" when Spark is online
 
 SYSTEM_PROMPT = """You are the research analyst for a small systematic hedge fund.
 Produce a concise pre-market briefing in markdown. Cover, in this order:
@@ -38,8 +38,9 @@ Do NOT recommend specific trades or position sizes — that is handled downstrea
 Keep it under 400 words."""
 
 
-def generate_briefing(run_date: str, capital_usd: float,
-                      features: Optional["FeatureSet"] = None) -> str:
+def generate_briefing(
+    run_date: str, capital_usd: float, features: Optional["FeatureSet"] = None
+) -> str:
     """
     Generate the market briefing for the given date.
 

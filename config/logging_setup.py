@@ -11,6 +11,7 @@ Features:
 
 Call setup_logging() once at process start (idempotent). Entrypoints use it.
 """
+
 from __future__ import annotations
 
 import contextvars
@@ -21,7 +22,9 @@ import re
 from logging.handlers import RotatingFileHandler
 
 # ── correlation id ──────────────────────────────────────────────────────────────
-_CORRELATION_ID: "contextvars.ContextVar[str]" = contextvars.ContextVar("correlation_id", default="-")
+_CORRELATION_ID: "contextvars.ContextVar[str]" = contextvars.ContextVar(
+    "correlation_id", default="-"
+)
 
 
 def set_correlation_id(value: str):
@@ -42,7 +45,7 @@ class CorrelationIdFilter(logging.Filter):
 # ── secret redaction ────────────────────────────────────────────────────────────
 # Masks `api_key=...`, `token: ...`, `secret ...`, `Bearer xyz`, etc. in messages.
 _SECRET_RE = re.compile(
-    r'(?i)(api[_-]?key|api[_-]?token|secret(?:_key)?|access[_-]?token|token|password|bearer)'
+    r"(?i)(api[_-]?key|api[_-]?token|secret(?:_key)?|access[_-]?token|token|password|bearer)"
     r'(["\'=:\s]+)([^\s"\',}]+)'
 )
 
@@ -85,8 +88,9 @@ def _env_bool(name: str, default: bool) -> bool:
     return raw.strip().lower() in ("1", "true", "yes", "on")
 
 
-def setup_logging(level: str | None = None, json_format: bool | None = None,
-                  log_file: str | None = None) -> logging.Logger:
+def setup_logging(
+    level: str | None = None, json_format: bool | None = None, log_file: str | None = None
+) -> logging.Logger:
     """Configure the root logger (idempotent — replaces existing handlers)."""
     level = (level or os.getenv("LOG_LEVEL", "INFO")).upper()
     json_format = _env_bool("LOG_JSON", False) if json_format is None else json_format

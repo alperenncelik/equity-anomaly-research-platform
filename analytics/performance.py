@@ -15,6 +15,7 @@ Benchmark alignment note: MarketDataService.get_closes() returns bare closes
 TRAILING overlap (both are consecutive trading-day series). When dated series
 are available, align_returns_by_date() does an exact date intersection.
 """
+
 from __future__ import annotations
 
 import logging
@@ -64,6 +65,7 @@ def format_report_summary(report: dict) -> str:
 
 # ── alignment ────────────────────────────────────────────────────────────────
 
+
 def align_returns_by_date(a_by_date: dict, b_by_date: dict):
     """Exact date intersection → (np.array a, np.array b) over sorted common dates."""
     common = sorted(set(a_by_date) & set(b_by_date))
@@ -81,7 +83,10 @@ def _align_trailing(a, b):
 
 # ── benchmark comparison ─────────────────────────────────────────────────────
 
-def benchmark_comparison(strategy_returns, benchmark_returns, rf_annual: float | None = None) -> dict:
+
+def benchmark_comparison(
+    strategy_returns, benchmark_returns, rf_annual: float | None = None
+) -> dict:
     """
     Beta / Jensen alpha / excess return / tracking error / information ratio of
     strategy returns vs a benchmark. Inputs are daily-return series; they are
@@ -109,7 +114,9 @@ def benchmark_comparison(strategy_returns, benchmark_returns, rf_annual: float |
     excess_return = float(np.mean(active)) * M.TRADING_DAYS
     te_daily = float(np.std(active, ddof=1))
     tracking_error = te_daily * math.sqrt(M.TRADING_DAYS)
-    information_ratio = (float(np.mean(active)) / te_daily * math.sqrt(M.TRADING_DAYS)) if te_daily != 0 else None
+    information_ratio = (
+        (float(np.mean(active)) / te_daily * math.sqrt(M.TRADING_DAYS)) if te_daily != 0 else None
+    )
 
     return {
         "beta": M._safe(beta),
@@ -121,6 +128,7 @@ def benchmark_comparison(strategy_returns, benchmark_returns, rf_annual: float |
 
 
 # ── strategy attribution ─────────────────────────────────────────────────────
+
 
 def strategy_attribution(journal) -> dict:
     """
@@ -144,6 +152,7 @@ def strategy_attribution(journal) -> dict:
 
 
 # ── equity-curve source ──────────────────────────────────────────────────────
+
 
 def get_equity_curve(journal, alpaca=None) -> list[float]:
     """Equity values (oldest→newest). Prefer Alpaca portfolio history when the
@@ -169,6 +178,7 @@ def snapshot_equity(journal, alpaca) -> None:
 
 # ── orchestrator ─────────────────────────────────────────────────────────────
 
+
 class PerformanceReport:
     """
     Builds one JSON-serializable dict of all headline metrics. Inject the
@@ -180,12 +190,27 @@ class PerformanceReport:
     # The 11 headline metrics (others, e.g. excess_return/tracking_error and
     # attribution, are included as extras).
     HEADLINE = (
-        "total_return", "volatility", "sharpe", "sortino", "max_drawdown", "calmar",
-        "win_rate", "profit_factor", "beta", "alpha", "information_ratio",
+        "total_return",
+        "volatility",
+        "sharpe",
+        "sortino",
+        "max_drawdown",
+        "calmar",
+        "win_rate",
+        "profit_factor",
+        "beta",
+        "alpha",
+        "information_ratio",
     )
 
-    def __init__(self, journal, market_data=None, alpaca=None,
-                 rf_annual: float | None = None, benchmark: str | None = None) -> None:
+    def __init__(
+        self,
+        journal,
+        market_data=None,
+        alpaca=None,
+        rf_annual: float | None = None,
+        benchmark: str | None = None,
+    ) -> None:
         self.journal = journal
         self.market_data = market_data
         self.alpaca = alpaca
@@ -212,8 +237,11 @@ class PerformanceReport:
             "win_rate": M.win_rate(trips),
             "profit_factor": M.profit_factor(trips),
             # benchmark metrics (default None)
-            "beta": None, "alpha": None, "excess_return": None,
-            "tracking_error": None, "information_ratio": None,
+            "beta": None,
+            "alpha": None,
+            "excess_return": None,
+            "tracking_error": None,
+            "information_ratio": None,
             # attribution
             "attribution": strategy_attribution(self.journal),
         }

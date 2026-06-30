@@ -9,6 +9,7 @@ block — no values are fabricated.
 To activate later: implement features_for() against the real backend and make
 available() gate on backend readiness AND FEATURE_INSIDER_ENABLED=true.
 """
+
 from __future__ import annotations
 
 from typing import Optional

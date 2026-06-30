@@ -1,6 +1,7 @@
 """
 test_status_report.py — /status live-snapshot builder, network-free with fakes.
 """
+
 import sys
 from types import SimpleNamespace
 
@@ -17,9 +18,13 @@ def check(name: str, ok: bool, detail: str = "") -> None:
 
 def _pos(symbol, side, mv, upl, uplpc, ipl, iplpc):
     return SimpleNamespace(
-        symbol=symbol, side=side, market_value=mv,
-        unrealized_pl=upl, unrealized_plpc=uplpc,
-        unrealized_intraday_pl=ipl, unrealized_intraday_plpc=iplpc,
+        symbol=symbol,
+        side=side,
+        market_value=mv,
+        unrealized_pl=upl,
+        unrealized_plpc=uplpc,
+        unrealized_intraday_pl=ipl,
+        unrealized_intraday_plpc=iplpc,
         qty="1",
     )
 
@@ -48,16 +53,20 @@ def test_short_gain_shows_positive_signed_fields():
     # A short that fell in price → Alpaca reports POSITIVE unrealized → render as-is.
     positions = [_pos("TSLA", "short", 5000.0, 150.0, 0.03, 75.0, 0.015)]
     rep = build_status_report(SNAP, positions, 100000.0)
-    ok = ("⬇ TSLA  mv $5,000 | since +3.00% +$150 | today +1.50% +$75" in rep
-          and "-$150" not in rep)   # we did NOT flip the sign
+    ok = (
+        "⬇ TSLA  mv $5,000 | since +3.00% +$150 | today +1.50% +$75" in rep and "-$150" not in rep
+    )  # we did NOT flip the sign
     check("short_gain_shows_positive_signed_fields", ok, rep.replace("\n", " ⏎ "))
 
 
 def test_no_positions_shows_header_and_message():
     rep = build_status_report(SNAP, [], 100000.0)
-    ok = ("Equity: $105,000" in rep and "Total: +5.00%" in rep
-          and "Open positions: 0 | Unrealized P&L: +$0" in rep
-          and "No open positions." in rep)
+    ok = (
+        "Equity: $105,000" in rep
+        and "Total: +5.00%" in rep
+        and "Open positions: 0 | Unrealized P&L: +$0" in rep
+        and "No open positions." in rep
+    )
     check("no_positions_shows_header_and_message", ok, rep.replace("\n", " ⏎ "))
 
 
@@ -76,9 +85,16 @@ def test_missing_equity_degrades():
 
 
 def test_position_missing_field_renders_na():
-    p = SimpleNamespace(symbol="X", side="long", market_value=None,
-                        unrealized_pl=None, unrealized_plpc=None,
-                        unrealized_intraday_pl=10.0, unrealized_intraday_plpc=0.01, qty="1")
+    p = SimpleNamespace(
+        symbol="X",
+        side="long",
+        market_value=None,
+        unrealized_pl=None,
+        unrealized_plpc=None,
+        unrealized_intraday_pl=10.0,
+        unrealized_intraday_plpc=0.01,
+        qty="1",
+    )
     rep = build_status_report(SNAP, [p], 100000.0)
     ok = "⬆ X  mv n/a | since n/a n/a | today +1.00% +$10" in rep
     check("position_missing_field_renders_na", ok, rep.replace("\n", " ⏎ "))

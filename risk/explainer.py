@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-EXPLAINER_BACKEND = "deepseek-chat"   # swap to a local R1-distill endpoint when online
+EXPLAINER_BACKEND = "deepseek-chat"  # swap to a local R1-distill endpoint when online
 
 SYSTEM_PROMPT = """You explain risk-limit breaches to a trader in plain English.
 You are given a list of violations and the proposed positions. Write 1-2 short
@@ -49,10 +49,13 @@ def explain_violations(
     if not violations:
         return "No violations."
 
-    positions_summary = "\n".join(
-        f'  {s["side"]} {s["ticker"]} ${s["size_usd"]:,.0f} [{s["strategy"]}]'
-        for s in portfolio_signals
-    ) or "  (no positions)"
+    positions_summary = (
+        "\n".join(
+            f'  {s["side"]} {s["ticker"]} ${s["size_usd"]:,.0f} [{s["strategy"]}]'
+            for s in portfolio_signals
+        )
+        or "  (no positions)"
+    )
 
     user_prompt = (
         "Violations:\n" + "\n".join(f"  - {v}" for v in violations) + "\n\n"

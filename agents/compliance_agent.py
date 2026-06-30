@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-COMPLIANCE_BACKEND = "deepseek-chat"   # swap to "qwen-72b" when Spark online
+COMPLIANCE_BACKEND = "deepseek-chat"  # swap to "qwen-72b" when Spark online
 
 SYSTEM_PROMPT = """You are a trading compliance reviewer. You receive a list of
 proposed positions. Flag any of the following problems:
@@ -83,6 +83,7 @@ def pre_trade_check(
 
 
 # ── Deterministic guards ──────────────────────────────────────────────────────
+
 
 def _deterministic_checks(signals: list["PortfolioSignal"]) -> tuple[bool, str]:
     """Hard checks that don't need an LLM."""

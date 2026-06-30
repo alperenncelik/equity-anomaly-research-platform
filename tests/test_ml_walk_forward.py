@@ -5,6 +5,7 @@ Pure numpy; no network, no sklearn. The contract under test: every training row
 in a fold has its label fully RESOLVED before the embargoed start of that fold's
 test block, train always precedes test in time, and test blocks are disjoint.
 """
+
 import sys
 
 import numpy as np
@@ -48,8 +49,11 @@ def test_embargo_strictly_shrinks_train():
     no_emb = walk_forward_splits(t_open, t_close, n_splits=5, embargo_pct=0.0)
     emb = walk_forward_splits(t_open, t_close, n_splits=5, embargo_pct=0.10)
     sized = sum(len(tr) for tr, _ in no_emb) >= sum(len(tr) for tr, _ in emb)
-    check("embargo_strictly_shrinks_train", sized and bool(emb),
-          f"train rows {sum(len(tr) for tr,_ in no_emb)} ≥ {sum(len(tr) for tr,_ in emb)}")
+    check(
+        "embargo_strictly_shrinks_train",
+        sized and bool(emb),
+        f"train rows {sum(len(tr) for tr,_ in no_emb)} ≥ {sum(len(tr) for tr,_ in emb)}",
+    )
 
 
 def test_test_blocks_disjoint_and_ordered():
@@ -60,8 +64,8 @@ def test_test_blocks_disjoint_and_ordered():
     last_max = -1
     for _, test in folds:
         s = set(int(i) for i in test)
-        ok &= len(s & seen) == 0          # disjoint
-        ok &= min(test) > last_max         # blocks advance in time
+        ok &= len(s & seen) == 0  # disjoint
+        ok &= min(test) > last_max  # blocks advance in time
         seen |= s
         last_max = max(int(i) for i in test)
     check("test_blocks_disjoint_and_ordered", ok, f"{len(seen)} unique test rows")
@@ -70,10 +74,14 @@ def test_test_blocks_disjoint_and_ordered():
 def test_tiny_sample_is_graceful():
     t_open, t_close = _times(3, holding_days=1)
     folds = walk_forward_splits(t_open, t_close, n_splits=5, embargo_pct=0.0)
-    folds0 = walk_forward_splits(np.empty(0, "datetime64[ns]"),
-                                 np.empty(0, "datetime64[ns]"), n_splits=5)
-    check("tiny_sample_is_graceful", isinstance(folds, list) and folds0 == [],
-          f"{len(folds)} folds from n=3; n=0 → {folds0}")
+    folds0 = walk_forward_splits(
+        np.empty(0, "datetime64[ns]"), np.empty(0, "datetime64[ns]"), n_splits=5
+    )
+    check(
+        "tiny_sample_is_graceful",
+        isinstance(folds, list) and folds0 == [],
+        f"{len(folds)} folds from n=3; n=0 → {folds0}",
+    )
 
 
 if __name__ == "__main__":

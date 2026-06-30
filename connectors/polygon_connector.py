@@ -64,7 +64,7 @@ class PolygonClient:
         except requests.exceptions.HTTPError as e:
             # Surface the HTTP status (e.g. 401/403 bad key, 429 rate limit) with context
             status = getattr(e.response, "status_code", "?")
-            body = (e.response.text[:200] if e.response is not None else "")
+            body = e.response.text[:200] if e.response is not None else ""
             log.error("[polygon] get_closes(%s) HTTP %s: %s", ticker, status, body)
             raise RuntimeError(f"Polygon get_closes failed for {ticker} (HTTP {status})") from e
         except requests.exceptions.RequestException as e:
@@ -77,8 +77,12 @@ class PolygonClient:
         if not closes:
             log.warning("[polygon] %s returned no closes (check ticker/plan/date range)", ticker)
         elif len(closes) < lookback_days:
-            log.warning("[polygon] %s returned %d closes (<%d requested)",
-                        ticker, len(closes), lookback_days)
+            log.warning(
+                "[polygon] %s returned %d closes (<%d requested)",
+                ticker,
+                len(closes),
+                lookback_days,
+            )
 
         return closes[-lookback_days:]
 

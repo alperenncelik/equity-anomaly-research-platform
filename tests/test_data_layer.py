@@ -13,6 +13,7 @@ Covers:
 
 Run:  python test_data_layer.py   (exit 0 = all pass)
 """
+
 import asyncio
 import sys
 import threading
@@ -50,7 +51,7 @@ def test_ttl():
         return n["v"]
 
     a = c.get_or_compute("k", ttl=100, compute=make)
-    b = c.get_or_compute("k", ttl=100, compute=make)   # fresh -> cached
+    b = c.get_or_compute("k", ttl=100, compute=make)  # fresh -> cached
     fresh_ok = a == 1 and b == 1 and n["v"] == 1
 
     # ttl=0 means expires_at <= now immediately -> always recomputes (no sleep).
@@ -58,8 +59,11 @@ def test_ttl():
     y = c.get_or_compute("z", ttl=0, compute=make)
     expiry_ok = x != y and n["v"] == 3
 
-    check("ttl_fresh_hit_and_expiry", fresh_ok and expiry_ok,
-          f"fresh=({a},{b}) expired=({x},{y}) calls={n['v']}")
+    check(
+        "ttl_fresh_hit_and_expiry",
+        fresh_ok and expiry_ok,
+        f"fresh=({a},{b}) expired=({x},{y}) calls={n['v']}",
+    )
 
 
 # ── 2. Thread-safe coalescing ─────────────────────────────────────────────────
@@ -72,8 +76,8 @@ def test_thread_coalesce():
 
     def slow_fetch():
         fetches["n"] += 1
-        entered.set()              # signal leader is inside compute
-        release.wait(timeout=5)    # block (not sleep) until the test releases
+        entered.set()  # signal leader is inside compute
+        release.wait(timeout=5)  # block (not sleep) until the test releases
         return "VALUE"
 
     threads = [
@@ -82,13 +86,16 @@ def test_thread_coalesce():
     ]
     for t in threads:
         t.start()
-    entered.wait(timeout=5)        # a single leader is now computing
-    release.set()                  # let it finish; followers find the cached value
+    entered.wait(timeout=5)  # a single leader is now computing
+    release.set()  # let it finish; followers find the cached value
     for t in threads:
         t.join(timeout=5)
 
-    check("thread_single_flight", fetches["n"] == 1 and out == ["VALUE"] * 8,
-          f"fetches={fetches['n']} results={len(out)}")
+    check(
+        "thread_single_flight",
+        fetches["n"] == 1 and out == ["VALUE"] * 8,
+        f"fetches={fetches['n']} results={len(out)}",
+    )
 
 
 # ── 3. Async coalescing ───────────────────────────────────────────────────────
@@ -99,15 +106,18 @@ def test_async_coalesce():
 
         async def fetch():
             n["v"] += 1
-            await _yield_once_coro()   # yield so siblings register as followers
+            await _yield_once_coro()  # yield so siblings register as followers
             return "A"
 
         res = await asyncio.gather(*[c.aget_or_compute("same", 60, fetch) for _ in range(8)])
         return n["v"], res
 
     fetches, res = asyncio.run(run())
-    check("async_single_flight", fetches == 1 and res == ["A"] * 8,
-          f"fetches={fetches} results={len(res)}")
+    check(
+        "async_single_flight",
+        fetches == 1 and res == ["A"] * 8,
+        f"fetches={fetches} results={len(res)}",
+    )
 
 
 # ── 4. Shared cache across sync + async paths ─────────────────────────────────
@@ -125,13 +135,16 @@ def test_shared_cross_path():
             await _yield_once_coro()
             return "Y"
 
-        v1 = c.get_or_compute("shared", 60, sync_fetch)          # sync populates
+        v1 = c.get_or_compute("shared", 60, sync_fetch)  # sync populates
         v2 = await c.aget_or_compute("shared", 60, async_fetch)  # async hits cache
         return v1, v2, n["v"]
 
     v1, v2, n = asyncio.run(run())
-    check("shared_cache_cross_path", v1 == "X" and v2 == "X" and n == 1,
-          f"sync={v1} async={v2} fetches={n}")
+    check(
+        "shared_cache_cross_path",
+        v1 == "X" and v2 == "X" and n == 1,
+        f"sync={v1} async={v2} fetches={n}",
+    )
 
 
 # ── 5. Rate limiter: caps the rate, and never blocks the loop ─────────────────
@@ -147,24 +160,27 @@ def test_rate_limiter():
 
     stamps = asyncio.run(run())
     first_three_fast = all(s < 0.2 for s in stamps[:3])
-    fourth_delayed = stamps[3] >= 0.25      # had to wait ~one period
-    check("rate_limiter_caps_rate", first_three_fast and fourth_delayed,
-          f"stamps={[round(s, 2) for s in stamps]}")
+    fourth_delayed = stamps[3] >= 0.25  # had to wait ~one period
+    check(
+        "rate_limiter_caps_rate",
+        first_three_fast and fourth_delayed,
+        f"stamps={[round(s, 2) for s in stamps]}",
+    )
 
 
 def test_rate_limiter_nonblocking():
     async def run():
         rl = AsyncRateLimiter(max_calls=1, period=0.3)
-        await rl.acquire()              # consume the only slot
+        await rl.acquire()  # consume the only slot
         ticks = {"n": 0}
 
         async def ticker():
-            for _ in range(100):        # advance while the waiter is parked
+            for _ in range(100):  # advance while the waiter is parked
                 await _yield_once_coro()
                 ticks["n"] += 1
 
         async def waiter():
-            await rl.acquire()          # parks ~period; must yield to ticker
+            await rl.acquire()  # parks ~period; must yield to ticker
 
         await asyncio.gather(waiter(), ticker())
         return ticks["n"]
@@ -199,26 +215,38 @@ class CountingFRED:
 
 def test_service_dedup_sync():
     poly = CountingPolygon()
-    svc = MarketDataService(polygon=poly, eodhd=CountingEODHD(), fred=CountingFRED(),
-                            cache=SharedCache(), config=DataLayerConfig.from_env())
+    svc = MarketDataService(
+        polygon=poly,
+        eodhd=CountingEODHD(),
+        fred=CountingFRED(),
+        cache=SharedCache(),
+        config=DataLayerConfig.from_env(),
+    )
     a = svc.get_closes("AAPL", 60)
-    b = svc.get_closes("AAPL", 60)   # duplicate -> cached
-    svc.get_closes("AAPL", 30)       # different range -> new fetch
-    check("service_dedup_sync", poly.closes_calls == 2 and a == b == [1.0, 2.0, 3.0],
-          f"polygon_calls={poly.closes_calls} (expected 2: one per distinct range)")
+    b = svc.get_closes("AAPL", 60)  # duplicate -> cached
+    svc.get_closes("AAPL", 30)  # different range -> new fetch
+    check(
+        "service_dedup_sync",
+        poly.closes_calls == 2 and a == b == [1.0, 2.0, 3.0],
+        f"polygon_calls={poly.closes_calls} (expected 2: one per distinct range)",
+    )
 
 
 def test_service_dedup_async():
     async def run():
         poly = CountingPolygon()
-        svc = MarketDataService(polygon=poly, eodhd=CountingEODHD(), fred=CountingFRED(),
-                                cache=SharedCache())
+        svc = MarketDataService(
+            polygon=poly, eodhd=CountingEODHD(), fred=CountingFRED(), cache=SharedCache()
+        )
         res = await asyncio.gather(*[svc.aget_closes("MSFT", 60) for _ in range(5)])
         return poly.closes_calls, res
 
     calls, res = asyncio.run(run())
-    check("service_dedup_async", calls == 1 and all(r == [1.0, 2.0, 3.0] for r in res),
-          f"polygon_calls={calls} (expected 1 for 5 concurrent identical requests)")
+    check(
+        "service_dedup_async",
+        calls == 1 and all(r == [1.0, 2.0, 3.0] for r in res),
+        f"polygon_calls={calls} (expected 1 for 5 concurrent identical requests)",
+    )
 
 
 def test_eodhd_fundamentals_sector():
@@ -229,10 +257,15 @@ def test_eodhd_fundamentals_sector():
     class FakeResp:
         def raise_for_status(self):
             pass
+
         def json(self):
             return {
                 "General": {"GicSector": "Energy", "Sector": "Oil & Gas"},
-                "Highlights": {"MarketCapitalization": 1.0e11, "ProfitMargin": 0.2, "PERatio": 15.0},
+                "Highlights": {
+                    "MarketCapitalization": 1.0e11,
+                    "ProfitMargin": 0.2,
+                    "PERatio": 15.0,
+                },
             }
 
     class FakeSession:

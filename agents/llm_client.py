@@ -27,12 +27,12 @@ _BACKENDS = {
     "deepseek": {
         "base_url": "https://api.deepseek.com/v1",
         "api_key_env": "DEEPSEEK_API_KEY",
-        "model": "deepseek-reasoner",     # R1
+        "model": "deepseek-reasoner",  # R1
     },
     "deepseek-chat": {
         "base_url": "https://api.deepseek.com/v1",
         "api_key_env": "DEEPSEEK_API_KEY",
-        "model": "deepseek-chat",         # V3
+        "model": "deepseek-chat",  # V3
     },
     # ── Local Spark endpoints (vLLM OpenAI-compatible) ──
     "qwen-72b": {
@@ -81,7 +81,7 @@ def chat(
         model=cfg["model"],
         messages=[
             {"role": "system", "content": system},
-            {"role": "user",   "content": user},
+            {"role": "user", "content": user},
         ],
         temperature=temperature,
         max_tokens=max_tokens,

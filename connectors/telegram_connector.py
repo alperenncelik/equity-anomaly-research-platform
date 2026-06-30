@@ -46,7 +46,7 @@ def _parse_chat_id(raw: str | None) -> int:
 
 
 BOT_TOKEN = (os.getenv("TELEGRAM_BOT_TOKEN", "") or "").strip()
-CHAT_ID   = _parse_chat_id(os.getenv("TELEGRAM_CHAT_ID"))
+CHAT_ID = _parse_chat_id(os.getenv("TELEGRAM_CHAT_ID"))
 
 _bot = Bot(token=BOT_TOKEN) if BOT_TOKEN else None
 if not BOT_TOKEN:
@@ -56,6 +56,7 @@ elif not CHAT_ID:
 
 
 # ── Send helpers ──────────────────────────────────────────────────────────────
+
 
 async def send_message(text: str) -> None:
     if not _bot:
@@ -102,17 +103,17 @@ async def send_briefing_with_approval(
     text = "\n".join(lines)
 
     # ── Approval keyboard ─────────────────────────────────────────────────────
-    keyboard = InlineKeyboardMarkup([
+    keyboard = InlineKeyboardMarkup(
         [
-            InlineKeyboardButton("✅ Approve", callback_data=f"approve:{thread_id}"),
-            InlineKeyboardButton("❌ Reject",  callback_data=f"reject:{thread_id}"),
+            [
+                InlineKeyboardButton("✅ Approve", callback_data=f"approve:{thread_id}"),
+                InlineKeyboardButton("❌ Reject", callback_data=f"reject:{thread_id}"),
+            ]
         ]
-    ])
+    )
 
     if _bot:
-        await _bot.send_message(
-            chat_id=CHAT_ID, text=text, reply_markup=keyboard, parse_mode=None
-        )
+        await _bot.send_message(chat_id=CHAT_ID, text=text, reply_markup=keyboard, parse_mode=None)
     else:
         log.warning("[telegram] Would have sent approval request for thread %s", thread_id)
 
@@ -122,6 +123,7 @@ async def send_execution_report(report: str) -> None:
 
 
 # ── Sync bridges (for sync LangGraph nodes) ──────────────────────────────────
+
 
 def _run_coro(coro) -> None:
     """
@@ -176,6 +178,7 @@ def send_execution_report_sync(report: str) -> None:
 
 # ── Approval callback handler ─────────────────────────────────────────────────
 
+
 async def handle_approval_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Triggered when trader taps ✅ or ❌.
@@ -186,22 +189,25 @@ async def handle_approval_callback(update: Update, context: ContextTypes.DEFAULT
     4. Acknowledge button press
     """
     from graph.pipeline import get_graph  # import here to avoid circular at module load
+
     GRAPH = get_graph()
 
-    query    = update.callback_query
+    query = update.callback_query
     await query.answer()
 
-    data      = query.data or ""
+    data = query.data or ""
     action, thread_id = data.split(":", 1) if ":" in data else (data, "")
-    approved  = action == "approve"
-    note      = f"Trader {'approved' if approved else 'rejected'} at {query.message.date}"
+    approved = action == "approve"
+    note = f"Trader {'approved' if approved else 'rejected'} at {query.message.date}"
 
     config = {"configurable": {"thread_id": thread_id}}
 
     # Inject trader's decision into checkpoint (async saver → async method)
     await GRAPH.aupdate_state(config, {"approved": approved, "approval_note": note})
 
-    status_msg = "✅ Approved — executing orders..." if approved else "❌ Rejected — no trades today."
+    status_msg = (
+        "✅ Approved — executing orders..." if approved else "❌ Rejected — no trades today."
+    )
     await query.edit_message_text(text=f"{query.message.text}\n\n{status_msg}", parse_mode=None)
 
     if approved:
@@ -212,6 +218,7 @@ async def handle_approval_callback(update: Update, context: ContextTypes.DEFAULT
 
 
 # ── /why command — per-position rationale for today's brief ──────────────────
+
 
 def _authorized(update: Update) -> bool:
     """Only respond to the configured trader chat; ignore everyone else."""
@@ -285,6 +292,7 @@ async def handle_why_command(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
 # ── /status command — live portfolio snapshot (read-only, broker-direct) ─────
 
+
 async def handle_status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     /status — a LIVE snapshot pulled straight from the broker (NOT the Redis
@@ -321,6 +329,7 @@ async def handle_status_command(update: Update, context: ContextTypes.DEFAULT_TY
 
 
 # ── Bot application setup ─────────────────────────────────────────────────────
+
 
 def build_bot_app() -> Application:
     """Build the telegram bot application. Call once in scheduler.py."""

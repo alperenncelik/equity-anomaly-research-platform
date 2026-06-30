@@ -12,6 +12,7 @@ behaviour is unchanged unless an operator overrides a limit via .env.
     limits = get_risk_limits()
     if gross_pct > limits.gross_exposure_limit: ...
 """
+
 from __future__ import annotations
 
 import logging
@@ -26,37 +27,37 @@ log = logging.getLogger(__name__)
 @dataclass(frozen=True)
 class RiskLimits:
     # ── Portfolio exposure ──
-    gross_exposure_limit: float        # gross / capital
-    net_exposure_limit: float          # |long - short| / capital
-    single_position_limit: float       # per position / capital
+    gross_exposure_limit: float  # gross / capital
+    net_exposure_limit: float  # |long - short| / capital
+    single_position_limit: float  # per position / capital
     max_positions_per_strategy: int
 
     # ── Maximum portfolio risk (parametric VaR budget) ──
-    var_limit_pct: float               # 1-day 95% VaR / capital
+    var_limit_pct: float  # 1-day 95% VaR / capital
     volatility_lookback: int
 
     # ── Return history for covariance VaR + realized drawdown ──
-    returns_lookback: int              # trading days of closes to pull per ticker
-    returns_min_obs: int               # minimum return observations to use history
+    returns_lookback: int  # trading days of closes to pull per ticker
+    returns_min_obs: int  # minimum return observations to use history
 
     # ── Maximum drawdown protection (pre-trade estimate) ──
-    max_drawdown_limit: float          # estimated worst-case drawdown / capital
+    max_drawdown_limit: float  # estimated worst-case drawdown / capital
 
     # ── Sector exposure (net, directional) ──
     sector_net_exposure_limit: float
 
     # ── Pair (statistical-arbitrage) exposure ──
-    pair_total_exposure_limit: float   # total gross allocated to pairs / capital
-    max_pair_gross: float              # gross of any single pair / capital
+    pair_total_exposure_limit: float  # total gross allocated to pairs / capital
+    max_pair_gross: float  # gross of any single pair / capital
 
     # ── Correlation concentration check ──
-    correlation_limit: float           # max |corr| between distinct positions
+    correlation_limit: float  # max |corr| between distinct positions
     correlation_lookback: int
-    correlation_enabled: bool          # off by default (needs a price provider)
+    correlation_enabled: bool  # off by default (needs a price provider)
 
     # ── Live (intraday) monitor ──
-    intraday_loss_limit: float         # session drawdown → flatten/alert
-    single_position_stop: float        # per-name adverse move → close
+    intraday_loss_limit: float  # session drawdown → flatten/alert
+    single_position_stop: float  # per-name adverse move → close
     liquidate_on_breach: bool
 
     @classmethod

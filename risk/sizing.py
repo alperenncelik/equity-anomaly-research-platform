@@ -8,6 +8,7 @@ The default scheme is capped equal-weight (what the portfolio agent already
 did); a confidence-weighted variant is provided for callers that want to tilt
 toward higher-conviction signals. Both always respect the single-position cap.
 """
+
 from __future__ import annotations
 
 
@@ -19,7 +20,9 @@ def equal_weight(n: int, gross_cap: float, single_cap: float) -> float:
     return min(gross_cap / n, single_cap)
 
 
-def confidence_weights(confidences: list[float], gross_cap: float, single_cap: float) -> list[float]:
+def confidence_weights(
+    confidences: list[float], gross_cap: float, single_cap: float
+) -> list[float]:
     """Distribute `gross_cap` across units proportionally to confidence, each
     capped at `single_cap`. Falls back to equal-weight if confidences are absent
     or sum to zero. Returns a list of per-unit weights aligned to the input."""

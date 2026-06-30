@@ -7,6 +7,7 @@ Values are sourced from the unified, validated settings (config.settings), read
 once when the shared MarketDataService is built. Defaults live in Settings and
 are unchanged from the previous os.getenv fallbacks.
 """
+
 from __future__ import annotations
 
 import logging

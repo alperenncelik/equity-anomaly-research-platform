@@ -10,6 +10,7 @@ Alpaca's unrealized fields are already SIGNED for the position's direction — a
 short that falls in price reports a POSITIVE unrealized_pl/plpc — so we render
 them as-is and never flip signs.
 """
+
 from __future__ import annotations
 
 from typing import Optional
@@ -22,7 +23,7 @@ def _f(x) -> Optional[float]:
         v = float(x)
     except (TypeError, ValueError):
         return None
-    return v if v == v else None   # drop NaN
+    return v if v == v else None  # drop NaN
 
 
 def _money(x) -> str:
@@ -65,11 +66,15 @@ def build_status_report(snapshot: dict, positions: list, starting_capital: float
 
     # ── Header (portfolio) ────────────────────────────────────────────────────
     if equity is not None:
-        lines.append(f"Equity: {_money(equity)}" + (f"  (cash {_money(cash)})" if cash is not None else ""))
+        lines.append(
+            f"Equity: {_money(equity)}" + (f"  (cash {_money(cash)})" if cash is not None else "")
+        )
         if start and start != 0:
             lines.append(f"Total: {_pct((equity - start) / start)} ({_smoney(equity - start)})")
         if last_equity is not None and last_equity != 0:
-            lines.append(f"Today: {_pct((equity - last_equity) / last_equity)} ({_smoney(equity - last_equity)})")
+            lines.append(
+                f"Today: {_pct((equity - last_equity) / last_equity)} ({_smoney(equity - last_equity)})"
+            )
     else:
         lines.append("Equity: n/a")
 

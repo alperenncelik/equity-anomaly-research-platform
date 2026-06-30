@@ -14,6 +14,7 @@ Usage:
     async with limiter:
         ... do the rate-limited call ...
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -36,8 +37,8 @@ class AsyncRateLimiter:
             raise ValueError("period must be > 0")
         self.max_calls = int(max_calls)
         self.period = float(period)
-        self._grants: deque[float] = deque()   # monotonic timestamps of recent grants
-        self._lock = asyncio.Lock()            # serialize acquirers → FIFO fairness, no herd
+        self._grants: deque[float] = deque()  # monotonic timestamps of recent grants
+        self._lock = asyncio.Lock()  # serialize acquirers → FIFO fairness, no herd
 
     async def acquire(self) -> None:
         # Holding the lock across the wait serializes waiters into FIFO order and

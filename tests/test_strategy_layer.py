@@ -12,6 +12,7 @@ No network, no API keys. Covers:
 
 Run:  python test_strategy_layer.py   (exit 0 = all pass)
 """
+
 import sys
 
 import strategies.pairs_trading as pairs
@@ -31,17 +32,18 @@ def check(name: str, ok: bool, detail: str = "") -> None:
 # ── Fakes ─────────────────────────────────────────────────────────────────────
 class FakeMD:
     """Cointegrated-ish pair: A ~ 2*B with a divergence at the end, so |z| is large."""
+
     def __init__(self, earnings=None, fundamentals=None):
         self._earnings = earnings or []
         self._fundamentals = fundamentals or {}
 
     def get_closes(self, ticker, lookback_days=60):
         base = [100.0 + i * 0.1 for i in range(lookback_days)]
-        if ticker == "AAA":            # leg A: 2x leg B, then spikes down at the end
+        if ticker == "AAA":  # leg A: 2x leg B, then spikes down at the end
             series = [2.0 * x for x in base]
             series[-1] = series[-1] - 8.0
             return series
-        return base                    # leg B
+        return base  # leg B
 
     def get_recent_earnings(self, lookback_days):
         return list(self._earnings)
@@ -58,53 +60,97 @@ def test_pairs_signal():
     ok = (
         len(sigs) == 1
         and sigs[0]["pair"] == ("AAA", "BBB")
-        and "hedge_ratio" in sigs[0] and isinstance(sigs[0]["hedge_ratio"], float)
+        and "hedge_ratio" in sigs[0]
+        and isinstance(sigs[0]["hedge_ratio"], float)
         and "half_life" in sigs[0]
         and sigs[0]["side"] in ("long", "short")
         and 0.0 <= sigs[0]["confidence"] <= 1.0
         # all numerics native floats (serde-safe for the checkpointer)
-        and all(isinstance(sigs[0][k], float) for k in ("hedge_ratio", "z_score", "half_life", "confidence"))
+        and all(
+            isinstance(sigs[0][k], float)
+            for k in ("hedge_ratio", "z_score", "half_life", "confidence")
+        )
     )
     check("pairs_signal_shape", ok, f"signal={sigs[0] if sigs else None}")
 
 
 # ── 2. Two-leg dollar-neutral expansion ───────────────────────────────────────
 def test_two_leg_expansion():
-    sig = {"pair": ("GS", "MS"), "hedge_ratio": 1.3, "z_score": -2.5,
-           "half_life": 5.0, "side": "long", "confidence": 0.8}
+    sig = {
+        "pair": ("GS", "MS"),
+        "hedge_ratio": 1.3,
+        "z_score": -2.5,
+        "half_life": 5.0,
+        "side": "long",
+        "confidence": 0.8,
+    }
     legs = _build_pair_positions([sig], capital_usd=100_000.0, gross_cap=1.20)
     by_ticker = {l["ticker"]: l for l in legs}
     ok = (
         len(legs) == 2
         and {l["pair_id"] for l in legs} == {"GS-MS"}
-        and by_ticker["GS"]["side"] == "long" and by_ticker["MS"]["side"] == "short"   # long spread
-        and abs(by_ticker["GS"]["size_usd"] - by_ticker["MS"]["size_usd"]) < 1e-6       # dollar-neutral
-        and all(l["size_usd"] <= 100_000.0 * 0.10 + 1e-6 for l in legs)                 # 10% cap
+        and by_ticker["GS"]["side"] == "long"
+        and by_ticker["MS"]["side"] == "short"  # long spread
+        and abs(by_ticker["GS"]["size_usd"] - by_ticker["MS"]["size_usd"]) < 1e-6  # dollar-neutral
+        and all(l["size_usd"] <= 100_000.0 * 0.10 + 1e-6 for l in legs)  # 10% cap
         and {l["leg"] for l in legs} == {"a", "b"}
     )
-    check("two_leg_dollar_neutral", ok, f"legs={[(l['ticker'], l['side'], l['size_usd']) for l in legs]}")
+    check(
+        "two_leg_dollar_neutral",
+        ok,
+        f"legs={[(l['ticker'], l['side'], l['size_usd']) for l in legs]}",
+    )
 
 
 # ── 3. Pair counts as one position for the risk cap ───────────────────────────
 def test_pair_counts_as_one():
     legs = [
         {"ticker": "GS", "side": "long", "strategy": "pairs", "size_usd": 5000, "pair_id": "GS-MS"},
-        {"ticker": "MS", "side": "short", "strategy": "pairs", "size_usd": 5000, "pair_id": "GS-MS"},
-        {"ticker": "JPM", "side": "long", "strategy": "pairs", "size_usd": 5000, "pair_id": "JPM-BAC"},
-        {"ticker": "BAC", "side": "short", "strategy": "pairs", "size_usd": 5000, "pair_id": "JPM-BAC"},
+        {
+            "ticker": "MS",
+            "side": "short",
+            "strategy": "pairs",
+            "size_usd": 5000,
+            "pair_id": "GS-MS",
+        },
+        {
+            "ticker": "JPM",
+            "side": "long",
+            "strategy": "pairs",
+            "size_usd": 5000,
+            "pair_id": "JPM-BAC",
+        },
+        {
+            "ticker": "BAC",
+            "side": "short",
+            "strategy": "pairs",
+            "size_usd": 5000,
+            "pair_id": "JPM-BAC",
+        },
         {"ticker": "NVDA", "side": "long", "strategy": "pead", "size_usd": 4000},
     ]
     counts = _count_positions(legs)
-    check("pair_counts_as_one", counts["pairs"] == 2 and counts["pead"] == 1,
-          f"counts={dict(counts)} (expected pairs=2 from 4 legs, pead=1)")
+    check(
+        "pair_counts_as_one",
+        counts["pairs"] == 2 and counts["pead"] == 1,
+        f"counts={dict(counts)} (expected pairs=2 from 4 legs, pead=1)",
+    )
 
 
 # ── 4. PEAD blends revenue surprise; large-cap clean beat → long ──────────────
 def test_pead_revenue_and_quality():
     md = FakeMD(
-        earnings=[{"ticker": "NVDA", "actual_eps": 1.2, "consensus_eps": 1.0,
-                   "revenue_actual": 26.0e9, "revenue_estimate": 24.0e9,
-                   "report_date": "2026-06-28", "transcript_snippet": "great quarter"}],
+        earnings=[
+            {
+                "ticker": "NVDA",
+                "actual_eps": 1.2,
+                "consensus_eps": 1.0,
+                "revenue_actual": 26.0e9,
+                "revenue_estimate": 24.0e9,
+                "report_date": "2026-06-28",
+                "transcript_snippet": "great quarter",
+            }
+        ],
         fundamentals={"market_cap": 2.5e12, "profit_margin": 0.5, "pe_ratio": 60.0},
     )
     pead._get_sentiment = lambda t, txt: 0.4
@@ -112,7 +158,7 @@ def test_pead_revenue_and_quality():
     ok = (
         len(sigs) == 1
         and sigs[0]["drift_direction"] == "long"
-        and sigs[0]["revenue_surprise_pct"] > 0          # revenue surprise computed
+        and sigs[0]["revenue_surprise_pct"] > 0  # revenue surprise computed
         and sigs[0]["earnings_surprise_pct"] > 0
         and 0.0 <= sigs[0]["confidence"] <= 1.0
     )
@@ -122,9 +168,16 @@ def test_pead_revenue_and_quality():
 # ── 5a. Fundamental filter: micro-cap dropped ─────────────────────────────────
 def test_pead_microcap_filtered():
     md = FakeMD(
-        earnings=[{"ticker": "TINY", "actual_eps": 1.2, "consensus_eps": 1.0,
-                   "report_date": "2026-06-28", "transcript_snippet": "ok"}],
-        fundamentals={"market_cap": 5.0e8},   # $500M < $2B floor
+        earnings=[
+            {
+                "ticker": "TINY",
+                "actual_eps": 1.2,
+                "consensus_eps": 1.0,
+                "report_date": "2026-06-28",
+                "transcript_snippet": "ok",
+            }
+        ],
+        fundamentals={"market_cap": 5.0e8},  # $500M < $2B floor
     )
     pead._get_sentiment = lambda t, txt: 0.4
     sigs = pead.run_pead_strategy(regime="risk_on", market_data=md)
@@ -134,9 +187,17 @@ def test_pead_microcap_filtered():
 # ── 5b. Fundamental filter: EPS beat + revenue miss conflict dropped ──────────
 def test_pead_conflict_filtered():
     md = FakeMD(
-        earnings=[{"ticker": "MIXED", "actual_eps": 1.2, "consensus_eps": 1.0,   # EPS +20%
-                   "revenue_actual": 22.0e9, "revenue_estimate": 24.0e9,         # rev -8%
-                   "report_date": "2026-06-28", "transcript_snippet": "mixed"}],
+        earnings=[
+            {
+                "ticker": "MIXED",
+                "actual_eps": 1.2,
+                "consensus_eps": 1.0,  # EPS +20%
+                "revenue_actual": 22.0e9,
+                "revenue_estimate": 24.0e9,  # rev -8%
+                "report_date": "2026-06-28",
+                "transcript_snippet": "mixed",
+            }
+        ],
         fundamentals={"market_cap": 1.0e11},
     )
     pead._get_sentiment = lambda t, txt: 0.4
@@ -148,20 +209,38 @@ def test_pead_conflict_filtered():
 def test_pead_graceful_missing_data():
     class BareMD:
         def get_recent_earnings(self, lookback_days):
-            return [{"ticker": "META", "actual_eps": 1.5, "consensus_eps": 1.0,
-                     "report_date": "2026-06-28", "transcript_snippet": "solid"}]
+            return [
+                {
+                    "ticker": "META",
+                    "actual_eps": 1.5,
+                    "consensus_eps": 1.0,
+                    "report_date": "2026-06-28",
+                    "transcript_snippet": "solid",
+                }
+            ]
+
         # NOTE: no get_fundamentals method at all
+
     pead._get_sentiment = lambda t, txt: 0.3
     sigs = pead.run_pead_strategy(regime="risk_on", market_data=BareMD(), today="2026-06-30")
     # revenue unavailable is now None (NOT a misleading 0.0)
-    ok = len(sigs) == 1 and sigs[0]["revenue_surprise_pct"] is None and sigs[0]["drift_direction"] == "long"
+    ok = (
+        len(sigs) == 1
+        and sigs[0]["revenue_surprise_pct"] is None
+        and sigs[0]["drift_direction"] == "long"
+    )
     check("pead_graceful_missing_data", ok, f"signal={sigs[0] if sigs else None}")
 
 
 # ── 7. Data-quality hardening (phantom surprises, plausibility, dates) ─────────
 def _earn(ticker, actual, consensus, report_date="2026-06-28", snippet="x"):
-    return {"ticker": ticker, "actual_eps": actual, "consensus_eps": consensus,
-            "report_date": report_date, "transcript_snippet": snippet}
+    return {
+        "ticker": ticker,
+        "actual_eps": actual,
+        "consensus_eps": consensus,
+        "report_date": report_date,
+        "transcript_snippet": snippet,
+    }
 
 
 def test_pead_zero_actual_placeholder_skipped():
@@ -188,8 +267,10 @@ def test_pead_implausible_surprise_skipped():
 
 def test_pead_future_report_date_skipped():
     # Valid surprise but the report hasn't happened yet (strictly-future date).
-    md = FakeMD(earnings=[_earn("LATER", 1.2, 1.0, report_date="2026-07-01")],
-                fundamentals={"market_cap": 5e9})
+    md = FakeMD(
+        earnings=[_earn("LATER", 1.2, 1.0, report_date="2026-07-01")],
+        fundamentals={"market_cap": 5e9},
+    )
     pead._get_sentiment = lambda t, txt: 0.4
     sigs = pead.run_pead_strategy(regime="risk_on", market_data=md, today="2026-06-30")
     check("pead_future_report_date_skipped", sigs == [], f"sigs={sigs}")
@@ -199,17 +280,24 @@ def test_pead_valid_surprise_emits():
     md = FakeMD(earnings=[_earn("AAPL", 1.2, 1.0)], fundamentals={"market_cap": 3e12})
     pead._get_sentiment = lambda t, txt: 0.4
     sigs = pead.run_pead_strategy(regime="risk_on", market_data=md, today="2026-06-30")
-    ok = len(sigs) == 1 and sigs[0]["earnings_surprise_pct"] > 0 and sigs[0]["drift_direction"] == "long"
+    ok = (
+        len(sigs) == 1
+        and sigs[0]["earnings_surprise_pct"] > 0
+        and sigs[0]["drift_direction"] == "long"
+    )
     check("pead_valid_surprise_emits", ok, f"sigs={sigs}")
 
 
 def test_pead_sentiment_unavailable_is_none():
     # Larger EPS surprise so the EPS-only signal still clears the threshold.
     md = FakeMD(earnings=[_earn("AAPL", 1.5, 1.0)], fundamentals={"market_cap": 3e12})
-    pead._get_sentiment = lambda t, txt: None         # FinBERT not deployed → unavailable
+    pead._get_sentiment = lambda t, txt: None  # FinBERT not deployed → unavailable
     sigs = pead.run_pead_strategy(regime="risk_on", market_data=md, today="2026-06-30")
-    ok = (len(sigs) == 1 and sigs[0]["sentiment_score"] is None
-          and sigs[0]["revenue_surprise_pct"] is None)
+    ok = (
+        len(sigs) == 1
+        and sigs[0]["sentiment_score"] is None
+        and sigs[0]["revenue_surprise_pct"] is None
+    )
     check("pead_sentiment_unavailable_is_none", ok, f"signal={sigs[0] if sigs else None}")
 
 
@@ -219,10 +307,22 @@ def test_pairs_sizing_dollar_neutral_ignores_beta():
     # hedge ratio. Two pairs with very different betas must still yield equal
     # legs, and beta must still be carried on each leg for transparency.
     sigs = [
-        {"pair": ("GS", "MS"), "hedge_ratio": 0.5, "z_score": -2.0,
-         "half_life": 5.0, "side": "long", "confidence": 0.9},
-        {"pair": ("XOM", "CVX"), "hedge_ratio": 3.0, "z_score": 2.0,
-         "half_life": 5.0, "side": "short", "confidence": 0.8},
+        {
+            "pair": ("GS", "MS"),
+            "hedge_ratio": 0.5,
+            "z_score": -2.0,
+            "half_life": 5.0,
+            "side": "long",
+            "confidence": 0.9,
+        },
+        {
+            "pair": ("XOM", "CVX"),
+            "hedge_ratio": 3.0,
+            "z_score": 2.0,
+            "half_life": 5.0,
+            "side": "short",
+            "confidence": 0.8,
+        },
     ]
     legs = _build_pair_positions(sigs, capital_usd=100_000.0, gross_cap=1.20)
     by_pair = {}
@@ -232,11 +332,13 @@ def test_pairs_sizing_dollar_neutral_ignores_beta():
         abs(a["size_usd"] - b["size_usd"]) < 1e-6 for a, b in by_pair.values()
     )
     sizes = [l["size_usd"] for l in legs]
-    insensitive_to_beta = max(sizes) - min(sizes) < 1e-6        # beta 0.5 vs 3.0 → same size
+    insensitive_to_beta = max(sizes) - min(sizes) < 1e-6  # beta 0.5 vs 3.0 → same size
     beta_carried = all("hedge_ratio" in l for l in legs)
-    check("pairs_sizing_dollar_neutral_ignores_beta",
-          len(legs) == 4 and legs_equal_within_pair and insensitive_to_beta and beta_carried,
-          f"sizes={sizes} beta_carried={beta_carried}")
+    check(
+        "pairs_sizing_dollar_neutral_ignores_beta",
+        len(legs) == 4 and legs_equal_within_pair and insensitive_to_beta and beta_carried,
+        f"sizes={sizes} beta_carried={beta_carried}",
+    )
 
 
 if __name__ == "__main__":

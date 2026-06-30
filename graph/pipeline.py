@@ -30,6 +30,7 @@ from graph.state import HedgeFundState
 
 # ── Conditional edge: did risk pass? ─────────────────────────────────────────
 
+
 def risk_router(state: HedgeFundState) -> str:
     """Route to human_gate only if risk check passed, else abort."""
     if state["risk_check"]["passed"]:
@@ -46,6 +47,7 @@ def approval_router(state: HedgeFundState) -> str:
 
 # ── Graph builder ─────────────────────────────────────────────────────────────
 
+
 def build_graph(redis_url: str = "redis://localhost:6379") -> StateGraph:
     """
     Build and compile the LangGraph pipeline.
@@ -60,20 +62,20 @@ def build_graph(redis_url: str = "redis://localhost:6379") -> StateGraph:
     builder = StateGraph(HedgeFundState)
 
     # ── Register nodes ────────────────────────────────────────────────────────
-    builder.add_node("research_node",    research_node)
-    builder.add_node("strategies_node",  strategies_node)
-    builder.add_node("portfolio_node",   portfolio_node)
-    builder.add_node("risk_node",        risk_node)
-    builder.add_node("human_gate_node",  human_gate_node)
-    builder.add_node("execute_node",     execute_node)
+    builder.add_node("research_node", research_node)
+    builder.add_node("strategies_node", strategies_node)
+    builder.add_node("portfolio_node", portfolio_node)
+    builder.add_node("risk_node", risk_node)
+    builder.add_node("human_gate_node", human_gate_node)
+    builder.add_node("execute_node", execute_node)
 
     # ── Entry point ───────────────────────────────────────────────────────────
     builder.set_entry_point("research_node")
 
     # ── Linear edges ─────────────────────────────────────────────────────────
-    builder.add_edge("research_node",   "strategies_node")
+    builder.add_edge("research_node", "strategies_node")
     builder.add_edge("strategies_node", "portfolio_node")
-    builder.add_edge("portfolio_node",  "risk_node")
+    builder.add_edge("portfolio_node", "risk_node")
 
     # ── Conditional: risk gate ────────────────────────────────────────────────
     builder.add_conditional_edges(

@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-PORTFOLIO_BACKEND = "deepseek"   # R1 reasoner
+PORTFOLIO_BACKEND = "deepseek"  # R1 reasoner
 
 # Regime-driven gross exposure caps (must stay <= risk engine's gross limit)
 REGIME_GROSS_CAP = {"risk_on": 1.20, "neutral": 0.70, "risk_off": 0.0}
@@ -45,8 +45,8 @@ REGIME_GROSS_CAP = {"risk_on": 1.20, "neutral": 0.70, "risk_off": 0.0}
 # Single-position cap and max-positions-per-strategy come from the shared risk
 # config so portfolio construction and the risk engine cannot drift apart.
 _LIMITS = get_risk_limits()
-SINGLE_POSITION_CAP = _LIMITS.single_position_limit       # 10% of equity per leg/position
-MAX_PER_STRATEGY    = _LIMITS.max_positions_per_strategy  # max pairs, and max PEAD positions
+SINGLE_POSITION_CAP = _LIMITS.single_position_limit  # 10% of equity per leg/position
+MAX_PER_STRATEGY = _LIMITS.max_positions_per_strategy  # max pairs, and max PEAD positions
 
 SYSTEM_PROMPT = """You are the portfolio manager for a systematic hedge fund.
 You reason over a PRECOMPUTED, AUTHORITATIVE feature set (PEAD signals, macro
@@ -92,8 +92,12 @@ def build_portfolio(
     gross_cap = REGIME_GROSS_CAP.get(regime, 0.0)
 
     if gross_cap == 0.0 or capital_usd <= 0 or (not pairs_signals and not pead_signals):
-        log.info("[portfolio_agent] No allocation (regime=%s, signals=%d/%d)",
-                 regime, len(pairs_signals), len(pead_signals))
+        log.info(
+            "[portfolio_agent] No allocation (regime=%s, signals=%d/%d)",
+            regime,
+            len(pairs_signals),
+            len(pead_signals),
+        )
         return []
 
     # ── 0. Assemble the authoritative feature set the agent reasons over ──────
@@ -103,8 +107,10 @@ def build_portfolio(
         {"pairs_signals": pairs_signals, "pead_signals": pead_signals}
     )
     feature_set = build_feature_set(
-        pairs_signals=pairs_signals, pead_signals=pead_signals,
-        macro_regime=macro_regime, optional_blocks=optional_blocks,
+        pairs_signals=pairs_signals,
+        pead_signals=pead_signals,
+        macro_regime=macro_regime,
+        optional_blocks=optional_blocks,
     )
 
     # ── 1. Deterministic, market-neutral pair legs ────────────────────────────
@@ -118,12 +124,16 @@ def build_portfolio(
     )
 
     positions = pair_positions + pead_positions
-    log.info("[portfolio_agent] Allocated %d pair leg(s) + %d PEAD position(s)",
-             len(pair_positions), len(pead_positions))
+    log.info(
+        "[portfolio_agent] Allocated %d pair leg(s) + %d PEAD position(s)",
+        len(pair_positions),
+        len(pead_positions),
+    )
     return positions
 
 
 # ── Pairs: deterministic two-leg sizing ───────────────────────────────────────
+
 
 def _build_pair_positions(
     pairs: list["PairsSignal"], capital_usd: float, gross_cap: float
@@ -149,7 +159,8 @@ def _build_pair_positions(
     """
     selected = sorted(
         (s for s in pairs if s["side"] in ("long", "short")),
-        key=lambda s: s["confidence"], reverse=True,
+        key=lambda s: s["confidence"],
+        reverse=True,
     )[:MAX_PER_STRATEGY]
     if not selected:
         return []
@@ -176,18 +187,19 @@ def _build_pair_positions(
 
 def _leg(ticker, side, weight, size_usd, pair_id, leg, hedge_ratio) -> "PortfolioSignal":
     return {
-        "ticker":      str(ticker).upper(),
-        "weight":      round(float(weight), 4),
-        "side":        side,
-        "strategy":    "pairs",
-        "size_usd":    round(float(size_usd), 2),
-        "pair_id":     pair_id,
-        "leg":         leg,
+        "ticker": str(ticker).upper(),
+        "weight": round(float(weight), 4),
+        "side": side,
+        "strategy": "pairs",
+        "size_usd": round(float(size_usd), 2),
+        "pair_id": pair_id,
+        "leg": leg,
         "hedge_ratio": round(float(hedge_ratio), 4),
     }
 
 
 # ── PEAD: LLM allocation with deterministic fallback ──────────────────────────
+
 
 def _build_pead_positions(
     pead, macro, briefing, capital_usd, pead_gross_cap, feature_set=None
@@ -196,8 +208,9 @@ def _build_pead_positions(
     if not tradable or pead_gross_cap <= 0:
         return []
 
-    user_prompt = _build_user_prompt(tradable, macro, briefing, capital_usd,
-                                     pead_gross_cap, feature_set)
+    user_prompt = _build_user_prompt(
+        tradable, macro, briefing, capital_usd, pead_gross_cap, feature_set
+    )
     try:
         raw = chat(
             backend=PORTFOLIO_BACKEND,
@@ -233,7 +246,11 @@ def _build_user_prompt(pead, macro, briefing, capital, gross_cap, feature_set=No
     ]
     # Surface which optional feature blocks are unavailable so the agent does not
     # assume their values (precomputed-and-authoritative framing).
-    unavailable = feature_set.unavailable_blocks() if feature_set is not None else ["sentiment", "options", "insider"]
+    unavailable = (
+        feature_set.unavailable_blocks()
+        if feature_set is not None
+        else ["sentiment", "options", "insider"]
+    )
     return (
         "These figures are PRECOMPUTED and AUTHORITATIVE — select and size, do not recompute.\n"
         f"Account equity: ${capital:,.0f}\n"
@@ -260,13 +277,15 @@ def _parse_positions(raw: str, capital_usd: float, gross_cap: float) -> list["Po
             weight = float(p["weight"])
             size = float(p.get("size_usd", weight * capital_usd))
             size = min(size, capital_usd * SINGLE_POSITION_CAP)  # 10% single-position cap
-            positions.append({
-                "ticker":   str(p["ticker"]).upper(),
-                "weight":   round(weight, 4),
-                "side":     "long" if p["side"] == "long" else "short",
-                "strategy": "pead",
-                "size_usd": round(size, 2),
-            })
+            positions.append(
+                {
+                    "ticker": str(p["ticker"]).upper(),
+                    "weight": round(weight, 4),
+                    "side": "long" if p["side"] == "long" else "short",
+                    "strategy": "pead",
+                    "size_usd": round(size, 2),
+                }
+            )
         except (KeyError, ValueError, TypeError) as e:
             log.warning("[portfolio_agent] Skipping malformed position %s: %s", p, e)
 
@@ -284,9 +303,9 @@ def _equal_weight_fallback(pead, capital_usd, gross_cap) -> list["PortfolioSigna
     size = notional(per_position_weight, capital_usd)
     out: list["PortfolioSignal"] = [
         {
-            "ticker":   s["ticker"],
-            "weight":   round(per_position_weight, 4),
-            "side":     s["drift_direction"],
+            "ticker": s["ticker"],
+            "weight": round(per_position_weight, 4),
+            "side": s["drift_direction"],
             "strategy": "pead",
             "size_usd": size,
         }

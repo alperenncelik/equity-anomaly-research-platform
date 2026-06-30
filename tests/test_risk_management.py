@@ -13,6 +13,7 @@ No network. Covers each new control plus the centralized config:
 
 Run:  python test_risk_management.py   (exit 0 = all pass)
 """
+
 import sys
 import zlib
 from dataclasses import replace
@@ -32,7 +33,13 @@ from risk.sizing import confidence_weights, equal_weight, notional
 
 results: list[tuple[str, bool]] = []
 LIMITS = get_risk_limits()
-RISK_ON = {"regime": "risk_on", "vix": 15.0, "yield_curve_spread": 0.4, "growth": 0.3, "confidence": 0.8}
+RISK_ON = {
+    "regime": "risk_on",
+    "vix": 15.0,
+    "yield_curve_spread": 0.4,
+    "growth": 0.3,
+    "confidence": 0.8,
+}
 CAP = 100_000.0
 
 
@@ -47,15 +54,37 @@ def has(violations, needle):
 
 
 def pead(ticker, side, size, conf=0.5):
-    return {"ticker": ticker, "weight": size / CAP, "side": side, "strategy": "pead", "size_usd": size}
+    return {
+        "ticker": ticker,
+        "weight": size / CAP,
+        "side": side,
+        "strategy": "pead",
+        "size_usd": size,
+    }
 
 
 def pair_legs(a, b, side_a, side_b, size, pair_id):
     return [
-        {"ticker": a, "weight": size / CAP, "side": side_a, "strategy": "pairs",
-         "size_usd": size, "pair_id": pair_id, "leg": "a", "hedge_ratio": 1.0},
-        {"ticker": b, "weight": size / CAP, "side": side_b, "strategy": "pairs",
-         "size_usd": size, "pair_id": pair_id, "leg": "b", "hedge_ratio": 1.0},
+        {
+            "ticker": a,
+            "weight": size / CAP,
+            "side": side_a,
+            "strategy": "pairs",
+            "size_usd": size,
+            "pair_id": pair_id,
+            "leg": "a",
+            "hedge_ratio": 1.0,
+        },
+        {
+            "ticker": b,
+            "weight": size / CAP,
+            "side": side_b,
+            "strategy": "pairs",
+            "size_usd": size,
+            "pair_id": pair_id,
+            "leg": "b",
+            "hedge_ratio": 1.0,
+        },
     ]
 
 
@@ -63,12 +92,14 @@ def pair_legs(a, b, side_a, side_b, size, pair_id):
 def test_net_exposure():
     # Three all-long PEAD names at 10% each = 30% gross AND 30% net.
     book = [pead("AAPL", "long", 10_000), pead("MSFT", "long", 10_000), pead("KO", "long", 10_000)]
-    tight = replace(LIMITS, net_exposure_limit=0.20)   # 30% > 20% → breach
+    tight = replace(LIMITS, net_exposure_limit=0.20)  # 30% > 20% → breach
     r = evaluate_risk(book, CAP, RISK_ON, limits=tight)
     loose = evaluate_risk(book, CAP, RISK_ON, limits=replace(LIMITS, net_exposure_limit=1.0))
-    check("net_exposure_limit",
-          not r["passed"] and has(r["violations"], "net exposure") and loose["passed"],
-          f"net=${r['net_exposure']:,.0f} violations={r['violations']}")
+    check(
+        "net_exposure_limit",
+        not r["passed"] and has(r["violations"], "net exposure") and loose["passed"],
+        f"net=${r['net_exposure']:,.0f} violations={r['violations']}",
+    )
 
 
 # ── 2. Sector exposure ────────────────────────────────────────────────────────
@@ -81,9 +112,11 @@ def test_sector_exposure():
     # A hedged pair in the SAME sector nets to ~0 → should NOT breach.
     hedged = pair_legs("GS", "MS", "long", "short", 10_000, "GS-MS")
     rh = evaluate_risk(hedged, CAP, RISK_ON, limits=tight)
-    check("sector_exposure_limit",
-          not r["passed"] and has(r["violations"], "financials") and rh["passed"],
-          f"directional={r['violations']} | hedged_passes={rh['passed']}")
+    check(
+        "sector_exposure_limit",
+        not r["passed"] and has(r["violations"], "financials") and rh["passed"],
+        f"directional={r['violations']} | hedged_passes={rh['passed']}",
+    )
 
 
 # ── 3. Pair exposure ──────────────────────────────────────────────────────────
@@ -96,90 +129,117 @@ def test_pair_exposure():
     per_pair_ok = has(r["violations"], "per-pair")
 
     # Many pairs → total pairs exposure breach.
-    book = (pair_legs("GS", "MS", "long", "short", 10_000, "GS-MS")
-            + pair_legs("JPM", "BAC", "long", "short", 10_000, "JPM-BAC")
-            + pair_legs("XOM", "CVX", "long", "short", 10_000, "XOM-CVX"))  # 60% pairs gross
+    book = (
+        pair_legs("GS", "MS", "long", "short", 10_000, "GS-MS")
+        + pair_legs("JPM", "BAC", "long", "short", 10_000, "JPM-BAC")
+        + pair_legs("XOM", "CVX", "long", "short", 10_000, "XOM-CVX")
+    )  # 60% pairs gross
     rt = evaluate_risk(book, CAP, RISK_ON, limits=replace(LIMITS, pair_total_exposure_limit=0.50))
     total_ok = has(rt["violations"], "total pairs")
-    check("pair_exposure_limits", per_pair_ok and total_ok,
-          f"per_pair={per_pair_ok} total={total_ok}")
+    check(
+        "pair_exposure_limits", per_pair_ok and total_ok, f"per_pair={per_pair_ok} total={total_ok}"
+    )
 
 
 # ── 4. Maximum drawdown protection ────────────────────────────────────────────
 def test_max_drawdown():
     # Large gross → estimated drawdown = gross*15%. 100% gross → ~15% dd.
     book = [pead(f"T{i}", "long", 10_000) for i in range(10)]  # 100% gross (cap relaxed)
-    relaxed = replace(LIMITS, single_position_limit=1.0, gross_exposure_limit=2.0,
-                      net_exposure_limit=2.0, max_drawdown_limit=0.10)  # 15% > 10%
+    relaxed = replace(
+        LIMITS,
+        single_position_limit=1.0,
+        gross_exposure_limit=2.0,
+        net_exposure_limit=2.0,
+        max_drawdown_limit=0.10,
+    )  # 15% > 10%
     r = evaluate_risk(book, CAP, RISK_ON, limits=relaxed)
-    check("max_drawdown_protection",
-          not r["passed"] and has(r["violations"], "drawdown") and r["max_drawdown"] > 0.10,
-          f"max_dd={r['max_drawdown']:.3f} violations~drawdown={has(r['violations'], 'drawdown')}")
+    check(
+        "max_drawdown_protection",
+        not r["passed"] and has(r["violations"], "drawdown") and r["max_drawdown"] > 0.10,
+        f"max_dd={r['max_drawdown']:.3f} violations~drawdown={has(r['violations'], 'drawdown')}",
+    )
 
 
 # ── 5. Maximum portfolio risk (VaR) ───────────────────────────────────────────
 def test_max_portfolio_risk():
     # PEAD vol assumption is high (0.25); enough notional breaches the VaR budget.
     book = [pead(f"P{i}", "long", 10_000) for i in range(6)]
-    relaxed = replace(LIMITS, single_position_limit=1.0, gross_exposure_limit=2.0,
-                      net_exposure_limit=2.0, max_drawdown_limit=1.0, var_limit_pct=0.005)
+    relaxed = replace(
+        LIMITS,
+        single_position_limit=1.0,
+        gross_exposure_limit=2.0,
+        net_exposure_limit=2.0,
+        max_drawdown_limit=1.0,
+        var_limit_pct=0.005,
+    )
     r = evaluate_risk(book, CAP, RISK_ON, limits=relaxed)
-    check("max_portfolio_risk_var",
-          not r["passed"] and has(r["violations"], "var") and r["var_95"] > 0,
-          f"var=${r['var_95']:,.0f} violations={[v for v in r['violations'] if 'VaR' in v]}")
+    check(
+        "max_portfolio_risk_var",
+        not r["passed"] and has(r["violations"], "var") and r["var_95"] > 0,
+        f"var=${r['var_95']:,.0f} violations={[v for v in r['violations'] if 'VaR' in v]}",
+    )
 
 
 # ── 6. Correlation check ──────────────────────────────────────────────────────
 def test_correlation():
     rs = np.random.RandomState(42)
     base = np.cumsum(rs.randn(70)) + 100
+
     class FakePrices:
         def get_closes(self, ticker, lookback_days=60):
             if ticker == "AAA":
                 return list(base)
             if ticker == "BBB":
-                return list(base + rs.randn(70) * 0.01)   # almost identical → high corr
-            return list(np.cumsum(rs.randn(70)) + 100)     # independent
+                return list(base + rs.randn(70) * 0.01)  # almost identical → high corr
+            return list(np.cumsum(rs.randn(70)) + 100)  # independent
+
         # CCC independent
 
     book = [pead("AAA", "long", 5_000), pead("BBB", "long", 5_000), pead("CCC", "long", 5_000)]
     v = check_correlation(book, FakePrices(), limit=0.80, lookback=60)
     flagged_pair = has(v, "AAA") and has(v, "BBB")
     not_flag_indep = not has(v, "CCC")
-    check("correlation_check", flagged_pair and not_flag_indep,
-          f"violations={v}")
+    check("correlation_check", flagged_pair and not_flag_indep, f"violations={v}")
 
 
 # ── 7. Clean market-neutral book passes everything ────────────────────────────
 def test_clean_book_passes():
-    book = (pair_legs("GS", "MS", "long", "short", 10_000, "GS-MS")
-            + [pead("NVDA", "long", 4_000)])
-    r = evaluate_risk(book, CAP, RISK_ON)   # default limits
-    check("clean_book_passes", r["passed"] and not r["violations"],
-          f"passed={r['passed']} net=${r['net_exposure']:,.0f} gross=${r['gross_exposure']:,.0f}")
+    book = pair_legs("GS", "MS", "long", "short", 10_000, "GS-MS") + [pead("NVDA", "long", 4_000)]
+    r = evaluate_risk(book, CAP, RISK_ON)  # default limits
+    check(
+        "clean_book_passes",
+        r["passed"] and not r["violations"],
+        f"passed={r['passed']} net=${r['net_exposure']:,.0f} gross=${r['gross_exposure']:,.0f}",
+    )
 
 
 # ── 8. Sizing helpers ─────────────────────────────────────────────────────────
 def test_sizing():
-    eq = equal_weight(6, gross_cap=1.20, single_cap=0.10)        # 1.2/6=0.20 → capped 0.10
-    cw = confidence_weights([0.9, 0.1], gross_cap=0.20, single_cap=0.10)  # 0.18,0.02 → capped 0.10,0.02
-    ok = (abs(eq - 0.10) < 1e-9
-          and abs(cw[0] - 0.10) < 1e-9 and abs(cw[1] - 0.02) < 1e-9
-          and notional(0.05, 100_000) == 5000.0)
+    eq = equal_weight(6, gross_cap=1.20, single_cap=0.10)  # 1.2/6=0.20 → capped 0.10
+    cw = confidence_weights(
+        [0.9, 0.1], gross_cap=0.20, single_cap=0.10
+    )  # 0.18,0.02 → capped 0.10,0.02
+    ok = (
+        abs(eq - 0.10) < 1e-9
+        and abs(cw[0] - 0.10) < 1e-9
+        and abs(cw[1] - 0.02) < 1e-9
+        and notional(0.05, 100_000) == 5000.0
+    )
     check("sizing_helpers", ok, f"equal={eq} conf={cw}")
 
 
 # ── 9. Covariance VaR: a hedged pair nets to far lower risk ───────────────────
 class CorrelatedPrices:
     """A,B share a common random walk (corr ~ 0.99); C,D are independent."""
+
     def __init__(self, n=300, seed=7):
         rs = np.random.RandomState(seed)
         common = np.cumsum(rs.randn(n)) * 0.5
         self._series = {
             "AAA": 100 + common + rs.randn(n) * 0.05,
-            "BBB": 100 + common + rs.randn(n) * 0.05,   # ~ identical to AAA
-            "CCC": 100 + np.cumsum(rs.randn(n)) * 0.5,   # independent
-            "DDD": 100 + np.cumsum(rs.randn(n)) * 0.5,   # independent
+            "BBB": 100 + common + rs.randn(n) * 0.05,  # ~ identical to AAA
+            "CCC": 100 + np.cumsum(rs.randn(n)) * 0.5,  # independent
+            "DDD": 100 + np.cumsum(rs.randn(n)) * 0.5,  # independent
         }
 
     def get_closes(self, ticker, lookback_days=60):
@@ -190,8 +250,22 @@ class CorrelatedPrices:
 def test_covariance_var_nets_hedged_pair():
     px = CorrelatedPrices()
     hedged = [
-        {"ticker": "AAA", "side": "long", "strategy": "pairs", "size_usd": 10_000, "pair_id": "AB", "leg": "a"},
-        {"ticker": "BBB", "side": "short", "strategy": "pairs", "size_usd": 10_000, "pair_id": "AB", "leg": "b"},
+        {
+            "ticker": "AAA",
+            "side": "long",
+            "strategy": "pairs",
+            "size_usd": 10_000,
+            "pair_id": "AB",
+            "leg": "a",
+        },
+        {
+            "ticker": "BBB",
+            "side": "short",
+            "strategy": "pairs",
+            "size_usd": 10_000,
+            "pair_id": "AB",
+            "leg": "b",
+        },
     ]
     directional = [
         {"ticker": "AAA", "side": "long", "strategy": "pead", "size_usd": 10_000},
@@ -201,31 +275,43 @@ def test_covariance_var_nets_hedged_pair():
     var_directional = compute_portfolio_var(directional, px)
     # netting: the long/short of two near-identical names should be far smaller
     ok = var_hedged > 0 and var_directional > 0 and var_hedged < 0.30 * var_directional
-    check("covariance_var_nets_hedged_pair", ok,
-          f"hedged=${var_hedged:,.0f} vs directional=${var_directional:,.0f} "
-          f"(ratio {var_hedged / var_directional:.2f})")
+    check(
+        "covariance_var_nets_hedged_pair",
+        ok,
+        f"hedged=${var_hedged:,.0f} vs directional=${var_directional:,.0f} "
+        f"(ratio {var_hedged / var_directional:.2f})",
+    )
 
 
 def test_covariance_var_native_float():
     px = CorrelatedPrices()
     book = [{"ticker": "AAA", "side": "long", "strategy": "pead", "size_usd": 10_000}]
     v = compute_portfolio_var(book, px)
-    check("covariance_var_native_float", type(v) is float and np.isfinite(v), f"type={type(v).__name__} val={v}")
+    check(
+        "covariance_var_native_float",
+        type(v) is float and np.isfinite(v),
+        f"type={type(v).__name__} val={v}",
+    )
 
 
 def test_var_fallback_on_short_history():
     class ShortPrices:
         def get_closes(self, ticker, lookback_days=60):
-            return [100.0, 101.0, 102.0]   # 2 returns < min_obs → must fall back
+            return [100.0, 101.0, 102.0]  # 2 returns < min_obs → must fall back
+
     book = [{"ticker": "AAA", "side": "long", "strategy": "pead", "size_usd": 10_000}]
     v = compute_portfolio_var(book, ShortPrices())
-    check("var_fallback_short_history", abs(v - _var_fixed(book)) < 1e-9,
-          f"got=${v:,.2f} fixed=${_var_fixed(book):,.2f}")
+    check(
+        "var_fallback_short_history",
+        abs(v - _var_fixed(book)) < 1e-9,
+        f"got=${v:,.2f} fixed=${_var_fixed(book):,.2f}",
+    )
 
 
 # ── 10. Realized max drawdown (not a rescaled gross number) ────────────────────
 class DrawdownPrices:
     """One name peaks at 130 then troughs at 100 (~23% drawdown); others flat."""
+
     def __init__(self):
         up = np.linspace(100, 130, 30)
         down = np.linspace(130, 100, 30)[1:]
@@ -235,29 +321,35 @@ class DrawdownPrices:
     def get_closes(self, ticker, lookback_days=60):
         if ticker == "DROP":
             return list(self.path)
-        return list(np.full(self.path.size, 100.0))   # flat → no contribution
+        return list(np.full(self.path.size, 100.0))  # flat → no contribution
 
 
 def test_realized_max_drawdown():
     px = DrawdownPrices()
     book = [{"ticker": "DROP", "side": "long", "strategy": "pead", "size_usd": 100_000}]
-    realized = compute_max_drawdown(book, 100_000.0, px)          # ~0.231
-    proxy = _drawdown_proxy(book, 100_000.0)                      # 100% gross → 0.15
+    realized = compute_max_drawdown(book, 100_000.0, px)  # ~0.231
+    proxy = _drawdown_proxy(book, 100_000.0)  # 100% gross → 0.15
     expected = (130 - 100) / 130
-    ok = abs(realized - expected) < 0.02 and abs(realized - proxy) > 0.05 and type(realized) is float
-    check("realized_max_drawdown", ok,
-          f"realized={realized:.3f} (≈{expected:.3f}) vs proxy={proxy:.3f}")
+    ok = (
+        abs(realized - expected) < 0.02 and abs(realized - proxy) > 0.05 and type(realized) is float
+    )
+    check(
+        "realized_max_drawdown",
+        ok,
+        f"realized={realized:.3f} (≈{expected:.3f}) vs proxy={proxy:.3f}",
+    )
 
 
 class HedgedDrawdownPrices:
     """AA and BB follow the same peak/trough path (highly correlated)."""
+
     def __init__(self):
         up = np.linspace(100, 130, 30)
         down = np.linspace(130, 100, 30)[1:]
         flat = np.full(40, 100.0)
         base = np.concatenate([up, down, flat])
         self.A = base
-        self.B = base + 0.01     # essentially identical
+        self.B = base + 0.01  # essentially identical
 
     def get_closes(self, ticker, lookback_days=60):
         return list(self.A if ticker == "AA" else self.B)
@@ -266,25 +358,45 @@ class HedgedDrawdownPrices:
 def test_drawdown_hedged_pair_nets():
     px = HedgedDrawdownPrices()
     hedged = [
-        {"ticker": "AA", "side": "long", "strategy": "pairs", "size_usd": 100_000, "pair_id": "AB", "leg": "a"},
-        {"ticker": "BB", "side": "short", "strategy": "pairs", "size_usd": 100_000, "pair_id": "AB", "leg": "b"},
+        {
+            "ticker": "AA",
+            "side": "long",
+            "strategy": "pairs",
+            "size_usd": 100_000,
+            "pair_id": "AB",
+            "leg": "a",
+        },
+        {
+            "ticker": "BB",
+            "side": "short",
+            "strategy": "pairs",
+            "size_usd": 100_000,
+            "pair_id": "AB",
+            "leg": "b",
+        },
     ]
     directional = [{"ticker": "AA", "side": "long", "strategy": "pead", "size_usd": 100_000}]
     dd_hedged = compute_max_drawdown(hedged, 100_000.0, px)
     dd_directional = compute_max_drawdown(directional, 100_000.0, px)
-    check("drawdown_hedged_pair_nets",
-          dd_hedged < 0.02 and dd_directional > 0.15 and dd_hedged < dd_directional,
-          f"hedged={dd_hedged:.3f} vs directional={dd_directional:.3f}")
+    check(
+        "drawdown_hedged_pair_nets",
+        dd_hedged < 0.02 and dd_directional > 0.15 and dd_hedged < dd_directional,
+        f"hedged={dd_hedged:.3f} vs directional={dd_directional:.3f}",
+    )
 
 
 def test_drawdown_fallback_short_history():
     class ShortPrices:
         def get_closes(self, ticker, lookback_days=60):
-            return [100.0, 101.0]   # 1 return < min_obs → fall back to proxy
+            return [100.0, 101.0]  # 1 return < min_obs → fall back to proxy
+
     book = [{"ticker": "DROP", "side": "long", "strategy": "pead", "size_usd": 50_000}]
     v = compute_max_drawdown(book, 100_000.0, ShortPrices())
-    check("drawdown_fallback_short_history", abs(v - _drawdown_proxy(book, 100_000.0)) < 1e-9,
-          f"got={v:.4f} proxy={_drawdown_proxy(book, 100_000.0):.4f}")
+    check(
+        "drawdown_fallback_short_history",
+        abs(v - _drawdown_proxy(book, 100_000.0)) < 1e-9,
+        f"got={v:.4f} proxy={_drawdown_proxy(book, 100_000.0):.4f}",
+    )
 
 
 # ── 11. Dynamic sector classification from fundamentals ───────────────────────
@@ -298,28 +410,35 @@ def test_dynamic_sector_classification():
     prov = FundProvider()
     ok = (
         "ZZZ" not in SECTOR_MAP
-        and sector_of("GS") == "Financials"          # static map still wins
-        and sector_of("ZZZ", prov) == "Energy"       # fundamentals fallback
-        and sector_of("ZZZ") == "Unknown"            # no provider → Unknown
+        and sector_of("GS") == "Financials"  # static map still wins
+        and sector_of("ZZZ", prov) == "Energy"  # fundamentals fallback
+        and sector_of("ZZZ") == "Unknown"  # no provider → Unknown
     )
-    check("dynamic_sector_classification", ok,
-          f"GS={sector_of('GS')} ZZZ+prov={sector_of('ZZZ', prov)} ZZZ={sector_of('ZZZ')}")
+    check(
+        "dynamic_sector_classification",
+        ok,
+        f"GS={sector_of('GS')} ZZZ+prov={sector_of('ZZZ', prov)} ZZZ={sector_of('ZZZ')}",
+    )
 
 
 def test_dynamic_sector_counts_against_limit():
     class Prov:
         def get_closes(self, ticker, lookback_days=60):
-            return []                                 # force VaR/drawdown to fall back
-        def get_fundamentals(self, ticker):
-            return {"sector": "Energy"}               # unmapped name → Energy
+            return []  # force VaR/drawdown to fall back
 
-    book = [pead("ZZZ", "long", 10_000)]              # 10% long, not in static map
-    tight = replace(LIMITS, sector_net_exposure_limit=0.05,
-                    single_position_limit=0.5, net_exposure_limit=1.0)
+        def get_fundamentals(self, ticker):
+            return {"sector": "Energy"}  # unmapped name → Energy
+
+    book = [pead("ZZZ", "long", 10_000)]  # 10% long, not in static map
+    tight = replace(
+        LIMITS, sector_net_exposure_limit=0.05, single_position_limit=0.5, net_exposure_limit=1.0
+    )
     r = evaluate_risk(book, CAP, RISK_ON, price_provider=Prov(), limits=tight)
-    check("dynamic_sector_counts_against_limit",
-          not r["passed"] and has(r["violations"], "energy"),
-          f"violations={r['violations']}")
+    check(
+        "dynamic_sector_counts_against_limit",
+        not r["passed"] and has(r["violations"], "energy"),
+        f"violations={r['violations']}",
+    )
 
 
 # ── 12. Correlation check enabled: flags, trivial cost, no EODHD ──────────────
@@ -333,19 +452,23 @@ def test_correlation_enabled_cost_and_scope():
     class CountingPolygon:
         def __init__(self):
             self.calls = []
+
         def get_closes(self, ticker, lookback_days=60):
             self.calls.append((ticker, lookback_days))
-            seed = zlib.crc32(ticker.encode()) % (2 ** 32)
+            seed = zlib.crc32(ticker.encode()) % (2**32)
             return list(100 + common + np.random.RandomState(seed).randn(n) * 0.01)
+
         def get_news(self, ticker, limit=10):
             return []
 
     class CountingEODHD:
         def __init__(self):
             self.calls = 0
+
         def get_earnings_calendar(self, lookback_days):
             self.calls += 1
             return []
+
         def get_fundamentals(self, ticker):
             self.calls += 1
             return {}
@@ -360,32 +483,46 @@ def test_correlation_enabled_cost_and_scope():
     # Three correlated, statically-mapped names (so sector needs no fundamentals).
     book = [pead("GS", "long", 5_000), pead("MS", "long", 5_000), pead("KO", "long", 5_000)]
     enabled = replace(
-        LIMITS, correlation_enabled=True, correlation_lookback=60, correlation_limit=0.80,
-        returns_lookback=60, net_exposure_limit=1.0, sector_net_exposure_limit=1.0,
+        LIMITS,
+        correlation_enabled=True,
+        correlation_lookback=60,
+        correlation_limit=0.80,
+        returns_lookback=60,
+        net_exposure_limit=1.0,
+        sector_net_exposure_limit=1.0,
     )
     r = evaluate_risk(book, CAP, RISK_ON, price_provider=svc, limits=enabled)
 
     flagged = has(r["violations"], "correlation")
-    no_eodhd = eod.calls == 0                     # correlation/VaR/drawdown never touch EODHD
+    no_eodhd = eod.calls == 0  # correlation/VaR/drawdown never touch EODHD
     # VaR + drawdown + correlation all share the cache → one Polygon fetch per name.
     trivial = len(poly.calls) == 3 and all(lb == 60 for _, lb in poly.calls)
-    check("correlation_enabled_cost_and_scope", flagged and no_eodhd and trivial,
-          f"flagged={flagged} eodhd_calls={eod.calls} polygon_calls={poly.calls}")
+    check(
+        "correlation_enabled_cost_and_scope",
+        flagged and no_eodhd and trivial,
+        f"flagged={flagged} eodhd_calls={eod.calls} polygon_calls={poly.calls}",
+    )
 
 
 def test_correlation_disabled_by_default_skips():
     # With the flag off, the correlation check is skipped even if a provider exists.
     class Prov:
-        def __init__(self): self.closes = 0
+        def __init__(self):
+            self.closes = 0
+
         def get_closes(self, ticker, lookback_days=60):
             self.closes += 1
             return list(100 + np.cumsum(np.random.RandomState(1).randn(80)))
+
     prov = Prov()
     book = [pead("GS", "long", 5_000), pead("MS", "long", 5_000)]
     off = replace(LIMITS, correlation_enabled=False, returns_lookback=60, net_exposure_limit=1.0)
     r = evaluate_risk(book, CAP, RISK_ON, price_provider=prov, limits=off)
-    check("correlation_disabled_skips", not has(r["violations"], "correlation"),
-          f"violations={r['violations']}")
+    check(
+        "correlation_disabled_skips",
+        not has(r["violations"], "correlation"),
+        f"violations={r['violations']}",
+    )
 
 
 if __name__ == "__main__":

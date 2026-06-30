@@ -41,24 +41,36 @@ def signals_to_orders(signals: list["PortfolioSignal"]) -> list["Order"]:
 
         qty = math.floor(sig["size_usd"] / price)
         if qty < 1:
-            log.warning("[order_builder] %s qty rounds to 0 (size=$%.0f, px=$%.2f) — skipping",
-                        sig["ticker"], sig["size_usd"], price)
+            log.warning(
+                "[order_builder] %s qty rounds to 0 (size=$%.0f, px=$%.2f) — skipping",
+                sig["ticker"],
+                sig["size_usd"],
+                price,
+            )
             continue
 
         # Tag pair legs with their pair_id so both legs attribute to one position.
         pair_id = sig.get("pair_id")
         strategy_tag = f"{sig['strategy']}:{pair_id}" if pair_id else sig["strategy"]
 
-        orders.append({
-            "ticker":       sig["ticker"],
-            "side":         "buy" if sig["side"] == "long" else "sell",
-            "qty":          qty,
-            "order_type":   "market",
-            "limit_price":  None,
-            "strategy_tag": strategy_tag,
-        })
-        log.info("[order_builder] %s %s x%d @ ~$%.2f [%s]",
-                 sig["side"], sig["ticker"], qty, price, sig["strategy"])
+        orders.append(
+            {
+                "ticker": sig["ticker"],
+                "side": "buy" if sig["side"] == "long" else "sell",
+                "qty": qty,
+                "order_type": "market",
+                "limit_price": None,
+                "strategy_tag": strategy_tag,
+            }
+        )
+        log.info(
+            "[order_builder] %s %s x%d @ ~$%.2f [%s]",
+            sig["side"],
+            sig["ticker"],
+            qty,
+            price,
+            sig["strategy"],
+        )
 
     return orders
 
@@ -76,7 +88,9 @@ def drop_held_orders(orders: list["Order"], broker) -> list["Order"]:
     try:
         held = {getattr(p, "symbol", None) for p in broker.get_positions()}
     except Exception as e:
-        log.warning("[order_builder] anti-stacking: could not fetch positions (%s) — submitting all", e)
+        log.warning(
+            "[order_builder] anti-stacking: could not fetch positions (%s) — submitting all", e
+        )
         return list(orders)
 
     held.discard(None)
@@ -97,8 +111,11 @@ def drop_held_orders(orders: list["Order"], broker) -> list["Order"]:
             log.info("[order_builder] anti-stacking: skip %s — already held", o["ticker"])
             continue
         if pair_id and pair_id in held_pairs:
-            log.info("[order_builder] anti-stacking: skip %s — pair %s already open",
-                     o["ticker"], pair_id)
+            log.info(
+                "[order_builder] anti-stacking: skip %s — pair %s already open",
+                o["ticker"],
+                pair_id,
+            )
             continue
         kept.append(o)
     return kept

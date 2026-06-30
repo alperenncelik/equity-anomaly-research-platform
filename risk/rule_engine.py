@@ -132,8 +132,10 @@ def evaluate_risk(
     if limits.correlation_enabled and price_provider is not None:
         violations.extend(
             check_correlation(
-                portfolio_signals, price_provider,
-                limits.correlation_limit, limits.correlation_lookback,
+                portfolio_signals,
+                price_provider,
+                limits.correlation_limit,
+                limits.correlation_lookback,
             )
         )
 
@@ -150,8 +152,7 @@ def evaluate_risk(
     max_dd = compute_max_drawdown(portfolio_signals, cap, price_provider, limits)
     if max_dd > limits.max_drawdown_limit:
         violations.append(
-            f"Estimated max drawdown {max_dd:.1%} exceeds limit "
-            f"{limits.max_drawdown_limit:.0%}"
+            f"Estimated max drawdown {max_dd:.1%} exceeds limit " f"{limits.max_drawdown_limit:.0%}"
         )
 
     # ── 10. Regime check ──────────────────────────────────────────────────────
@@ -166,16 +167,17 @@ def evaluate_risk(
     # numpy scalars (e.g. numpy.float64 from the VaR math) break the Redis
     # checkpoint serializer, so they must never reach state.
     return {
-        "passed":         bool(passed),
-        "var_95":         round(_to_float(var_95), 2),
-        "max_drawdown":   round(_to_float(max_dd), 4),
+        "passed": bool(passed),
+        "var_95": round(_to_float(var_95), 2),
+        "max_drawdown": round(_to_float(max_dd), 4),
         "gross_exposure": round(_to_float(gross), 2),
-        "net_exposure":   round(_to_float(net), 2),
-        "violations":     violations,
+        "net_exposure": round(_to_float(net), 2),
+        "violations": violations,
     }
 
 
 # ── Exposure helpers ────────────────────────────────────────────────────────────
+
 
 def _signed(sig: "PortfolioSignal") -> float:
     """Signed notional: + for long, - for short."""
@@ -187,6 +189,7 @@ def _count_positions(signals: list["PortfolioSignal"]):
     """Count positions per strategy, collapsing each two-leg pair (legs sharing a
     pair_id) into a single position so the per-strategy cap isn't double-counted."""
     from collections import Counter
+
     counts: Counter = Counter()
     seen_pairs: set = set()
     for s in signals:
@@ -209,6 +212,7 @@ def _sector_net_exposures(
     if not cap:
         return {}
     from collections import defaultdict
+
     by_sector: dict[str, float] = defaultdict(float)
     for s in signals:
         sector = sector_of(s["ticker"], provider)
@@ -223,6 +227,7 @@ def _pair_grosses(signals: list["PortfolioSignal"], cap: float):
     if not cap:
         return {}, 0.0
     from collections import defaultdict
+
     grosses: dict[str, float] = defaultdict(float)
     for s in signals:
         pair_id = s.get("pair_id")
@@ -234,6 +239,7 @@ def _pair_grosses(signals: list["PortfolioSignal"], cap: float):
 
 
 # ── Correlation check ───────────────────────────────────────────────────────────
+
 
 def check_correlation(
     signals: list["PortfolioSignal"],
@@ -290,8 +296,8 @@ def check_correlation(
 
 # ── Risk estimation helpers ───────────────────────────────────────────────────
 
-Z_95 = 1.645          # one-sided 95% normal quantile
-EWMA_LAMBDA = 0.94    # RiskMetrics decay for EWMA volatility
+Z_95 = 1.645  # one-sided 95% normal quantile
+EWMA_LAMBDA = 0.94  # RiskMetrics decay for EWMA volatility
 
 
 def compute_portfolio_var(
@@ -324,8 +330,8 @@ def compute_portfolio_var(
         return _var_fixed(signals)
     tickers, R = loaded
 
-    sigma = _ewma_vol(R)                 # EWMA per-asset daily vol
-    cov_lw = _ledoit_wolf_cov(R)         # robust (shrunk) covariance
+    sigma = _ewma_vol(R)  # EWMA per-asset daily vol
+    cov_lw = _ledoit_wolf_cov(R)  # robust (shrunk) covariance
     # Rebuild Σ from EWMA vols on the Ledoit-Wolf correlation structure.
     diag = np.sqrt(np.maximum(np.diag(cov_lw), 1e-300))
     corr = cov_lw / np.outer(diag, diag)
@@ -335,7 +341,7 @@ def compute_portfolio_var(
     var_daily = float(w @ cov @ w)
     if not np.isfinite(var_daily):
         return _var_fixed(signals)
-    var_daily = max(var_daily, 0.0)      # Σ is PSD; clamp tiny negative round-off
+    var_daily = max(var_daily, 0.0)  # Σ is PSD; clamp tiny negative round-off
     return float(Z_95 * np.sqrt(var_daily))
 
 
@@ -384,7 +390,7 @@ def _load_returns(signals, price_provider, lookback: int, min_obs: int):
 def _ewma_vol(R: "np.ndarray", lam: float = EWMA_LAMBDA) -> "np.ndarray":
     """EWMA (RiskMetrics) daily volatility per column, most-recent-weighted."""
     n = R.shape[0]
-    w = lam ** np.arange(n - 1, -1, -1)   # last row (most recent) gets weight lam^0
+    w = lam ** np.arange(n - 1, -1, -1)  # last row (most recent) gets weight lam^0
     w = w / w.sum()
     mean = (w[:, None] * R).sum(axis=0)
     var = (w[:, None] * (R - mean) ** 2).sum(axis=0)
@@ -408,7 +414,7 @@ def _ledoit_wolf_cov(R: "np.ndarray") -> "np.ndarray":
     for t in range(n):
         xt = X[t][:, None]
         sq += np.sum((xt @ xt.T - S) ** 2)
-    b2 = min(sq / (n ** 2 * p), d2)
+    b2 = min(sq / (n**2 * p), d2)
     a2 = d2 - b2
     return (b2 / d2) * mu * np.eye(p) + (a2 / d2) * S
 
@@ -443,11 +449,11 @@ def compute_max_drawdown(
     tickers, R = loaded
 
     w = np.array([_ticker_dollars(signals, t) / capital_usd for t in tickers], dtype=float)
-    simple = np.expm1(R)                  # log → simple returns (exact equity path)
-    r_port = simple @ w                   # daily portfolio return (fraction of capital)
+    simple = np.expm1(R)  # log → simple returns (exact equity path)
+    r_port = simple @ w  # daily portfolio return (fraction of capital)
     equity = np.cumprod(1.0 + r_port)
     peak = np.maximum.accumulate(equity)
-    drawdown = (equity - peak) / peak     # <= 0
+    drawdown = (equity - peak) / peak  # <= 0
     if drawdown.size == 0 or not np.all(np.isfinite(drawdown)):
         return _drawdown_proxy(signals, capital_usd)
     return float(min(max(-drawdown.min(), 0.0), 1.0))

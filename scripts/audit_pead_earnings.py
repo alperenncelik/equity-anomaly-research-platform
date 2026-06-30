@@ -10,6 +10,7 @@ The network call lives ONLY in this script (never in tests). Run from repo root:
 
     python scripts/audit_pead_earnings.py [--days N]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -52,7 +53,9 @@ def main() -> None:
     for r in us:
         actual, est = r.get("actual"), r.get("estimate")
         rd, d = r.get("report_date"), r.get("date")
-        print(f"{str(r.get('code','')):14}{str(actual):>12}{str(est):>12}  {str(rd):12} {str(d):12}")
+        print(
+            f"{str(r.get('code','')):14}{str(actual):>12}{str(est):>12}  {str(rd):12} {str(d):12}"
+        )
         if actual is None:
             nulls += 1
         elif _is_zero(actual) and est not in (None,) and not _is_zero(est):

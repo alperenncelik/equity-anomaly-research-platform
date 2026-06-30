@@ -19,6 +19,7 @@ NOT fabricate fills, equity, or positions. To make it real:
   3. Set BROKER=ibkr. No other code changes — execute_node / live_monitor /
      scheduler already depend only on the Broker interface.
 """
+
 from __future__ import annotations
 
 from typing import Optional

@@ -9,6 +9,7 @@ this project touches:
 
 Run:  python scripts/diagnose_eodhd.py
 """
+
 import os
 from datetime import date, timedelta
 
@@ -33,13 +34,15 @@ def probe(label: str, url: str, params: dict):
     print("-" * 60)
 
 
-probe("EOD AAPL.US", "https://eodhd.com/api/eod/AAPL.US",
-      {"fmt": "json", "order": "d", "limit": 1})
+probe("EOD AAPL.US", "https://eodhd.com/api/eod/AAPL.US", {"fmt": "json", "order": "d", "limit": 1})
 
 frm = (date.today() - timedelta(days=5)).isoformat()
 to = date.today().isoformat()
-probe("CALENDAR earnings", "https://eodhd.com/api/calendar/earnings",
-      {"from": frm, "to": to, "fmt": "json"})
+probe(
+    "CALENDAR earnings",
+    "https://eodhd.com/api/calendar/earnings",
+    {"from": frm, "to": to, "fmt": "json"},
+)
 
 probe("USER / plan", "https://eodhd.com/api/user", {"fmt": "json"})
 

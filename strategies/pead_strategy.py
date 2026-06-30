@@ -38,17 +38,17 @@ log = logging.getLogger(__name__)
 FINBERT_URL = os.getenv("FINBERT_URL", "http://localhost:8020")  # local in prod, mock in dev
 
 # Only trade earnings from last N days (drift typically lasts 1–60 days)
-EARNINGS_LOOKBACK_DAYS    = 5
-SURPRISE_THRESHOLD        = 0.03    # 3% blended surprise minimum to signal
-SENTIMENT_THRESHOLD       = 0.15    # FinBERT score magnitude
-REVENUE_SURPRISE_THRESHOLD = 0.02   # 2% — used for EPS/revenue conflict detection
+EARNINGS_LOOKBACK_DAYS = 5
+SURPRISE_THRESHOLD = 0.03  # 3% blended surprise minimum to signal
+SENTIMENT_THRESHOLD = 0.15  # FinBERT score magnitude
+REVENUE_SURPRISE_THRESHOLD = 0.02  # 2% — used for EPS/revenue conflict detection
 
 # Blend weights for the combined surprise (when revenue is available)
-EPS_WEIGHT     = 0.6
+EPS_WEIGHT = 0.6
 REVENUE_WEIGHT = 0.4
 
 # Fundamental filter — applied only when the datum is available
-MIN_MARKET_CAP_USD = 2_000_000_000.0   # skip micro/small caps (thin, gappy drift)
+MIN_MARKET_CAP_USD = 2_000_000_000.0  # skip micro/small caps (thin, gappy drift)
 
 REGIME_SCALE = {"risk_on": 1.0, "neutral": 0.7, "risk_off": 0.0}
 
@@ -83,8 +83,11 @@ def run_pead_strategy(
 
         # ── Data quality: only trade a real, already-announced, plausible EPS ──
         if not _is_strictly_past(e.get("report_date"), today):
-            log.debug("[pead] %s report_date %s not strictly past — skipping",
-                      ticker, e.get("report_date"))
+            log.debug(
+                "[pead] %s report_date %s not strictly past — skipping",
+                ticker,
+                e.get("report_date"),
+            )
             continue
         eps_surprise = _eps_surprise(e.get("actual_eps"), e.get("consensus_eps"), max_abs)
         if eps_surprise is None:
@@ -119,26 +122,35 @@ def run_pead_strategy(
         )
         confidence = _confidence(blended, rev_surprise, sentiment, regime)
 
-        signals.append(PEADSignal(
-            ticker=ticker,
-            earnings_surprise_pct=round(float(eps_surprise), 4),
-            revenue_surprise_pct=(round(float(rev_surprise), 4) if rev_surprise is not None else None),
-            sentiment_score=(round(float(sentiment), 4) if sentiment is not None else None),
-            drift_direction=direction,
-            confidence=round(float(confidence), 3),
-            catalyst_date=e["report_date"],
-        ))
-        log.debug("[pead] %s eps=%.2f%% rev=%s sent=%s conf=%.2f → %s",
-                  ticker, eps_surprise * 100,
-                  f"{rev_surprise*100:.2f}%" if rev_surprise is not None else "n/a",
-                  f"{sentiment:.3f}" if sentiment is not None else "n/a",
-                  confidence, direction)
+        signals.append(
+            PEADSignal(
+                ticker=ticker,
+                earnings_surprise_pct=round(float(eps_surprise), 4),
+                revenue_surprise_pct=(
+                    round(float(rev_surprise), 4) if rev_surprise is not None else None
+                ),
+                sentiment_score=(round(float(sentiment), 4) if sentiment is not None else None),
+                drift_direction=direction,
+                confidence=round(float(confidence), 3),
+                catalyst_date=e["report_date"],
+            )
+        )
+        log.debug(
+            "[pead] %s eps=%.2f%% rev=%s sent=%s conf=%.2f → %s",
+            ticker,
+            eps_surprise * 100,
+            f"{rev_surprise*100:.2f}%" if rev_surprise is not None else "n/a",
+            f"{sentiment:.3f}" if sentiment is not None else "n/a",
+            confidence,
+            direction,
+        )
 
     log.info("[pead] %d PEAD signal(s) generated", len(signals))
     return signals
 
 
 # ── Data-quality helpers ────────────────────────────────────────────────────────
+
 
 def _is_strictly_past(report_date, today: str) -> bool:
     """True only if report_date is a valid date strictly before `today` (already
@@ -178,6 +190,7 @@ def _eps_surprise(actual, consensus, max_abs: float) -> Optional[float]:
 
 # ── Surprise math ──────────────────────────────────────────────────────────────
 
+
 def _calc_surprise(actual, consensus) -> Optional[float]:
     """(actual - consensus) / |consensus|. Returns None when data is missing."""
     if actual is None or consensus is None or consensus == 0:
@@ -197,6 +210,7 @@ def _blend_surprise(eps_surprise: Optional[float], rev_surprise: Optional[float]
 
 
 # ── Fundamental filters ─────────────────────────────────────────────────────────
+
 
 def _safe_fundamentals(md, ticker: str) -> dict:
     """Fetch fundamentals defensively. Any failure (incl. a provider without the
@@ -228,6 +242,7 @@ def _passes_fundamental_filters(eps_surprise, rev_surprise, fundamentals) -> tup
 
 
 # ── Sentiment + confidence ───────────────────────────────────────────────────────
+
 
 def _get_sentiment(ticker: str, text: str) -> Optional[float]:
     """Call local FinBERT on the transcript snippet. Returns a score in [-1, +1],

@@ -8,6 +8,7 @@ is a documented stub (interface only — it raises, it never fabricates fills).
 
 Add a future broker = implement Broker, add it to _make(), set BROKER=<name>.
 """
+
 from __future__ import annotations
 
 import logging
@@ -30,6 +31,7 @@ class Broker(Protocol):
         cash}. Fields that can't be read are None. May raise / return {} when the
         broker can't provide an account (callers degrade gracefully)."""
         ...
+
     def get_positions(self) -> list: ...
     def cancel_all_orders(self) -> int: ...
     def close_position(self, symbol: str) -> None: ...
@@ -51,9 +53,11 @@ def _make(name: str) -> Broker:
     name = (name or "alpaca").lower()
     if name == "alpaca":
         from connectors.brokers.alpaca import AlpacaBroker
+
         return AlpacaBroker()
     if name == "ibkr":
         from connectors.brokers.ibkr import IBKRBroker
+
         return IBKRBroker()
     raise ValueError(f"unknown BROKER={name!r} (supported: alpaca, ibkr)")
 

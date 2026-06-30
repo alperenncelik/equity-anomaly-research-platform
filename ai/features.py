@@ -13,6 +13,7 @@ Pure and side-effect free. Every number is coerced to a native Python float (or
 None); the whole structure is JSON / Redis-checkpoint safe. No values are
 invented here — absent inputs become empty blocks or None, never fabricated.
 """
+
 from __future__ import annotations
 
 import math
