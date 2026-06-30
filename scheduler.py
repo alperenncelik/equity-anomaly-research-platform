@@ -115,7 +115,7 @@ async def job_premarket():
     config = {"configurable": {"thread_id": _thread_id()}}
 
     try:
-        state = GRAPH.get_state(config).values
+        state = (await GRAPH.aget_state(config)).values
         if not state:
             await send_message("⚠️ 08:30 job: no checkpoint found — did 06:00 pipeline run?")
             return
@@ -221,6 +221,11 @@ async def live_risk_loop():
 # ── Main ──────────────────────────────────────────────────────────────────────
 
 async def main():
+    # Create the async Redis checkpoint indexes once, inside the running loop,
+    # before any graph run streams a checkpoint.
+    from graph.pipeline import asetup_checkpointer
+    await asetup_checkpointer()
+
     scheduler = AsyncIOScheduler(timezone="US/Eastern")
 
     scheduler.add_job(job_morning_pipeline, CronTrigger(hour=6,  minute=0))

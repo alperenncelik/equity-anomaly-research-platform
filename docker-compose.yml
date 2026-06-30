@@ -1,0 +1,44 @@
+# docker-compose.yml — production deployment (Hetzner VPS)
+#
+#   redis : Redis Stack (RediSearch is required by the LangGraph checkpointer).
+#           Internal only — NEVER published to the internet.
+#   app   : the scheduler/pipeline/Telegram bot, restarted automatically.
+#
+# Bring it up:   docker compose up -d --build
+# View logs:     docker compose logs -f app
+# Update:        git pull / rsync, then docker compose up -d --build
+
+services:
+  redis:
+    image: redis/redis-stack-server:latest
+    restart: unless-stopped
+    environment:
+      # Persist checkpoints to disk so a restart doesn't lose graph state.
+      - REDIS_ARGS=--appendonly yes
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # No `ports:` on purpose — Redis stays on the internal compose network.
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env                      # secrets/config provided at runtime (not in image)
+    environment:
+      - TZ=UTC
+      - REDIS_URL=redis://redis:6379          # overrides any localhost value in .env
+      - ANALYTICS_DB_PATH=/app/data/trades.db # persisted on the named volume below
+    volumes:
+      - appdata:/app/data
+
+volumes:
+  redisdata:
+  appdata:

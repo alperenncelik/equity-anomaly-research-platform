@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 
-from langgraph.checkpoint.redis import RedisSaver
+from langgraph.checkpoint.redis import AsyncRedisSaver
 from langgraph.graph import END, StateGraph
 
 from graph.nodes import (
@@ -97,18 +97,13 @@ def build_graph(redis_url: str = "redis://localhost:6379") -> StateGraph:
 
     builder.add_edge("execute_node", END)
 
-    # ── Redis checkpointer (crash recovery) ───────────────────────────────────
-    # RedisSaver.from_conn_string() returns a context manager; for a long-lived
-    # singleton we construct directly and call setup() to create indexes.
-    checkpointer = RedisSaver(redis_url=redis_url)
-    try:
-        checkpointer.setup()  # idempotent — creates Redis search indexes if missing
-    except Exception as e:
-        # If Redis isn't reachable yet at build time, defer — first checkpoint
-        # write will surface the error. Logged so it isn't silent.
-        logging.getLogger(__name__).warning(
-            "[pipeline] RedisSaver.setup() deferred (Redis not reachable?): %s", e
-        )
+    # ── Async Redis checkpointer (crash recovery) ─────────────────────────────
+    # The whole app runs on asyncio (scheduler + Telegram bot), and the graph is
+    # driven with `astream` / `aget_state` / `aupdate_state`, so the checkpointer
+    # MUST be the async saver — the sync RedisSaver does not implement the async
+    # checkpoint methods. Index creation (asetup) is async and is performed once
+    # at startup via asetup_checkpointer(), inside the running event loop.
+    checkpointer = AsyncRedisSaver(redis_url=redis_url)
 
     return builder.compile(
         checkpointer=checkpointer,
@@ -131,3 +126,22 @@ def get_graph():
     if GRAPH is None:
         GRAPH = build_graph(redis_url=_os.getenv("REDIS_URL", "redis://localhost:6379"))
     return GRAPH
+
+
+async def asetup_checkpointer() -> None:
+    """Create the Redis search indexes the async checkpointer needs.
+
+    Must be awaited once at startup, inside the running event loop, before the
+    graph is first streamed. Idempotent; logged (not raised) if Redis is briefly
+    unreachable so the process can still come up and retry on first write.
+    """
+    checkpointer = getattr(get_graph(), "checkpointer", None)
+    if checkpointer is None or not hasattr(checkpointer, "asetup"):
+        return
+    try:
+        await checkpointer.asetup()
+        logging.getLogger(__name__).info("[pipeline] Redis checkpointer indexes ready")
+    except Exception as e:  # noqa: BLE001 — surfaced, not fatal at boot
+        logging.getLogger(__name__).warning(
+            "[pipeline] AsyncRedisSaver.asetup() deferred (Redis not reachable?): %s", e
+        )

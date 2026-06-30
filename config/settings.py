@@ -75,6 +75,15 @@ class Settings(BaseSettings):
     pairs_zscore_days: int = 60             # trailing window for the spread z-score
     pairs_min_observations: int = 200       # min usable history; else surface loudly
     pairs_z_entry: float = 2.0              # textbook entry threshold (|z| > 2σ)
+    # Mean-reversion EXIT: close both legs once the spread has reverted to within
+    # z_exit of its mean (profit realization). Matches the z_exit=0.5 already
+    # referenced by run_pairs_strategy.
+    pairs_z_exit: float = 0.5
+
+    # ── PEAD strategy ─────────────────────────────────────────────────────────
+    # Post-earnings drift decays within ~1–3 months; cap the holding period so
+    # PEAD names don't linger indefinitely (they otherwise never close today).
+    pead_max_hold_days: int = 10           # trading days (weekday-based) before forced exit
 
     # ── macro regime ──────────────────────────────────────────────────────────
     # Growth signal for the regime overlay. ISM/NAPM PMI series were removed from
@@ -114,6 +123,10 @@ class Settings(BaseSettings):
     @property
     def pairs(self) -> dict:
         return {k: v for k, v in self.model_dump().items() if k.startswith("pairs_")}
+
+    @property
+    def pead(self) -> dict:
+        return {k: v for k, v in self.model_dump().items() if k.startswith("pead_")}
 
     @property
     def broker_cfg(self) -> dict:

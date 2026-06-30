@@ -198,8 +198,8 @@ async def handle_approval_callback(update: Update, context: ContextTypes.DEFAULT
 
     config = {"configurable": {"thread_id": thread_id}}
 
-    # Inject trader's decision into checkpoint
-    GRAPH.update_state(config, {"approved": approved, "approval_note": note})
+    # Inject trader's decision into checkpoint (async saver → async method)
+    await GRAPH.aupdate_state(config, {"approved": approved, "approval_note": note})
 
     status_msg = "✅ Approved — executing orders..." if approved else "❌ Rejected — no trades today."
     await query.edit_message_text(text=f"{query.message.text}\n\n{status_msg}", parse_mode=None)
