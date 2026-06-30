@@ -254,6 +254,26 @@ def execute_node(state: HedgeFundState) -> dict:
     except Exception as e:
         log.warning("[execute_node] trade journal record failed (non-fatal): %s", e)
 
+    # ── ML capture (Phase 0): leak-free decision-time feature snapshot ─────────
+    # Best-effort + idempotent — a capture failure must NEVER block trading.
+    try:
+        from datetime import datetime, timezone
+
+        from analytics.trade_journal import build_observations, get_journal
+        observations = build_observations(
+            state.get("portfolio_signals") or [],
+            state.get("pairs_signals") or [],
+            state.get("pead_signals") or [],
+            state.get("macro_regime") or {},
+            run_date=state.get("run_date"),
+            opened_at=datetime.now(timezone.utc).isoformat(),
+        )
+        journal = get_journal()
+        for obs in observations:
+            journal.record_observation(obs)
+    except Exception as e:
+        log.warning("[execute_node] ML observation capture failed (non-fatal): %s", e)
+
     report = _build_report(orders, fills, state)
     send_execution_report_sync(report)
 
