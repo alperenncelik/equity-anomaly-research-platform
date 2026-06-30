@@ -14,7 +14,7 @@ import numpy as np
 
 from analytics import metrics as M
 from analytics import performance as P
-from analytics.trade_journal import TradeJournal
+from analytics.trade_journal import TradeJournal, build_observations
 
 results: list[tuple[str, bool]] = []
 
@@ -449,6 +449,59 @@ def test_metrics_consume_real_fills():
     check("metrics_consume_real_fills", ok, f"win_rate={wr} profit_factor={pf}")
 
 
+# ── ML capture: build_observations + record/export (Phase 0) ──────────────────
+_PORTFOLIO = [
+    {"ticker": "NVDA", "side": "long", "strategy": "pairs", "size_usd": 5000.0,
+     "pair_id": "NVDA-AMD", "leg": "a"},
+    {"ticker": "AMD", "side": "short", "strategy": "pairs", "size_usd": 5000.0,
+     "pair_id": "NVDA-AMD", "leg": "b"},
+    {"ticker": "BB", "side": "long", "strategy": "pead", "size_usd": 10000.0},
+]
+_PAIRS = [{"pair": ("NVDA", "AMD"), "hedge_ratio": 0.36, "z_score": -2.31,
+           "half_life": 12.0, "side": "long", "confidence": 0.7}]
+_PEAD = [{"ticker": "BB", "earnings_surprise_pct": 0.142, "revenue_surprise_pct": None,
+          "sentiment_score": None, "drift_direction": "long", "confidence": 0.8,
+          "catalyst_date": "2026-06-29"}]
+_MACRO = {"regime": "neutral", "vix": 18.2, "yield_curve_spread": 0.35, "growth": 0.12,
+          "confidence": 0.5}
+
+
+def test_build_observations_shape_and_nulls():
+    obs = build_observations(_PORTFOLIO, _PAIRS, _PEAD, _MACRO, "2026-06-30", "2026-06-30T14:00:00Z")
+    by = {o["ticker"]: o for o in obs}
+    pair, pead = by.get("NVDA-AMD"), by.get("BB")
+    ok = (
+        len(obs) == 2                                   # one per pair, one per ticker
+        and pair["strategy"] == "pairs" and pair["pair_id"] == "NVDA-AMD"
+        and abs(pair["size_usd"] - 10000.0) < 1e-9      # both legs summed
+        and pair["features"]["z_score"] == -2.31 and pair["features"]["hedge_ratio"] == 0.36
+        and pair["features"]["vix"] == 18.2 and pair["features"]["regime"] == "neutral"
+        and pead["strategy"] == "pead" and pead["pair_id"] is None
+        # unavailable PEAD features preserved as None (NOT 0)
+        and pead["features"]["revenue_surprise_pct"] is None
+        and pead["features"]["sentiment_score"] is None
+        and pead["features"]["earnings_surprise_pct"] == 0.142
+    )
+    check("build_observations_shape_and_nulls", ok, f"obs={[o['ticker'] for o in obs]}")
+
+
+def test_record_observation_idempotent_and_export():
+    j = _journal()
+    obs = build_observations(_PORTFOLIO, _PAIRS, _PEAD, _MACRO, "2026-06-30", "2026-06-30T14:00:00Z")
+    first = [j.record_observation(o) for o in obs]
+    second = [j.record_observation(o) for o in obs]      # graph resume → no dupes
+    rows = j.export_observations()
+    by = {r["ticker"]: r for r in rows}
+    ok = (
+        all(first) and not any(second) and len(rows) == 2
+        and by["BB"]["status"] == "open" and by["BB"]["realized_pnl"] is None
+        and by["BB"]["features"]["revenue_surprise_pct"] is None       # round-trips as dict + None
+        and by["NVDA-AMD"]["feature_schema_version"] == 1
+    )
+    check("record_observation_idempotent_and_export", ok,
+          f"first={first} second={second} rows={len(rows)}")
+
+
 if __name__ == "__main__":
     test_journal_writes_n_and_idempotent()
     test_round_trip_realized_pnl()
@@ -468,6 +521,8 @@ if __name__ == "__main__":
     test_reconcile_fill_partial_pending()
     test_reconcile_idempotent_skips_terminal()
     test_reconcile_unknown_never_overwrites()
+    test_build_observations_shape_and_nulls()
+    test_record_observation_idempotent_and_export()
     test_round_trips_use_real_fill_prices_not_intent()
     test_unfilled_orders_excluded_from_pnl()
     test_partial_fill_pnl_uses_filled_qty()

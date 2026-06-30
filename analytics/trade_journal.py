@@ -20,16 +20,22 @@ Inject a TradeJournal(db_path=...) for tests; use get_journal() in production.
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import sqlite3
 import threading
+import uuid
 from collections import deque
 from datetime import datetime, timezone
 
 log = logging.getLogger(__name__)
 
 _DEFAULT_DB = os.path.join(os.path.dirname(__file__), "trades.db")
+
+# Bump when the captured feature set changes shape; stored on every observation
+# so an offline trainer can filter/migrate by version.
+FEATURE_SCHEMA_VERSION = 1
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS trades (
@@ -53,6 +59,33 @@ CREATE TABLE IF NOT EXISTS equity_snapshots (
     as_of   TEXT PRIMARY KEY,    -- ISO date (one snapshot per day)
     equity  REAL NOT NULL,
     ts      TEXT NOT NULL        -- UTC ISO timestamp recorded
+);
+
+-- ML capture (Phase 0): one leak-free observation per OPENED position. Features
+-- are snapshotted at decision time and NEVER back-edited; only the outcome
+-- columns are filled (once) when the position closes.
+CREATE TABLE IF NOT EXISTS ml_observations (
+    obs_id                 TEXT PRIMARY KEY,   -- deterministic uuid5(run_date|strategy|ticker)
+    run_date               TEXT,
+    opened_at              TEXT,               -- UTC ISO timestamp at decision time
+    strategy               TEXT,               -- 'pairs' | 'pead'
+    ticker                 TEXT,               -- PEAD: symbol; PAIRS: pair_id (e.g. NVDA-AMD)
+    pair_id                TEXT,               -- pairs only, else NULL
+    side                   TEXT,
+    size_usd               REAL,
+    regime                 TEXT,
+    features               TEXT,               -- JSON: decision-time features (floats or null)
+    feature_schema_version INTEGER,
+    -- outcome (NULL while open) --
+    entry_price            REAL,
+    exit_price             REAL,
+    realized_pnl           REAL,
+    realized_return_pct    REAL,
+    holding_days           INTEGER,
+    label                  TEXT,               -- 'win' | 'loss' | 'flat'
+    exit_reason            TEXT,
+    closed_at              TEXT,
+    status                 TEXT                -- 'open' | 'closed'
 );
 """
 
@@ -245,6 +278,62 @@ class TradeJournal:
             ).fetchall()
         return [{"as_of": r["as_of"], "equity": _f(r["equity"])} for r in rows]
 
+    # ── ML capture (Phase 0) ────────────────────────────────────────────────────
+    def record_observation(self, obs: dict) -> bool:
+        """Insert one 'open' observation with its decision-time features. Idempotent
+        per (run_date, strategy, ticker) via a deterministic obs_id, so a graph
+        resume can't double-insert. Returns True if a new row was written."""
+        obs_id = _obs_id(obs["run_date"], obs["strategy"], obs["ticker"])
+        with self._lock:
+            cur = self._conn.execute(
+                """INSERT OR IGNORE INTO ml_observations
+                   (obs_id, run_date, opened_at, strategy, ticker, pair_id, side,
+                    size_usd, regime, features, feature_schema_version, status)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?, 'open')""",
+                (obs_id, obs.get("run_date"), obs.get("opened_at"), obs.get("strategy"),
+                 obs.get("ticker"), obs.get("pair_id"), obs.get("side"), _f(obs.get("size_usd")),
+                 obs.get("regime"), json.dumps(obs.get("features") or {}), FEATURE_SCHEMA_VERSION),
+            )
+            self._conn.commit()
+            return cur.rowcount > 0
+
+    def open_observations(self) -> list[dict]:
+        return [o for o in self.export_observations() if o.get("status") == "open"]
+
+    def export_observations(self) -> list[dict]:
+        """All observations (features parsed back to a dict) — the offline dataset.
+        Order: by opened_at then obs_id for stable downstream processing."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM ml_observations ORDER BY opened_at, obs_id"
+            ).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            try:
+                d["features"] = json.loads(d["features"]) if d.get("features") else {}
+            except (ValueError, TypeError):
+                d["features"] = {}
+            out.append(d)
+        return out
+
+    def _close_observation(self, obs_id: str, **outcome) -> bool:
+        """Write the outcome and flip status→'closed' ONCE (idempotent: a row that
+        is already closed is never rewritten)."""
+        with self._lock:
+            cur = self._conn.execute(
+                """UPDATE ml_observations
+                   SET entry_price=?, exit_price=?, realized_pnl=?, realized_return_pct=?,
+                       holding_days=?, label=?, exit_reason=?, closed_at=?, status='closed'
+                   WHERE obs_id=? AND status='open'""",
+                (_f(outcome.get("entry_price")), _f(outcome.get("exit_price")),
+                 _f(outcome.get("realized_pnl")), _f(outcome.get("realized_return_pct")),
+                 outcome.get("holding_days"), outcome.get("label"),
+                 outcome.get("exit_reason"), outcome.get("closed_at"), obs_id),
+            )
+            self._conn.commit()
+            return cur.rowcount > 0
+
     # ── internals ─────────────────────────────────────────────────────────────
     def _grouped_filled_trades(self) -> dict:
         """Group FILLED order rows by (ticker, strategy_tag), normalized to the
@@ -272,6 +361,79 @@ class TradeJournal:
     def close(self) -> None:
         with self._lock:
             self._conn.close()
+
+
+# ── ML capture helpers ──────────────────────────────────────────────────────────
+
+def _obs_id(run_date, strategy, ticker) -> str:
+    """Deterministic UUID per (run_date, strategy, ticker) → idempotent inserts."""
+    return str(uuid.uuid5(uuid.NAMESPACE_DNS, f"{run_date}|{strategy}|{ticker}"))
+
+
+def build_observations(portfolio_signals, pairs_signals, pead_signals,
+                       macro_regime, run_date, opened_at) -> list[dict]:
+    """
+    Pure: map the decision-time graph state into ML observation rows — ONE per
+    pair (combining its legs) and one per PEAD ticker. Unavailable features are
+    None (never 0). No DB access; deterministic.
+    """
+    pairs_by_id = {f"{s['pair'][0]}-{s['pair'][1]}": s for s in (pairs_signals or []) if s.get("pair")}
+    pead_by_ticker = {s["ticker"]: s for s in (pead_signals or []) if s.get("ticker")}
+    macro = macro_regime or {}
+    common = {
+        "regime": macro.get("regime"),
+        "vix": _f(macro.get("vix")),
+        "yield_curve_spread": _f(macro.get("yield_curve_spread")),
+        "growth": _f(macro.get("growth")),
+        "macro_confidence": _f(macro.get("confidence")),
+        "run_date": run_date,
+    }
+    # Pre-sum pair gross across both legs (dollar-neutral → leg sizes are equal).
+    pair_gross: dict = {}
+    for s in (portfolio_signals or []):
+        pid = s.get("pair_id")
+        if pid:
+            pair_gross[pid] = pair_gross.get(pid, 0.0) + (_f(s.get("size_usd")) or 0.0)
+
+    obs: list[dict] = []
+    seen_pairs: set = set()
+    for sig in (portfolio_signals or []):
+        pid = sig.get("pair_id")
+        if pid:  # pairs leg → one observation per pair
+            if pid in seen_pairs:
+                continue
+            seen_pairs.add(pid)
+            ps = pairs_by_id.get(pid, {})
+            features = {
+                **common, "strategy": "pairs", "side": sig.get("side"),
+                "size_usd": _f(pair_gross.get(pid)),
+                "z_score": _f(ps.get("z_score")), "half_life": _f(ps.get("half_life")),
+                "hedge_ratio": _f(ps.get("hedge_ratio")), "pairs_confidence": _f(ps.get("confidence")),
+            }
+            obs.append({
+                "strategy": "pairs", "ticker": pid, "pair_id": pid, "side": sig.get("side"),
+                "size_usd": _f(pair_gross.get(pid)), "regime": macro.get("regime"),
+                "run_date": run_date, "opened_at": opened_at, "features": features,
+            })
+        else:  # pead → one observation per ticker
+            tk = sig["ticker"]
+            pd = pead_by_ticker.get(tk, {})
+            features = {
+                **common, "strategy": "pead", "side": sig.get("side"),
+                "size_usd": _f(sig.get("size_usd")),
+                "earnings_surprise_pct": _f(pd.get("earnings_surprise_pct")),
+                "revenue_surprise_pct": _f(pd.get("revenue_surprise_pct")),   # None preserved
+                "sentiment_score": _f(pd.get("sentiment_score")),             # None preserved
+                "pead_confidence": _f(pd.get("confidence")),
+                "drift_direction": pd.get("drift_direction"),
+                "catalyst_date": pd.get("catalyst_date"),
+            }
+            obs.append({
+                "strategy": "pead", "ticker": tk, "pair_id": None, "side": sig.get("side"),
+                "size_usd": _f(sig.get("size_usd")), "regime": macro.get("regime"),
+                "run_date": run_date, "opened_at": opened_at, "features": features,
+            })
+    return obs
 
 
 # ── helpers ─────────────────────────────────────────────────────────────────────
