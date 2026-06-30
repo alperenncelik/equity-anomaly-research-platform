@@ -64,11 +64,21 @@ def _pairs_figures(p: dict) -> str:
     )
 
 
+def _pct_or_na(x) -> str:
+    """Signed percent, or 'n/a' when the datum is genuinely unavailable (None)."""
+    return f"{x * 100:+.1f}%" if isinstance(x, (int, float)) and not isinstance(x, bool) else "n/a"
+
+
+def _signed_or_na(x) -> str:
+    return f"{x:+.2f}" if isinstance(x, (int, float)) and not isinstance(x, bool) else "n/a"
+
+
 def _pead_figures(p: dict) -> str:
+    # Unavailable revenue / sentiment render as 'n/a', NEVER as a misleading 0.
     return (
-        f"EPS surprise {_f(p.get('earnings_surprise_pct')) * 100:+.1f}% | "
-        f"rev surprise {_f(p.get('revenue_surprise_pct')) * 100:+.1f}% | "
-        f"sentiment {_f(p.get('sentiment_score')):+.2f} | "
+        f"EPS surprise {_pct_or_na(p.get('earnings_surprise_pct'))} | "
+        f"rev surprise {_pct_or_na(p.get('revenue_surprise_pct'))} | "
+        f"sentiment {_signed_or_na(p.get('sentiment_score'))} | "
         f"catalyst {p.get('catalyst_date', 'n/a')}"
     )
 

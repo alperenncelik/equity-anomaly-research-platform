@@ -71,6 +71,18 @@ def test_partial_sentences_render_available_only():
     check("partial_sentences_render_available_only", ok)
 
 
+def test_pead_unavailable_shows_na_not_zero():
+    # revenue + sentiment genuinely unavailable (None) must render "n/a", not 0.
+    pead = [{"ticker": "BB", "earnings_surprise_pct": 0.142, "revenue_surprise_pct": None,
+             "sentiment_score": None, "drift_direction": "long", "confidence": 0.8,
+             "catalyst_date": "2026-06-29"}]
+    portfolio = [{"ticker": "BB", "side": "long", "strategy": "pead", "size_usd": 10000.0}]
+    rep = build_why_report(portfolio, [], pead, MACRO, _fake_explain)
+    ok = ("EPS surprise +14.2% | rev surprise n/a | sentiment n/a | catalyst 2026-06-29" in rep
+          and "+0.0%" not in rep and "+0.00" not in rep)
+    check("pead_unavailable_shows_na_not_zero", ok, rep.replace("\n", " ⏎ "))
+
+
 def test_no_positions_returns_no_brief():
     rep = build_why_report([], PAIRS, PEAD, MACRO, _fake_explain)
     check("no_positions_returns_no_brief", rep == NO_BRIEF, f"rep={rep!r}")
@@ -107,6 +119,7 @@ if __name__ == "__main__":
     test_report_maps_and_renders_numbers()
     test_llm_error_falls_back_to_numbers_only()
     test_partial_sentences_render_available_only()
+    test_pead_unavailable_shows_na_not_zero()
     test_no_positions_returns_no_brief()
     test_llm_explain_uses_injected_chat_and_parses_json()
     test_llm_explain_returns_empty_on_bad_json()
