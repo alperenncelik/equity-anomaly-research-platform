@@ -218,10 +218,16 @@ def _build_pead_positions(
 
 
 def _build_user_prompt(pead, macro, briefing, capital, gross_cap, feature_set=None) -> str:
+    def _pct(x):
+        return f"{x:.2%}" if isinstance(x, (int, float)) and not isinstance(x, bool) else "n/a"
+
+    def _num(x):
+        return f"{x:.2f}" if isinstance(x, (int, float)) and not isinstance(x, bool) else "n/a"
+
     pead_lines = [
-        f'  {s["ticker"]} eps_surprise={s["earnings_surprise_pct"]:.2%} '
-        f'rev_surprise={s.get("revenue_surprise_pct", 0.0):.2%} '
-        f'sentiment={s["sentiment_score"]:.2f} conf={s.get("confidence", 0.0):.2f} '
+        f'  {s["ticker"]} eps_surprise={_pct(s.get("earnings_surprise_pct"))} '
+        f'rev_surprise={_pct(s.get("revenue_surprise_pct"))} '
+        f'sentiment={_num(s.get("sentiment_score"))} conf={_num(s.get("confidence"))} '
         f'dir={s["drift_direction"]}'
         for s in pead
     ]

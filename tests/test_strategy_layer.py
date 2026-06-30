@@ -152,9 +152,65 @@ def test_pead_graceful_missing_data():
                      "report_date": "2026-06-28", "transcript_snippet": "solid"}]
         # NOTE: no get_fundamentals method at all
     pead._get_sentiment = lambda t, txt: 0.3
-    sigs = pead.run_pead_strategy(regime="risk_on", market_data=BareMD())
-    ok = len(sigs) == 1 and sigs[0]["revenue_surprise_pct"] == 0.0 and sigs[0]["drift_direction"] == "long"
+    sigs = pead.run_pead_strategy(regime="risk_on", market_data=BareMD(), today="2026-06-30")
+    # revenue unavailable is now None (NOT a misleading 0.0)
+    ok = len(sigs) == 1 and sigs[0]["revenue_surprise_pct"] is None and sigs[0]["drift_direction"] == "long"
     check("pead_graceful_missing_data", ok, f"signal={sigs[0] if sigs else None}")
+
+
+# ── 7. Data-quality hardening (phantom surprises, plausibility, dates) ─────────
+def _earn(ticker, actual, consensus, report_date="2026-06-28", snippet="x"):
+    return {"ticker": ticker, "actual_eps": actual, "consensus_eps": consensus,
+            "report_date": report_date, "transcript_snippet": snippet}
+
+
+def test_pead_zero_actual_placeholder_skipped():
+    # EODHD 'not reported' placeholder: actual=0 with non-zero consensus → NO phantom short.
+    md = FakeMD(earnings=[_earn("ZGN", 0, 0.26)], fundamentals={"market_cap": 5e9})
+    pead._get_sentiment = lambda t, txt: 0.0
+    sigs = pead.run_pead_strategy(regime="risk_on", market_data=md, today="2026-06-30")
+    check("pead_zero_actual_placeholder_skipped", sigs == [], f"sigs={sigs}")
+
+
+def test_pead_null_actual_skipped():
+    md = FakeMD(earnings=[_earn("AVAV", None, 1.0)], fundamentals={"market_cap": 5e9})
+    sigs = pead.run_pead_strategy(regime="risk_on", market_data=md, today="2026-06-30")
+    check("pead_null_actual_skipped", sigs == [], f"sigs={sigs}")
+
+
+def test_pead_implausible_surprise_skipped():
+    # |surprise| = |(5-1)/1| = 4.0 > PEAD_MAX_ABS_SURPRISE (1.0) → data artifact, skip.
+    md = FakeMD(earnings=[_earn("WILD", 5.0, 1.0)], fundamentals={"market_cap": 5e9})
+    pead._get_sentiment = lambda t, txt: 0.4
+    sigs = pead.run_pead_strategy(regime="risk_on", market_data=md, today="2026-06-30")
+    check("pead_implausible_surprise_skipped", sigs == [], f"sigs={sigs}")
+
+
+def test_pead_future_report_date_skipped():
+    # Valid surprise but the report hasn't happened yet (strictly-future date).
+    md = FakeMD(earnings=[_earn("LATER", 1.2, 1.0, report_date="2026-07-01")],
+                fundamentals={"market_cap": 5e9})
+    pead._get_sentiment = lambda t, txt: 0.4
+    sigs = pead.run_pead_strategy(regime="risk_on", market_data=md, today="2026-06-30")
+    check("pead_future_report_date_skipped", sigs == [], f"sigs={sigs}")
+
+
+def test_pead_valid_surprise_emits():
+    md = FakeMD(earnings=[_earn("AAPL", 1.2, 1.0)], fundamentals={"market_cap": 3e12})
+    pead._get_sentiment = lambda t, txt: 0.4
+    sigs = pead.run_pead_strategy(regime="risk_on", market_data=md, today="2026-06-30")
+    ok = len(sigs) == 1 and sigs[0]["earnings_surprise_pct"] > 0 and sigs[0]["drift_direction"] == "long"
+    check("pead_valid_surprise_emits", ok, f"sigs={sigs}")
+
+
+def test_pead_sentiment_unavailable_is_none():
+    # Larger EPS surprise so the EPS-only signal still clears the threshold.
+    md = FakeMD(earnings=[_earn("AAPL", 1.5, 1.0)], fundamentals={"market_cap": 3e12})
+    pead._get_sentiment = lambda t, txt: None         # FinBERT not deployed → unavailable
+    sigs = pead.run_pead_strategy(regime="risk_on", market_data=md, today="2026-06-30")
+    ok = (len(sigs) == 1 and sigs[0]["sentiment_score"] is None
+          and sigs[0]["revenue_surprise_pct"] is None)
+    check("pead_sentiment_unavailable_is_none", ok, f"signal={sigs[0] if sigs else None}")
 
 
 # ── Pairs sizing policy (Task 5 decision) ─────────────────────────────────────
@@ -191,6 +247,12 @@ if __name__ == "__main__":
     test_pead_microcap_filtered()
     test_pead_conflict_filtered()
     test_pead_graceful_missing_data()
+    test_pead_zero_actual_placeholder_skipped()
+    test_pead_null_actual_skipped()
+    test_pead_implausible_surprise_skipped()
+    test_pead_future_report_date_skipped()
+    test_pead_valid_surprise_emits()
+    test_pead_sentiment_unavailable_is_none()
     test_pairs_sizing_dollar_neutral_ignores_beta()
 
     passed = sum(1 for _, ok in results if ok)

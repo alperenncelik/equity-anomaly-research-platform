@@ -25,9 +25,9 @@ class PairsSignal(TypedDict):
 
 class PEADSignal(TypedDict):
     ticker: str
-    earnings_surprise_pct: float   # (actual EPS - consensus EPS) / |consensus EPS|
-    revenue_surprise_pct: float    # (actual rev - consensus rev) / |consensus rev|; 0 if unavailable
-    sentiment_score: float         # FinBERT: -1 → +1
+    earnings_surprise_pct: float            # (actual EPS - consensus EPS) / |consensus EPS|
+    revenue_surprise_pct: Optional[float]   # None when revenue data is unavailable (not 0)
+    sentiment_score: Optional[float]        # FinBERT -1→+1; None when not computed (no transcript)
     drift_direction: Literal["long", "short", "skip"]
     confidence: float              # 0–1, blends surprise magnitude + revenue/sentiment agreement
     catalyst_date: str             # ISO date of earnings release
