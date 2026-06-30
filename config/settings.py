@@ -139,6 +139,14 @@ class Settings(BaseSettings):
     feature_options_enabled: bool = False
     feature_insider_enabled: bool = False
 
+    # ── sentiment scorer (news → [-1, +1]) ────────────────────────────────────
+    # Pluggable backend: "llm" (LLM-API classifier via agents/llm_client, the
+    # implemented one) or "finbert" (the legacy FINBERT_URL path, future adapter).
+    sentiment_backend: str = "llm"
+    sentiment_max_headlines: int = 10      # cap headlines sent to the scorer per ticker
+    sentiment_lookback_days: int = 3       # recency window (informational; Polygon news is recent-first)
+    sentiment_min_headlines: int = 1       # below this → score is None (insufficient evidence)
+
     # ── grouped, read-only section views (for callers/printing) ───────────────
     @property
     def data(self) -> dict:
@@ -175,6 +183,10 @@ class Settings(BaseSettings):
     @property
     def ai(self) -> dict:
         return {k: v for k, v in self.model_dump().items() if k.startswith("feature_")}
+
+    @property
+    def sentiment(self) -> dict:
+        return {k: v for k, v in self.model_dump().items() if k.startswith("sentiment_")}
 
 
 # ── documented singleton ────────────────────────────────────────────────────────
