@@ -42,3 +42,31 @@ an equal-weight fallback (`risk/sizing.py`).
 
 `risk/live_monitor.py` runs every 60s in market hours: intraday drawdown →
 flatten/alert; per-name adverse move → close. Limits come from `RiskLimits`.
+
+## Automatic position exits
+
+`risk/position_manager.manage_exits(broker, market_data, journal)` adds the
+*normal* exits the stop-loss/drawdown path doesn't cover. It runs **every 60s
+during market hours**, in `scheduler.live_risk_loop` right after
+`run_live_risk_check()` (separate try-block; no graph node / topology change).
+
+- **Pairs mean-reversion exit** — for each open pair (mapped from broker
+  positions via the trade journal's `pair_id`), the spread z-score is recomputed
+  by reusing `strategies.pairs_trading` helpers over the config windows. When
+  `|z| ≤ PAIRS_Z_EXIT` (default 0.5) **both legs are closed** at market, resting
+  orders are cancelled, the close is journaled, and a Telegram alert is sent.
+- **PEAD holding-period exit** — a PEAD name held ≥ `PEAD_MAX_HOLD_DAYS`
+  (default 10 trading days, weekday count from its journal open date) is closed.
+
+Safety: **idempotent** (a closed position simply isn't in the next cycle's list),
+DI throughout, native floats. On **any data error** (can't compute z, can't parse
+a date, insufficient history) the position is **left open** — it never closes on
+uncertainty — and the whole pass is wrapped so it can never crash the loop.
+
+## Anti-stacking
+
+`connectors.order_builder.drop_held_orders(orders, broker)` runs inside
+`execute_node` before submission: it drops orders for tickers already open at the
+broker, and skips **both** legs of a pair if either leg is held, so the daily run
+can't pile a second lot onto an existing position. It **fails open** (submits
+all) if positions can't be fetched, and logs every skip.

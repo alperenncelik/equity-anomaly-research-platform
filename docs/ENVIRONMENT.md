@@ -68,6 +68,20 @@ copy-paste template. Secrets are never committed.
 | `RISK_SINGLE_POSITION_STOP` | `0.08` | live: per-name adverse move → close |
 | `RISK_LIQUIDATE_ON_BREACH` | `false` | live: flatten everything on breach |
 
+## Strategy (pairs / PEAD)
+
+| Var | Default | Purpose |
+|-----|---------|---------|
+| `PAIRS_FORMATION_DAYS` | `252` | cointegration / hedge-ratio window (~1y) |
+| `PAIRS_ZSCORE_DAYS` | `60` | trailing window for the spread z-score |
+| `PAIRS_MIN_OBSERVATIONS` | `200` | min usable history (else surfaced loudly) |
+| `PAIRS_Z_ENTRY` | `2.0` | open a pair when \|z\| > this |
+| `PAIRS_Z_EXIT` | `0.5` | **exit**: close both legs when \|z\| ≤ this (mean reversion) |
+| `PEAD_MAX_HOLD_DAYS` | `10` | **exit**: force-close a PEAD name after N trading days |
+
+The two **exit** knobs drive `risk/position_manager.py` (see
+[risk-management.md](risk-management.md#automatic-position-exits)).
+
 ## Analytics
 
 | Var | Default | Purpose |
