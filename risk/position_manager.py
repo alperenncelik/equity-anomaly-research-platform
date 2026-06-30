@@ -30,7 +30,13 @@ from datetime import date
 from typing import Optional
 
 from config.settings import get_settings
-from strategies.pairs_trading import _hedge_ratio_and_spread, _spread_zscore
+from risk.pairs_rules import pairs_exit_reason
+from strategies.pairs_trading import (
+    COINT_P_THRESHOLD,
+    _cointegration_pvalue,
+    _hedge_ratio_and_spread,
+    _spread_zscore,
+)
 
 log = logging.getLogger(__name__)
 
@@ -163,12 +169,34 @@ def _manage_pairs(broker, market_data, journal, settings, today, pair_legs, repo
                 continue
             _, spread = _hedge_ratio_and_spread(a[-n:], b[-n:])
             z = _spread_zscore(spread, window=settings.pairs_zscore_days)
+            # Re-validate cointegration on the same formation window (UNKNOWN→None,
+            # which never forces an exit). Reuses the strategy's coint p-value.
+            coint_p = _cointegration_pvalue(a[-n:], b[-n:])
         except Exception as e:
             # Data error → never close on uncertainty.
             log.warning("[exits] pair %s z recompute failed (%s) — leaving OPEN", pid, e)
             continue
 
-        if abs(z) <= settings.pairs_z_exit:
+        # Same decision the backtest uses (single source of truth). hold_days/max_hold
+        # are None here — the live pairs book has no age-based exit; mean_reversion,
+        # stop_loss and cointegration_break all apply each cycle.
+        reason = pairs_exit_reason(
+            z=z,
+            coint_p=coint_p,
+            hold_days=None,
+            z_exit=settings.pairs_z_exit,
+            z_stop=settings.pairs_z_stop,
+            coint_threshold=COINT_P_THRESHOLD,
+            max_hold=None,
+        )
+        if reason:
+            detail = {
+                "mean_reversion": f"pair {pid} reverted (z={float(z):.2f} ≤ {settings.pairs_z_exit})",
+                "stop_loss": f"pair {pid} spread blew out (z={float(z):.2f} ≥ "
+                f"{settings.pairs_z_stop}) — stop-loss",
+                "cointegration_break": f"pair {pid} cointegration broke "
+                f"(p={float(coint_p):.3f} > {COINT_P_THRESHOLD})",
+            }.get(reason, f"pair {pid} exit ({reason})")
             for symbol, position in legs.items():
                 _close(
                     broker,
@@ -176,7 +204,7 @@ def _manage_pairs(broker, market_data, journal, settings, today, pair_legs, repo
                     position,
                     f"pairs:{pid}",
                     today,
-                    f"pair {pid} reverted (z={float(z):.2f} ≤ {settings.pairs_z_exit})",
+                    detail,
                     report["alerts"],
                 )
             report["closed_pairs"].append(pid)

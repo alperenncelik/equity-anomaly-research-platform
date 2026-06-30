@@ -97,20 +97,95 @@ def test_pair_reverts_closes_both_legs():
     check("pair_reverts_closes_both_legs", ok, f"closed={broker.closed} rep={rep['closed_pairs']}")
 
 
-def test_pair_still_wide_held():
-    wide = _ramp()
-    wide[-1] += 25.0  # last point diverges → |z| large
-    md = FakeMD({"GS": wide, "MS": _ramp()})
-    broker = FakeBroker([_pos("GS", 100), _pos("MS", 80, long=False)])
-    journal = FakeJournal(
+def _pair_journal():
+    return FakeJournal(
         [
             {"ticker": "GS", "strategy_tag": "pairs:GS-MS", "run_date": "2026-06-20"},
             {"ticker": "MS", "strategy_tag": "pairs:GS-MS", "run_date": "2026-06-20"},
         ]
     )
-    rep = manage_exits(broker, md, journal, settings=SETTINGS, today=TODAY)
+
+
+def _wide_but_in_band():
+    """A 12-point divergence → |z| ≈ 2.0 (between z_exit 0.5 and z_stop 3.5)."""
+    gs = _ramp()
+    for k in range(12):
+        gs[-1 - k] += 5.0
+    return gs
+
+
+def test_pair_still_wide_held():
+    # Wide but within the band (no revert, no stop) and still cointegrated → HELD.
+    import risk.position_manager as pm
+
+    md = FakeMD({"GS": _wide_but_in_band(), "MS": _ramp()})
+    broker = FakeBroker([_pos("GS", 100), _pos("MS", 80, long=False)])
+    orig = pm._cointegration_pvalue
+    pm._cointegration_pvalue = lambda a, b: 0.01  # cointegrated → no coint_break
+    try:
+        rep = manage_exits(broker, md, _pair_journal(), settings=SETTINGS, today=TODAY)
+    finally:
+        pm._cointegration_pvalue = orig
     ok = broker.closed == [] and rep["closed_pairs"] == [] and broker.cancelled == 0
     check("pair_still_wide_held", ok, f"closed={broker.closed}")
+
+
+def test_pair_stop_loss_closes():
+    # |z| ≈ 7.7 ≥ z_stop (spread blew out) → close both legs with a stop-loss alert.
+    import risk.position_manager as pm
+
+    wide = _ramp()
+    wide[-1] += 25.0  # single end-spike → |z| ≈ sqrt(W-1) ≫ z_stop
+    md = FakeMD({"GS": wide, "MS": _ramp()})
+    broker = FakeBroker([_pos("GS", 100), _pos("MS", 80, long=False)])
+    orig = pm._cointegration_pvalue
+    pm._cointegration_pvalue = lambda a, b: 0.01  # cointegrated → isolate the STOP path
+    try:
+        rep = manage_exits(broker, md, _pair_journal(), settings=SETTINGS, today=TODAY)
+    finally:
+        pm._cointegration_pvalue = orig
+    ok = (
+        set(broker.closed) == {"GS", "MS"}
+        and rep["closed_pairs"] == ["GS-MS"]
+        and any("stop-loss" in a for a in rep["alerts"])
+    )
+    check("pair_stop_loss_closes", ok, f"closed={broker.closed} alerts={rep['alerts']}")
+
+
+def test_pair_cointegration_break_closes():
+    # In-band |z| (no stop, no revert) but cointegration broke (p > threshold) → close.
+    import risk.position_manager as pm
+
+    md = FakeMD({"GS": _wide_but_in_band(), "MS": _ramp()})
+    broker = FakeBroker([_pos("GS", 100), _pos("MS", 80, long=False)])
+    orig = pm._cointegration_pvalue
+    pm._cointegration_pvalue = lambda a, b: 0.9  # > 0.05 → pair stopped being a pair
+    try:
+        rep = manage_exits(broker, md, _pair_journal(), settings=SETTINGS, today=TODAY)
+    finally:
+        pm._cointegration_pvalue = orig
+    ok = (
+        set(broker.closed) == {"GS", "MS"}
+        and rep["closed_pairs"] == ["GS-MS"]
+        and any("cointegration" in a for a in rep["alerts"])
+    )
+    check("pair_cointegration_break_closes", ok, f"closed={broker.closed} alerts={rep['alerts']}")
+
+
+def test_pair_missing_coint_p_not_closed():
+    # In-band |z| with an UNKNOWN coint p (None) must NOT trigger a spurious exit.
+    import risk.position_manager as pm
+
+    md = FakeMD({"GS": _wide_but_in_band(), "MS": _ramp()})
+    broker = FakeBroker([_pos("GS", 100), _pos("MS", 80, long=False)])
+    orig = pm._cointegration_pvalue
+    pm._cointegration_pvalue = lambda a, b: None  # unavailable → never close on this
+    try:
+        rep = manage_exits(broker, md, _pair_journal(), settings=SETTINGS, today=TODAY)
+    finally:
+        pm._cointegration_pvalue = orig
+    ok = broker.closed == [] and rep["closed_pairs"] == []
+    check("pair_missing_coint_p_not_closed", ok, f"closed={broker.closed}")
 
 
 def test_pair_data_error_left_open():
@@ -182,6 +257,9 @@ def test_no_positions_noop():
 if __name__ == "__main__":
     test_pair_reverts_closes_both_legs()
     test_pair_still_wide_held()
+    test_pair_stop_loss_closes()
+    test_pair_cointegration_break_closes()
+    test_pair_missing_coint_p_not_closed()
     test_pair_data_error_left_open()
     test_pair_insufficient_history_left_open()
     test_pead_past_horizon_closed()
