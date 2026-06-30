@@ -283,6 +283,43 @@ async def handle_why_command(update: Update, context: ContextTypes.DEFAULT_TYPE)
             pass
 
 
+# ── /status command — live portfolio snapshot (read-only, broker-direct) ─────
+
+async def handle_status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    /status — a LIVE snapshot pulled straight from the broker (NOT the Redis
+    checkpoint): equity + total/daily return, open positions with since-entry and
+    today P&L. Read-only; never crashes or hangs the bot.
+    """
+    if not _authorized(update):
+        return  # silently ignore non-owner chats
+    chat = update.effective_chat
+    try:
+        from config.settings import get_settings
+        from connectors.brokers import get_broker
+        from connectors.status import build_status_report
+
+        broker = get_broker()
+        try:
+            snapshot = broker.get_account_snapshot()
+        except Exception as e:  # account totals unavailable (e.g. IBKR stub) → degrade
+            log.warning("[telegram] /status account snapshot unavailable: %s", e)
+            snapshot = {}
+        positions = broker.get_positions()
+
+        report = build_status_report(
+            snapshot or {}, positions or [], get_settings().status_starting_equity_usd
+        )
+        for piece in _chunk(report):
+            await chat.send_message(piece, parse_mode=None)
+    except Exception as e:  # the command must NEVER crash or hang the bot
+        log.error("[telegram] /status failed: %s", e, exc_info=True)
+        try:
+            await chat.send_message("⚠️ /status temporarily unavailable.")
+        except Exception:
+            pass
+
+
 # ── Bot application setup ─────────────────────────────────────────────────────
 
 def build_bot_app() -> Application:
@@ -291,5 +328,6 @@ def build_bot_app() -> Application:
         raise ValueError("TELEGRAM_BOT_TOKEN not set")
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("why", handle_why_command))
+    app.add_handler(CommandHandler("status", handle_status_command))
     app.add_handler(CallbackQueryHandler(handle_approval_callback))
     return app
