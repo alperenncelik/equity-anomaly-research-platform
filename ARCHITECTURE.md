@@ -52,6 +52,7 @@ State schema: `graph/state.py` (TypedDicts). Topology: `graph/pipeline.py`.
 | Risk | `risk/rule_engine.py`, `risk/config.py`, `risk/{sectors,sizing,live_monitor}.py` | [risk](docs/risk-management.md) |
 | Brokers | `connectors/brokers/` | [brokers](docs/brokers.md) |
 | Analytics | `analytics/` | [analytics](docs/analytics.md) |
+| Backtest (offline, dev-only) | `backtest/`, `scripts/backtest_pairs.py` | [backtest](docs/backtest.md) |
 | Config & logging | `config/settings.py`, `config/logging_setup.py` | [env](docs/ENVIRONMENT.md) |
 
 ## Data flow (one trading day)

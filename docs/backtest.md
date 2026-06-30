@@ -1,0 +1,74 @@
+# Backtest engine (OFFLINE / dev-only)
+
+`backtest/` is a deterministic, point-in-time backtester for the **pairs**
+strategy. Like `ml/`, it is **never imported by the live scheduler/image** — it is
+a developer tool run from `scripts/backtest_pairs.py`. It does not change any live
+trading behavior.
+
+## What it does
+
+For each business day `D` in `[start, end]`, using **only** data available on/before
+`D` (`MarketDataService.get_closes_asof(<=D)` — no look-ahead):
+
+1. **Mark + exit** open pair positions: re-measure each position's spread z-score
+   (with the entry hedge ratio) and close on mean reversion (`|z| <= PAIRS_Z_EXIT`)
+   or the max-hold safety cap (`BACKTEST_MAX_HOLD_DAYS`).
+2. **Enter** new positions from the as-of signals — the same gates/math as
+   `run_pairs_strategy` (cointegration, hedge ratio, z-score, half-life, confidence
+   are **reused** from `strategies/pairs_trading.py`, not reimplemented), one per
+   pair, capped by `RISK_MAX_POSITIONS_PER_STRATEGY`.
+3. **Record** gross- and net-of-cost equity.
+
+Sizing is **beta-neutral**: gross notional per pair = `BACKTEST_POSITION_NOTIONAL_PCT
+× initial capital`, split so `q_b = beta × q_a`. A pair's P&L = `direction × q_a ×
+Δspread` (`direction = +1` long spread, `-1` short).
+
+## Transaction costs
+
+`backtest/costs.py::CostModel` charges every simulated fill (entry **and** exit, both
+legs):
+
+```
+slippage   = notional × slippage_bps / 1e4
+commission = max(min_commission, shares × commission_per_share + notional × commission_bps / 1e4)
+```
+
+The **gross** path prices fills at the mid (no cost); the **net** path subtracts the
+cost. **The headline result is always NET**, with gross reported side by side.
+Defaults model Alpaca equities (commission-free) with a small slippage; tune via
+`config/settings.py` (`backtest_*`) or the script flags.
+
+## Metrics
+
+Reuses `analytics/metrics.py` + `analytics/performance.py` (`benchmark_comparison`
+vs `SPY`) — total return, volatility, Sharpe, Sortino, max drawdown, Calmar, win
+rate, profit factor, beta/alpha/IR — **net of costs**. Every value is a native
+float / JSON-safe (`None` when undefined).
+
+## Correctness & known limitations (read this)
+
+- **Point-in-time, asserted.** `get_closes_asof(D)` returns only bars dated `<= D`.
+  `tests/test_backtest.py` asserts the invariant directly: extending the future
+  never changes a past day's equity or trades.
+- **Survivorship bias (acknowledged).** The universe is the **fixed**
+  `CANDIDATE_PAIRS` list in `strategies/pairs_trading.py` — no delisted names, no
+  point-in-time index membership. Results are optimistic for that reason; the
+  summary prints this caveat.
+- **Corporate actions.** Polygon `adjusted=true` back-adjusts for splits/dividends
+  that occurred *after* `D` (standard backtest convention; price *levels* carry a
+  mild look-ahead, ratios/spreads do not).
+- **No fabrication.** A pair without enough history on `D` is **skipped**, not
+  guessed.
+- **Regime overlay not replayed** (no point-in-time macro) — runs assume `risk_on`.
+
+## Run it
+
+```bash
+# needs POLYGON_API_KEY in the env / .env; matplotlib from requirements-dev.txt
+python scripts/backtest_pairs.py --start 2023-01-01 --end 2023-12-31
+python scripts/backtest_pairs.py --start 2023-01-01 --end 2023-12-31 \
+    --slippage-bps 10 --capital 100000 --out bt.png --json bt.json
+```
+
+Writes a gross-vs-net equity + drawdown chart (PNG) and, optionally, a JSON dump of
+the full result (dates, both equity curves, round-trips, summary).
