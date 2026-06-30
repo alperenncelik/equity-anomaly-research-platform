@@ -98,13 +98,26 @@ The two **exit** knobs drive `risk/position_manager.py` (see
 | `ANALYTICS_MIN_OBS` | `20` | min daily obs for ratio metrics |
 | `ANALYTICS_BENCHMARK` | `SPY` | benchmark symbol |
 
-## AI feature providers (inert until a real backend exists)
+## AI feature providers
 
-| Var | Default | Intended source |
-|-----|---------|-----------------|
-| `FEATURE_SENTIMENT_ENABLED` | `false` | Polygon news + FinBERT |
-| `FEATURE_OPTIONS_ENABLED` | `false` | Polygon/EODHD options |
-| `FEATURE_INSIDER_ENABLED` | `false` | SEC Form 4 / EODHD insider |
+| Var | Default | Source |
+|-----|---------|--------|
+| `FEATURE_SENTIMENT_ENABLED` | `false` | Polygon news → LLM sentiment classifier (live; gated off) |
+| `FEATURE_OPTIONS_ENABLED` | `false` | Polygon/EODHD options (inert) |
+| `FEATURE_INSIDER_ENABLED` | `false` | SEC Form 4 / EODHD insider (inert) |
 
-> Flags are placeholders; providers stay unavailable (no fabrication) until their
-> real backends are implemented.
+> `sentiment` is implemented; `options`/`insider` flags are placeholders whose
+> providers stay unavailable (no fabrication) until their backends exist. Every
+> provider is unavailable until its flag is `true`.
+
+### Sentiment scorer (news → `[-1, +1]`)
+
+Feeds both the `sentiment` FeatureSet block and PEAD's `sentiment_score` from one
+classifier. Inert (returns `None`) until `FEATURE_SENTIMENT_ENABLED=true`.
+
+| Var | Default | Description |
+|-----|---------|-------------|
+| `SENTIMENT_BACKEND` | `llm` | `llm` (DeepSeek strict-JSON, implemented) \| `finbert` (legacy `FINBERT_URL` transcript path) |
+| `SENTIMENT_MAX_HEADLINES` | `10` | headlines per ticker sent to the scorer |
+| `SENTIMENT_LOOKBACK_DAYS` | `3` | recency window (informational) |
+| `SENTIMENT_MIN_HEADLINES` | `1` | below this → score `None` (insufficient) |

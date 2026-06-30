@@ -24,10 +24,40 @@ absent inputs become empty blocks or `None` (never fabricated). `to_dict()`,
 The registry aggregates **only** providers that are available and yield a
 non-None block; unavailable/broken providers and absent blocks are omitted.
 
-Built-ins (`sentiment`, `options`, `insider`) are currently **inert**:
-`available()` returns False and `features_for()` raises rather than fabricate,
-until a real backend + `FEATURE_*_ENABLED` flag exist. Each documents its
-intended source.
+`sentiment` is **live** (gated off by default); `options` and `insider` stay
+**inert** — `available()` returns False and `features_for()` raises rather than
+fabricate, until a real backend + `FEATURE_*_ENABLED` flag exist. Each documents
+its intended source.
+
+### Sentiment provider (`ai/providers/sentiment.py`)
+
+Activates the `sentiment` slot. For each ticker in the context (explicit
+`ctx["tickers"]`, else derived from the PEAD tickers and pair legs already in
+state), it fetches recent news (`MarketDataService.get_news` — cached Polygon)
+and scores it via the shared classifier `ai.news_sentiment.score_news`, returning
+`{ticker: score in [-1, +1] | None}`. `available()` requires
+`FEATURE_SENTIMENT_ENABLED=true` **and** a backend it implements (`llm`).
+
+The scorer is **pluggable** (`SENTIMENT_BACKEND`):
+
+- `llm` (default, implemented): one low-temperature, strict-JSON
+  `deepseek-chat` call over the headlines (`agents/llm_client.chat`). It is
+  defensive — too few headlines, a parse failure, a non-finite value, or a
+  backend error all return `None` (never fabricates, never raises into callers),
+  and the score is clamped to `[-1, +1]` as a native float.
+- `finbert` (legacy seam, not yet a provider): the local FinBERT endpoint
+  (`FINBERT_URL`) on a transcript snippet, reachable today only via PEAD's
+  `_get_sentiment`. Left as the adapter point for a future self-hosted backend.
+
+The **same** scorer/backend switch feeds `strategies/pead_strategy._get_sentiment`,
+so PEAD's `sentiment_score` and the FeatureSet `sentiment` block come from one
+source of truth. Sentiment is a feature agents reason over — unavailable → `None`,
+never `0`, and it is never used directly for sizing or risk.
+
+Settings (see `config/settings.py` → `settings.sentiment`): `SENTIMENT_BACKEND`,
+`SENTIMENT_MAX_HEADLINES`, `SENTIMENT_LOOKBACK_DAYS`, `SENTIMENT_MIN_HEADLINES`.
+The whole layer is inert (PEAD `sentiment_score` stays `None`; the provider is
+omitted from `aggregate`) until `FEATURE_SENTIMENT_ENABLED=true`.
 
 ## Agents
 
