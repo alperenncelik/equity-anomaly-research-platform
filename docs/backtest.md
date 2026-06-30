@@ -61,6 +61,24 @@ float / JSON-safe (`None` when undefined).
   guessed.
 - **Regime overlay not replayed** (no point-in-time macro) — runs assume `risk_on`.
 
+## On-disk price cache
+
+`backtest/cache.py::DiskCachedPriceProvider` wraps the `MarketDataService` (only in
+the backtest script — the live path never sees it) and memoizes every point-in-time
+pull to a human-inspectable JSON file:
+
+```
+data/backtest_cache/<ticker>/<end_date>_<lookback>.json   # [101.2, 101.9]
+data/backtest_cache/<ticker>/closes_<lookback>.json
+```
+
+`data/` is gitignored — cache files are never committed. A None/empty provider result
+is stored as JSON `null` (a sentinel) so a known-missing as-of date is **not
+refetched**, yet stays distinguishable from "not cached" (no file). The **first full
+run still pays the one-time Polygon fetch; every rerun after that is instant** (zero
+upstream calls). Use `--no-cache` to bypass, `--cache-dir` to relocate it. The script
+prints a one-line `Price cache: H hits, M misses, F files` summary at the end.
+
 ## Run it
 
 ```bash
@@ -68,6 +86,7 @@ float / JSON-safe (`None` when undefined).
 python scripts/backtest_pairs.py --start 2023-01-01 --end 2023-12-31
 python scripts/backtest_pairs.py --start 2023-01-01 --end 2023-12-31 \
     --slippage-bps 10 --capital 100000 --out bt.png --json bt.json
+python scripts/backtest_pairs.py --start 2023-01-01 --end 2023-12-31 --no-cache
 ```
 
 Writes a gross-vs-net equity + drawdown chart (PNG) and, optionally, a JSON dump of
