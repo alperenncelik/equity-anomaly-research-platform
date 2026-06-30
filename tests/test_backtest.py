@@ -107,13 +107,16 @@ def _settings() -> Settings:
     s.backtest_initial_capital = 100000.0
     s.backtest_position_notional_pct = 0.10
     s.backtest_max_hold_days = 60
+    s.pairs_z_stop = 3.5
     s.risk_max_positions_per_strategy = 10
     return s
 
 
-def _build():
+def _build(cointegration_pvalue=lambda a, b: 0.01, z_stop=None):
     """A backtester over a single synthetic pair with the hedge math pinned so the
-    spread is exactly controllable. Returns (bt, fake, dates, settings)."""
+    spread is exactly controllable. cointegration_pvalue defaults to 'always
+    cointegrated' (0.01) so the risk overlay's coint re-validation never fires
+    spuriously on the flat synthetic legs. Returns (bt, fake, dates, settings)."""
     dates, history = _synthetic_history()
     fake = _FakePolygon(history)
     md = MarketDataService(polygon=fake, cache=SharedCache())
@@ -127,7 +130,12 @@ def _build():
     )
     bsig._half_life = lambda spread: 5.0
     bt = PairsBacktester(
-        md, s, cost_model=CostModel(0.0, 0.0, 10.0, 0.0), is_cointegrated=lambda a, b, p: True
+        md,
+        s,
+        cost_model=CostModel(0.0, 0.0, 10.0, 0.0),
+        is_cointegrated=lambda a, b, p: True,
+        cointegration_pvalue=cointegration_pvalue,
+        z_stop=z_stop,
     )
     return bt, fake, dates, s
 
@@ -330,7 +338,90 @@ def test_metrics_wired_through_analytics():
     check("metrics_wired_through_analytics", wired and bench_ok, f"beta={s.get('beta')}")
 
 
-# ── 7. disk cache for point-in-time pulls (offline) ───────────────────────────
+# ── 7. risk overlay: spread stop-loss + cointegration re-validation ───────────
+
+
+def _divergence_history(n: int = 90):
+    """AAA flat; BBB = 100 - spread, spread = small sinusoid background + a
+    geometric divergence from t=50 that does NOT revert. With zscore_days=30 the
+    spread enters the [z_entry, z_stop) band (entry) then climbs past z_stop
+    (stop-loss) — the NVDA/AMD-style broken-pair failure mode."""
+    dates = _bdays(date(2023, 1, 2), n)
+    a = [100.0] * n
+    s = [
+        float(2.0 * np.sin(t / 2.0) + (0.0 if t < 50 else 1.5 * (1.35 ** (t - 50))))
+        for t in range(n)
+    ]
+    b = [a[t] - s[t] for t in range(n)]
+    spy = [400.0 + 0.3 * t for t in range(n)]
+    return dates, {
+        "AAA": list(zip(dates, a)),
+        "BBB": list(zip(dates, b)),
+        "SPY": list(zip(dates, spy)),
+    }
+
+
+def _build_divergence():
+    dates, history = _divergence_history()
+    md = MarketDataService(polygon=_FakePolygon(history), cache=SharedCache())
+    s = _settings()
+    s.pairs_zscore_days = 30  # wide enough that |z| can reach the 3.5 stop band
+    bsig.CANDIDATE_PAIRS = [("AAA", "BBB")]
+    bsig._hedge_ratio_and_spread = lambda a, b: (
+        1.0,
+        np.asarray(a, dtype=float) - np.asarray(b, dtype=float),
+    )
+    bsig._half_life = lambda spread: 5.0
+    bt = PairsBacktester(
+        md,
+        s,
+        cost_model=CostModel(0.0, 0.0, 10.0, 0.0),
+        is_cointegrated=lambda a, b, p: True,
+        cointegration_pvalue=lambda a, b: 0.01,  # cointegrated → isolate the STOP path
+    )
+    return bt, dates, s
+
+
+def test_stop_loss_exit_before_max_hold():
+    bt, dates, s = _build_divergence()
+    res = bt.run(dates[0], dates[-1])
+    ok = len(res.round_trips) == 1
+    if ok:
+        t = res.round_trips[0]
+        ok = t["exit_reason"] == "stop_loss" and t["hold_days"] < s.backtest_max_hold_days
+    check("stop_loss_exit_before_max_hold", ok, f"{res.round_trips[:1]}")
+
+
+def test_cointegration_break_exit():
+    # Coint p crosses above threshold while the position is open → coint_break,
+    # which preempts the mean-reversion exit the clean data would otherwise give.
+    bt, _, dates, _ = _build(cointegration_pvalue=lambda a, b: 0.9)
+    res = bt.run(dates[0], dates[-1])
+    ok = len(res.round_trips) == 1 and res.round_trips[0]["exit_reason"] == "cointegration_break"
+    check("cointegration_break_exit", ok, f"{res.round_trips[:1]}")
+
+
+def test_entry_skipped_when_z_beyond_stop():
+    # Same data: default z_stop=3.5 admits the entry (onset |z|≈3.0); a z_stop of
+    # 2.5 means |z| is already beyond the stop at signal time → entry skipped.
+    bt_default, _, d1, _ = _build()
+    n_default = len(bt_default.run(d1[0], d1[-1]).round_trips)
+    bt_lowstop, _, d2, _ = _build(z_stop=2.5)
+    n_lowstop = len(bt_lowstop.run(d2[0], d2[-1]).round_trips)
+    ok = n_default == 1 and n_lowstop == 0
+    check("entry_skipped_when_z_beyond_stop", ok, f"default={n_default} lowstop={n_lowstop}")
+
+
+def test_missing_coint_p_no_exit():
+    # A None coint p must NOT force an exit — the clean pair still leaves via
+    # mean_reversion (no spurious cointegration_break on missing data).
+    bt, _, dates, _ = _build(cointegration_pvalue=lambda a, b: None)
+    res = bt.run(dates[0], dates[-1])
+    ok = len(res.round_trips) == 1 and res.round_trips[0]["exit_reason"] == "mean_reversion"
+    check("missing_coint_p_no_exit", ok, f"{res.round_trips[:1]}")
+
+
+# ── 8. disk cache for point-in-time pulls (offline) ───────────────────────────
 
 
 class _CountingAsof:
@@ -441,6 +532,10 @@ if __name__ == "__main__":
     test_known_pair_entry_exit_and_pnl()
     test_costs_reduce_net_vs_gross()
     test_metrics_wired_through_analytics()
+    test_stop_loss_exit_before_max_hold()
+    test_cointegration_break_exit()
+    test_entry_skipped_when_z_beyond_stop()
+    test_missing_coint_p_no_exit()
     test_disk_cache_miss_then_hit()
     test_disk_cache_distinct_keys()
     test_no_cache_bypasses_entirely()

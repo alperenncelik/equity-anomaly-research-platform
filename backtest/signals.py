@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Callable, Optional
 
 from connectors.market_data import MarketDataService
+from risk.pairs_rules import pairs_entry_allowed
 from strategies.pairs_trading import (
     CANDIDATE_PAIRS,
     COINT_P_THRESHOLD,
@@ -93,14 +94,17 @@ def generate_asof_signals(
     regime: str = "risk_on",
     z_entry: Optional[float] = None,
     is_cointegrated: Optional[Callable[..., bool]] = None,
+    z_stop: Optional[float] = None,
 ) -> list[AsofSignal]:
-    """All entry candidates as-of end_date (|z| >= z_entry), over the FIXED
-    CANDIDATE_PAIRS universe. Same gates/order as run_pairs_strategy."""
+    """All entry candidates as-of end_date (z_entry <= |z| < z_stop), over the
+    FIXED CANDIDATE_PAIRS universe. Same gates/order as run_pairs_strategy."""
     scale = REGIME_SCALE[regime]
     if scale == 0.0:
         return []
     if z_entry is None:
         z_entry = settings.pairs_z_entry
+    if z_stop is None:
+        z_stop = settings.pairs_z_stop
 
     out: list[AsofSignal] = []
     for pair in CANDIDATE_PAIRS:
@@ -109,7 +113,9 @@ def generate_asof_signals(
             if st is None:
                 continue
             z = st["z_score"]
-            if abs(z) < z_entry:
+            # Risk overlay: open only on a CLEAN divergence (z_entry <= |z| < z_stop);
+            # a blown-out spread (|z| >= z_stop) is skipped. Same rule as the live path.
+            if not pairs_entry_allowed(z, z_entry, z_stop):
                 continue
             side = "long" if z < 0 else "short"
             out.append(

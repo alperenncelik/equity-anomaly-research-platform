@@ -32,7 +32,8 @@ from analytics.performance import benchmark_comparison
 from backtest.costs import CostModel
 from backtest.signals import AsofSignal, generate_asof_signals
 from connectors.market_data import MarketDataService
-from strategies.pairs_trading import _spread_zscore
+from risk.pairs_rules import pairs_exit_reason
+from strategies.pairs_trading import COINT_P_THRESHOLD, _cointegration_pvalue, _spread_zscore
 
 log = logging.getLogger(__name__)
 
@@ -97,8 +98,11 @@ class PairsBacktester:
         regime: str = "risk_on",
         z_entry: Optional[float] = None,
         z_exit: Optional[float] = None,
+        z_stop: Optional[float] = None,
         benchmark: str = "SPY",
         is_cointegrated: Optional[Callable[..., bool]] = None,
+        cointegration_pvalue: Optional[Callable[..., Optional[float]]] = None,
+        coint_threshold: float = COINT_P_THRESHOLD,
     ) -> None:
         self.md = market_data
         self.s = settings
@@ -106,8 +110,13 @@ class PairsBacktester:
         self.regime = regime
         self.z_entry = settings.pairs_z_entry if z_entry is None else z_entry
         self.z_exit = settings.pairs_z_exit if z_exit is None else z_exit
+        self.z_stop = settings.pairs_z_stop if z_stop is None else z_stop
         self.benchmark = benchmark
         self.is_cointegrated = is_cointegrated
+        # Cointegration p-value for the OPEN-position re-validation (risk overlay).
+        # DI so tests can pin it; default is the real Engle-Granger p-value.
+        self.cointegration_pvalue = cointegration_pvalue or _cointegration_pvalue
+        self.coint_threshold = coint_threshold
         self.initial_capital = float(settings.backtest_initial_capital)
         self.notional = float(settings.backtest_position_notional_pct) * self.initial_capital
         self.max_positions = int(settings.risk_max_positions_per_strategy)
@@ -115,11 +124,14 @@ class PairsBacktester:
 
     # ── per-position mark (uses the FIXED entry beta) ────────────────────────────
     def _measure(self, pos: _OpenPosition, end_date):
-        """Re-measure an open position's z / spread / prices as-of end_date using
-        its entry beta. Returns (z, spread_now, price_a, price_b) or None when
-        there isn't enough usable history (the position is then left as-is)."""
+        """Re-measure an open position as-of end_date over the formation window
+        (point-in-time): z (on the zscore window, with the FIXED entry beta) and the
+        cointegration p-value (re-validation, on the raw legs — None when there
+        aren't enough obs, so a thin window never forces a coint exit). Returns
+        (z, spread_now, price_a, price_b, coint_p) or None when even z can't be
+        computed (position then left as-is)."""
         leg_a, leg_b = pos.pair
-        lookback = self.s.pairs_zscore_days
+        lookback = self.s.pairs_formation_days
         a = self.md.get_closes_asof(leg_a, end_date, lookback)
         b = self.md.get_closes_asof(leg_b, end_date, lookback)
         n = min(len(a), len(b))
@@ -128,8 +140,13 @@ class PairsBacktester:
         a_arr = np.asarray(a[-n:], dtype=float)
         b_arr = np.asarray(b[-n:], dtype=float)
         spread = a_arr - pos.beta * b_arr
-        z = _spread_zscore(spread, window=lookback)
-        return float(z), float(spread[-1]), float(a_arr[-1]), float(b_arr[-1])
+        z = _spread_zscore(spread, window=self.s.pairs_zscore_days)
+        # Re-validate cointegration only with enough history (else UNKNOWN → None).
+        coint_p = (
+            self.cointegration_pvalue(a_arr, b_arr) if n >= self.s.pairs_min_observations else None
+        )
+        coint_p = float(coint_p) if coint_p is not None else None
+        return float(z), float(spread[-1]), float(a_arr[-1]), float(b_arr[-1]), coint_p
 
     def _open(self, sig: AsofSignal, index: int, d: date) -> Optional[_OpenPosition]:
         beta = sig.hedge_ratio
@@ -196,18 +213,26 @@ class PairsBacktester:
             for pair, pos in list(open_positions.items()):
                 m = self._measure(pos, d)
                 if m is not None:
-                    z, spread_now, pa, pb = m
+                    z, spread_now, pa, pb, coint_p = m
                     pos.last_spread, pos.last_price_a, pos.last_price_b = spread_now, pa, pb
                 else:
-                    z = 0.0  # can't measure → treat as reverted only if forced
+                    z, coint_p = None, None  # can't measure → never close on uncertainty
                 held = i - pos.entry_index
-                reason = None
+                # Shared decision (same helper the live monitor uses): stop_loss /
+                # cointegration_break / mean_reversion / max_hold. end_of_backtest is
+                # a backtest-only forced flush on the final day.
                 if is_last:
                     reason = "end_of_backtest"
-                elif m is not None and abs(z) <= self.z_exit:
-                    reason = "mean_reversion"
-                elif held >= self.max_hold:
-                    reason = "max_hold"
+                else:
+                    reason = pairs_exit_reason(
+                        z=z,
+                        coint_p=coint_p,
+                        hold_days=held,
+                        z_exit=self.z_exit,
+                        z_stop=self.z_stop,
+                        coint_threshold=self.coint_threshold,
+                        max_hold=self.max_hold,
+                    )
                 if reason:
                     trip = self._close(pos, d, reason)
                     trip["hold_days"] = int(held)
@@ -226,6 +251,7 @@ class PairsBacktester:
                     regime=self.regime,
                     z_entry=self.z_entry,
                     is_cointegrated=self.is_cointegrated,
+                    z_stop=self.z_stop,
                 )
                 for sig in signals:
                     if sig.pair in open_positions or sig.pair in exited_today:
@@ -285,6 +311,8 @@ class PairsBacktester:
                 "Universe = fixed CANDIDATE_PAIRS (survivorship bias: no delisted names).",
                 "Point-in-time: each day uses only get_closes_asof(<=D); no look-ahead.",
                 "Regime overlay not replayed (assumes risk_on).",
+                f"Risk overlay: exit on |z|>={self.z_stop} (stop_loss) or coint p>"
+                f"{self.coint_threshold} (cointegration_break); entry capped at |z|<{self.z_stop}.",
             ],
         }
 
