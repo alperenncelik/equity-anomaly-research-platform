@@ -43,13 +43,13 @@ def _fill(price=None, filled=True, order_id="oid"):
 
 
 def _record_filled(j, ticker, side, qty, fill_price, strategy_tag="pead",
-                   run_date="d1", filled_qty=None, status="filled"):
+                   run_date="d1", filled_qty=None, status="filled", filled_at="t"):
     """Record an order (intent) then reconcile an actual fill onto it — the real
     flow round-trips now depend on (submitted price is NOT used)."""
     j.record(_order(ticker, side, qty, strategy_tag), _fill(), run_date=run_date)
     coid = j.all_trades()[-1]["client_order_id"]
     j.update_fill(coid, {"status": status, "filled_qty": qty if filled_qty is None else filled_qty,
-                         "filled_avg_price": fill_price, "filled_at": "t", "fees": None})
+                         "filled_avg_price": fill_price, "filled_at": filled_at, "fees": None})
     return coid
 
 
@@ -485,6 +485,76 @@ def test_build_observations_shape_and_nulls():
     check("build_observations_shape_and_nulls", ok, f"obs={[o['ticker'] for o in obs]}")
 
 
+class _FlatBroker:
+    """get_positions() returns the given open symbols (default none)."""
+    def __init__(self, open_symbols=()):
+        from types import SimpleNamespace
+        self._pos = [SimpleNamespace(symbol=s) for s in open_symbols]
+
+    def get_positions(self):
+        return list(self._pos)
+
+
+def test_update_outcomes_pead_closed():
+    j = _journal()
+    j.record_observation({"strategy": "pead", "ticker": "BB", "pair_id": None, "side": "long",
+                          "size_usd": 1000.0, "regime": "neutral", "run_date": "2026-06-29",
+                          "opened_at": "2026-06-29T14:00:00Z", "features": {"x": 1.0}})
+    # opening + closing fills → one closed BB pead round-trip (+$200 on 100 sh @10→12)
+    _record_filled(j, "BB", "buy", 100, 10.0, "pead", run_date="2026-06-29", filled_at="2026-06-29T15:00:00Z")
+    _record_filled(j, "BB", "sell", 100, 12.0, "pead", run_date="2026-06-30", filled_at="2026-06-30T15:00:00Z")
+
+    res = j.update_outcomes(_FlatBroker())          # BB no longer held
+    row = {o["ticker"]: o for o in j.export_observations()}["BB"]
+    ok = (res["closed"] == 1 and row["status"] == "closed"
+          and abs(row["realized_pnl"] - 200.0) < 1e-9 and row["label"] == "win"
+          and row["entry_price"] == 10.0 and row["exit_price"] == 12.0
+          and abs(row["realized_return_pct"] - 200.0 / 1000.0) < 1e-9   # pnl / entry notional
+          and row["holding_days"] == 1)
+    check("update_outcomes_pead_closed", ok, f"row={row}")
+
+
+def test_update_outcomes_pair_combines_legs():
+    j = _journal()
+    j.record_observation({"strategy": "pairs", "ticker": "NVDA-AMD", "pair_id": "NVDA-AMD",
+                          "side": "long", "size_usd": 2000.0, "regime": "neutral",
+                          "run_date": "2026-06-29", "opened_at": "2026-06-29T14:00:00Z",
+                          "features": {"z_score": -2.0}})
+    # leg NVDA long +200, leg AMD short +100 → pair realized +300
+    _record_filled(j, "NVDA", "buy", 100, 10.0, "pairs:NVDA-AMD", "2026-06-29", filled_at="2026-06-29T15:00:00Z")
+    _record_filled(j, "NVDA", "sell", 100, 12.0, "pairs:NVDA-AMD", "2026-06-30", filled_at="2026-06-30T15:00:00Z")
+    _record_filled(j, "AMD", "sell", 100, 20.0, "pairs:NVDA-AMD", "2026-06-29", filled_at="2026-06-29T15:00:00Z")
+    _record_filled(j, "AMD", "buy", 100, 19.0, "pairs:NVDA-AMD", "2026-06-30", filled_at="2026-06-30T15:00:00Z")
+
+    res = j.update_outcomes(_FlatBroker())
+    row = {o["ticker"]: o for o in j.export_observations()}["NVDA-AMD"]
+    ok = (res["closed"] == 1 and row["status"] == "closed"
+          and abs(row["realized_pnl"] - 300.0) < 1e-9 and row["label"] == "win"
+          and row["entry_price"] is None)        # combined pair → no single price
+    check("update_outcomes_pair_combines_legs", ok, f"row={row}")
+
+
+def test_update_outcomes_idempotent_and_still_open():
+    j = _journal()
+    # still-open position: broker still holds BB → row stays open, no outcome
+    j.record_observation({"strategy": "pead", "ticker": "BB", "pair_id": None, "side": "long",
+                          "size_usd": 1000.0, "regime": "neutral", "run_date": "2026-06-29",
+                          "opened_at": "2026-06-29T14:00:00Z", "features": {}})
+    _record_filled(j, "BB", "buy", 100, 10.0, "pead", run_date="2026-06-29", filled_at="2026-06-29T15:00:00Z")
+    held = j.update_outcomes(_FlatBroker(open_symbols=["BB"]))
+    still_open = {o["ticker"]: o for o in j.export_observations()}["BB"]["status"] == "open"
+
+    # now it closes; first call writes outcome, second call is a no-op
+    _record_filled(j, "BB", "sell", 100, 9.0, "pead", run_date="2026-06-30", filled_at="2026-06-30T15:00:00Z")
+    first = j.update_outcomes(_FlatBroker())
+    second = j.update_outcomes(_FlatBroker())
+    row = {o["ticker"]: o for o in j.export_observations()}["BB"]
+    ok = (held["closed"] == 0 and still_open
+          and first["closed"] == 1 and second["closed"] == 0
+          and row["label"] == "loss" and abs(row["realized_pnl"] + 100.0) < 1e-9)
+    check("update_outcomes_idempotent_and_still_open", ok, f"first={first} second={second} label={row['label']}")
+
+
 def test_record_observation_idempotent_and_export():
     j = _journal()
     obs = build_observations(_PORTFOLIO, _PAIRS, _PEAD, _MACRO, "2026-06-30", "2026-06-30T14:00:00Z")
@@ -523,6 +593,9 @@ if __name__ == "__main__":
     test_reconcile_unknown_never_overwrites()
     test_build_observations_shape_and_nulls()
     test_record_observation_idempotent_and_export()
+    test_update_outcomes_pead_closed()
+    test_update_outcomes_pair_combines_legs()
+    test_update_outcomes_idempotent_and_still_open()
     test_round_trips_use_real_fill_prices_not_intent()
     test_unfilled_orders_excluded_from_pnl()
     test_partial_fill_pnl_uses_filled_qty()

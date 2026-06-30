@@ -317,6 +317,50 @@ class TradeJournal:
             out.append(d)
         return out
 
+    def update_outcomes(self, broker) -> dict:
+        """
+        Fill the outcome of 'open' observations whose position has CLOSED, from
+        RECONCILED fills (the journaled orders' closed round-trips). For pairs,
+        BOTH legs are combined into the single pair observation. Leaves a row
+        'open' (outcome NULL) when the instrument is still held or its fills
+        aren't reconciled yet — never guesses. Fully idempotent: a closed row is
+        never rewritten. Returns {"checked", "closed"}.
+        """
+        observations = self.export_observations()
+        open_obs = [o for o in observations if o.get("status") == "open"]
+        if not open_obs:
+            return {"checked": 0, "closed": 0}
+
+        try:
+            held = {getattr(p, "symbol", None) for p in broker.get_positions()}
+        except Exception as e:
+            log.warning("[ml] update_outcomes: positions unavailable (%s) — leaving all open", e)
+            return {"checked": 0, "closed": 0}
+
+        trips = self.closed_round_trips()
+        by_inst: dict[tuple, list[dict]] = {}
+        for o in observations:
+            by_inst.setdefault((o["strategy"], o["ticker"]), []).append(o)
+        for lst in by_inst.values():
+            lst.sort(key=lambda o: o.get("opened_at") or "")
+
+        checked = closed = 0
+        for o in open_obs:
+            checked += 1
+            legs, tag = _instrument_legs_tag(o)
+            if any(leg in held for leg in legs):
+                continue  # still open at the broker → leave open
+            lo = o.get("opened_at") or ""
+            hi = _next_opened_at(by_inst[(o["strategy"], o["ticker"])], o)
+            mine = [t for t in trips
+                    if _trip_matches(t, tag, legs) and lo <= (t.get("entry_ts") or "") < hi]
+            if not mine:
+                continue  # not reconciled yet → leave open (never guess)
+            if self._close_observation(o["obs_id"], **_aggregate_outcome(o, mine)):
+                closed += 1
+        log.info("[ml] update_outcomes: %d checked, %d closed", checked, closed)
+        return {"checked": checked, "closed": closed}
+
     def _close_observation(self, obs_id: str, **outcome) -> bool:
         """Write the outcome and flip status→'closed' ONCE (idempotent: a row that
         is already closed is never rewritten)."""
@@ -368,6 +412,55 @@ class TradeJournal:
 def _obs_id(run_date, strategy, ticker) -> str:
     """Deterministic UUID per (run_date, strategy, ticker) → idempotent inserts."""
     return str(uuid.uuid5(uuid.NAMESPACE_DNS, f"{run_date}|{strategy}|{ticker}"))
+
+
+def _instrument_legs_tag(o: dict):
+    """(leg tickers, strategy_tag) for an observation's underlying instrument."""
+    if o["strategy"] == "pairs" and o.get("pair_id"):
+        return o["pair_id"].split("-", 1), f"pairs:{o['pair_id']}"
+    return [o["ticker"]], "pead"
+
+
+def _next_opened_at(siblings: list[dict], o: dict) -> str:
+    """opened_at of the next observation for the same instrument (window upper
+    bound), or a high sentinel — so each observation only claims its own trips."""
+    later = [s.get("opened_at") or "" for s in siblings if (s.get("opened_at") or "") > (o.get("opened_at") or "")]
+    return min(later) if later else "9999-12-31T23:59:59Z"
+
+
+def _trip_matches(trip: dict, tag: str, legs: list[str]) -> bool:
+    if tag == "pead":
+        return trip.get("strategy_tag") == "pead" and trip.get("ticker") in legs
+    return trip.get("strategy_tag") == tag   # pairs: both legs share the tag
+
+
+def _holding_days(entry_ts, exit_ts):
+    import numpy as np
+    try:
+        return int(np.busday_count(str(entry_ts)[:10], str(exit_ts)[:10]))
+    except (ValueError, TypeError):
+        return None
+
+
+def _aggregate_outcome(o: dict, trips: list[dict]) -> dict:
+    """Combine the matched round-trips (both legs, for a pair) into one outcome."""
+    pnl = sum(float(t["pnl"]) for t in trips)
+    notional = sum(abs(float(t["entry_price"]) * float(t["qty"])) for t in trips)
+    ret = (pnl / notional) if notional else None
+    entry_ts = min((t.get("entry_ts") or "") for t in trips)
+    exit_ts = max((t.get("exit_ts") or "") for t in trips)
+    # Single-leg PEAD exposes prices; a combined pair has no single price.
+    if o["strategy"] == "pead":
+        entry_price, exit_price = trips[0]["entry_price"], trips[-1]["exit_price"]
+    else:
+        entry_price = exit_price = None
+    label = "win" if pnl > 0 else ("loss" if pnl < 0 else "flat")
+    return {
+        "entry_price": entry_price, "exit_price": exit_price,
+        "realized_pnl": pnl, "realized_return_pct": ret,
+        "holding_days": _holding_days(entry_ts, exit_ts), "label": label,
+        "exit_reason": None, "closed_at": exit_ts or None,
+    }
 
 
 def build_observations(portfolio_signals, pairs_signals, pead_signals,
