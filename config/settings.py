@@ -13,6 +13,7 @@ Field names are the lowercase of their env var (pydantic matches them
 case-insensitively), e.g. risk_gross_exposure_limit ← RISK_GROSS_EXPOSURE_LIMIT.
 Unknown env vars (API keys, etc.) are ignored.
 """
+
 from __future__ import annotations
 
 import threading
@@ -76,10 +77,10 @@ class Settings(BaseSettings):
     # trading days is too short to establish cointegration (spurious); the
     # literature uses a ~12-month formation period (Gatev, Goetzmann & Rouwenhorst
     # 2006). The z-score is computed on a shorter recent window of the spread.
-    pairs_formation_days: int = 252         # ~1y cointegration/hedge-ratio window
-    pairs_zscore_days: int = 60             # trailing window for the spread z-score
-    pairs_min_observations: int = 200       # min usable history; else surface loudly
-    pairs_z_entry: float = 2.0              # textbook entry threshold (|z| > 2σ)
+    pairs_formation_days: int = 252  # ~1y cointegration/hedge-ratio window
+    pairs_zscore_days: int = 60  # trailing window for the spread z-score
+    pairs_min_observations: int = 200  # min usable history; else surface loudly
+    pairs_z_entry: float = 2.0  # textbook entry threshold (|z| > 2σ)
     # Mean-reversion EXIT: close both legs once the spread has reverted to within
     # z_exit of its mean (profit realization). Matches the z_exit=0.5 already
     # referenced by run_pairs_strategy.
@@ -88,10 +89,10 @@ class Settings(BaseSettings):
     # ── PEAD strategy ─────────────────────────────────────────────────────────
     # Post-earnings drift decays within ~1–3 months; cap the holding period so
     # PEAD names don't linger indefinitely (they otherwise never close today).
-    pead_max_hold_days: int = 10           # trading days (weekday-based) before forced exit
+    pead_max_hold_days: int = 10  # trading days (weekday-based) before forced exit
     # Data-quality plausibility bound: an |EPS surprise| above this is treated as
     # a data artifact (e.g. EODHD's actual=0 placeholder → ±100%) and skipped.
-    pead_max_abs_surprise: float = 1.0     # 100% — beyond this is almost certainly bad data
+    pead_max_abs_surprise: float = 1.0  # 100% — beyond this is almost certainly bad data
 
     # ── macro regime ──────────────────────────────────────────────────────────
     # Growth signal for the regime overlay. ISM/NAPM PMI series were removed from
@@ -110,14 +111,24 @@ class Settings(BaseSettings):
     # Refuse to "train" on too little data — below this many closed observations
     # the trainer reports insufficient_data instead of fitting noise.
     ml_min_train_obs: int = 60
-    ml_walk_forward_splits: int = 5         # expanding-window walk-forward folds
+    ml_walk_forward_splits: int = 5  # expanding-window walk-forward folds
     # Embargo as a fraction of the sample, dropping train rows whose label window
     # abuts the test window — prevents leakage from overlapping holding periods.
     ml_embargo_pct: float = 0.02
-    ml_model: str = "gradient_boosting"     # gradient_boosting | logistic
+    ml_model: str = "gradient_boosting"  # gradient_boosting | logistic
     # A trained model is only "useful" if its out-of-sample precision clears this;
     # below it the trainer flags the model low_precision (don't gate on it yet).
     ml_min_precision: float = 0.55
+    # ── Phase 2: shadow scoring ──
+    # SHADOW only: at decision time we log each signal's P(win) from a deployed
+    # model card — sizing/decisions are NOT changed. Inert until a card exists.
+    ml_shadow_enabled: bool = True
+    # Directory holding per-strategy logistic model cards ({strategy}.json). Empty
+    # → derived from the analytics DB directory, so cards land on the same
+    # persistent volume as the journal (survives container rebuilds) with no
+    # compose change. The OFFLINE trainer writes cards here; the live numpy scorer
+    # reads them (no scikit-learn at runtime).
+    ml_model_card_dir: str = ""
 
     # ── broker ────────────────────────────────────────────────────────────────
     broker: str = "alpaca"
