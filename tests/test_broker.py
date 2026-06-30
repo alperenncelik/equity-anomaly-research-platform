@@ -52,15 +52,15 @@ def test_ibkr_stub_raises_never_fabricates():
     ib = IBKRBroker()
     conforms = isinstance(ib, Broker)
     raised = 0
-    for call in (lambda: ib.submit_orders([]), ib.get_account_equity, ib.get_positions,
-                 ib.cancel_all_orders, lambda: ib.close_position("X"),
+    for call in (lambda: ib.submit_orders([]), ib.get_account_equity, ib.get_account_snapshot,
+                 ib.get_positions, ib.cancel_all_orders, lambda: ib.close_position("X"),
                  ib.liquidate_all, ib.get_portfolio_history,
                  lambda: ib.get_order_status("coid")):
         try:
             call()
         except NotImplementedError:
             raised += 1
-    check("ibkr_stub_raises_never_fabricates", conforms and raised == 8, f"raised={raised}/8")
+    check("ibkr_stub_raises_never_fabricates", conforms and raised == 9, f"raised={raised}/9")
 
 
 def test_unknown_broker_fails_fast():
@@ -83,6 +83,7 @@ def test_get_order_status_in_protocol_and_fake():
         def close_position(self, symbol): return None
         def liquidate_all(self): return 0
         def get_portfolio_history(self): return None
+        def get_account_snapshot(self): return {"equity": 0.0, "last_equity": 0.0, "cash": 0.0}
         def get_order_status(self, client_order_id):
             return {"status": "filled", "filled_qty": 10.0, "filled_avg_price": 12.5,
                     "filled_at": "2026-06-29T15:00:00", "fees": None}
@@ -91,6 +92,20 @@ def test_get_order_status_in_protocol_and_fake():
     ok = (isinstance(fb, Broker) and s["status"] == "filled"
           and s["filled_qty"] == 10.0 and s["filled_avg_price"] == 12.5)
     check("get_order_status_in_protocol_and_fake", ok, f"status={s}")
+
+
+def test_alpaca_map_account_native_floats():
+    from types import SimpleNamespace
+
+    from connectors.alpaca_connector import _map_account
+
+    m = _map_account(SimpleNamespace(equity="105000.5", last_equity="104000", cash="2500"))
+    ok = (m == {"equity": 105000.5, "last_equity": 104000.0, "cash": 2500.0}
+          and all(type(v) is float for v in m.values()))
+    # missing field → None (not fabricated)
+    m2 = _map_account(SimpleNamespace(equity="100"))
+    ok = ok and m2["equity"] == 100.0 and m2["last_equity"] is None and m2["cash"] is None
+    check("alpaca_map_account_native_floats", ok, f"m={m} m2={m2}")
 
 
 def test_alpaca_map_order_native_and_no_fabrication():
@@ -122,6 +137,7 @@ if __name__ == "__main__":
     test_ibkr_stub_raises_never_fabricates()
     test_unknown_broker_fails_fast()
     test_get_order_status_in_protocol_and_fake()
+    test_alpaca_map_account_native_floats()
     test_alpaca_map_order_native_and_no_fabrication()
 
     passed = sum(1 for _, ok in results if ok)

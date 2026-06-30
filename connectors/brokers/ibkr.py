@@ -35,6 +35,9 @@ class IBKRBroker:
     def get_account_equity(self) -> float:
         raise NotImplementedError(_MSG)
 
+    def get_account_snapshot(self) -> dict:
+        raise NotImplementedError(_MSG)
+
     def get_positions(self) -> list:
         raise NotImplementedError(_MSG)
 

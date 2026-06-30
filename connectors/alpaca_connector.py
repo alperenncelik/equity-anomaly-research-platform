@@ -83,6 +83,23 @@ def get_account_equity() -> float:
         raise
 
 
+def _map_account(account) -> dict:
+    """Map an alpaca-py Account object to native-float account totals.
+    Pure (takes any object with the expected attributes) → unit-testable."""
+    return {
+        "equity": _to_float_or_none(getattr(account, "equity", None)),
+        "last_equity": _to_float_or_none(getattr(account, "last_equity", None)),
+        "cash": _to_float_or_none(getattr(account, "cash", None)),
+    }
+
+
+def get_account_snapshot() -> dict:
+    """Account equity / last_equity / cash as native floats (last_equity is the
+    prior trading day's close, used for the daily return). Raises on failure —
+    the Broker adapter / handler decides how to degrade."""
+    return _map_account(_trading().get_account())
+
+
 def get_positions() -> list:
     """Return list of open positions (alpaca-py Position objects)."""
     try:

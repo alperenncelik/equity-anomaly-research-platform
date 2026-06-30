@@ -22,6 +22,9 @@ class AlpacaBroker:
     def get_account_equity(self) -> float:
         return _ac.get_account_equity()
 
+    def get_account_snapshot(self) -> dict:
+        return _ac.get_account_snapshot()
+
     def get_positions(self) -> list:
         return _ac.get_positions()
 
