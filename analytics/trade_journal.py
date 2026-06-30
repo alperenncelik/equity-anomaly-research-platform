@@ -18,6 +18,7 @@ Design
 DB path comes from .env ANALYTICS_DB_PATH (default ./analytics/trades.db).
 Inject a TradeJournal(db_path=...) for tests; use get_journal() in production.
 """
+
 from __future__ import annotations
 
 import json
@@ -134,15 +135,26 @@ class TradeJournal:
     # Lifecycle states from which an order will not change further.
     _TERMINAL = {"filled", "canceled", "cancelled", "expired", "rejected", "done_for_day"}
 
+    # ml_observations columns added after the original Phase-0 schema (ADD COLUMN,
+    # backfill NULL). Phase 2 stores the decision-time shadow score here.
+    _ML_OBS_COLUMNS = {"meta_score": "REAL"}
+
     def _migrate(self) -> None:
         existing = {row["name"] for row in self._conn.execute("PRAGMA table_info(trades)")}
         for col, sqltype in self._EXEC_COLUMNS.items():
             if col not in existing:
                 self._conn.execute(f"ALTER TABLE trades ADD COLUMN {col} {sqltype}")
+        ml_existing = {
+            row["name"] for row in self._conn.execute("PRAGMA table_info(ml_observations)")
+        }
+        for col, sqltype in self._ML_OBS_COLUMNS.items():
+            if col not in ml_existing:
+                self._conn.execute(f"ALTER TABLE ml_observations ADD COLUMN {col} {sqltype}")
 
     # ── Writes ────────────────────────────────────────────────────────────────
-    def record(self, order: dict, fill: dict, run_date: str | None = None,
-               regime: str | None = None) -> bool:
+    def record(
+        self, order: dict, fill: dict, run_date: str | None = None, regime: str | None = None
+    ) -> bool:
         """
         Record one submitted order. Returns True if a new row was written, False
         if it was a duplicate (idempotent on client_order_id). Never raises on a
@@ -157,7 +169,7 @@ class TradeJournal:
         fill_price = _f(fill.get("fill_price") if fill else None)
         notional = _f(qty * fill_price) if fill_price is not None else None
 
-        order_id = (fill.get("order_id") if fill else None)
+        order_id = fill.get("order_id") if fill else None
         status = _status(fill)
 
         coid = (
@@ -172,8 +184,21 @@ class TradeJournal:
                    (ts, run_date, ticker, side, qty, fill_price, notional,
                     strategy_tag, pair_id, order_id, client_order_id, status, regime)
                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                (_utc_now(), run_date, ticker, side, qty, fill_price, notional,
-                 strategy_tag, pair_id, order_id, coid, status, regime),
+                (
+                    _utc_now(),
+                    run_date,
+                    ticker,
+                    side,
+                    qty,
+                    fill_price,
+                    notional,
+                    strategy_tag,
+                    pair_id,
+                    order_id,
+                    coid,
+                    status,
+                    regime,
+                ),
             )
             self._conn.commit()
             return cur.rowcount > 0
@@ -188,9 +213,15 @@ class TradeJournal:
                    SET status = ?, filled_qty = ?, filled_avg_price = ?,
                        filled_at = ?, fees = ?, last_reconciled_at = ?
                    WHERE client_order_id = ?""",
-                (status.get("status"), _f(status.get("filled_qty")),
-                 _f(status.get("filled_avg_price")), status.get("filled_at"),
-                 _f(status.get("fees")), _utc_now(), client_order_id),
+                (
+                    status.get("status"),
+                    _f(status.get("filled_qty")),
+                    _f(status.get("filled_avg_price")),
+                    status.get("filled_at"),
+                    _f(status.get("fees")),
+                    _utc_now(),
+                    client_order_id,
+                ),
             )
             self._conn.commit()
             return cur.rowcount > 0
@@ -249,10 +280,15 @@ class TradeJournal:
             if abs(net) < 1e-9:
                 continue
             avg = sum(l["qty"] * l["price"] for l in lots) / net
-            out.append({
-                "ticker": ticker, "strategy": _strategy_of(tag), "strategy_tag": tag,
-                "qty": _f(net), "avg_price": _f(avg),
-            })
+            out.append(
+                {
+                    "ticker": ticker,
+                    "strategy": _strategy_of(tag),
+                    "strategy_tag": tag,
+                    "qty": _f(net),
+                    "avg_price": _f(avg),
+                }
+            )
         return out
 
     # ── Equity snapshots (fallback equity-curve source) ───────────────────────
@@ -288,11 +324,22 @@ class TradeJournal:
             cur = self._conn.execute(
                 """INSERT OR IGNORE INTO ml_observations
                    (obs_id, run_date, opened_at, strategy, ticker, pair_id, side,
-                    size_usd, regime, features, feature_schema_version, status)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?, 'open')""",
-                (obs_id, obs.get("run_date"), obs.get("opened_at"), obs.get("strategy"),
-                 obs.get("ticker"), obs.get("pair_id"), obs.get("side"), _f(obs.get("size_usd")),
-                 obs.get("regime"), json.dumps(obs.get("features") or {}), FEATURE_SCHEMA_VERSION),
+                    size_usd, regime, features, feature_schema_version, meta_score, status)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?, 'open')""",
+                (
+                    obs_id,
+                    obs.get("run_date"),
+                    obs.get("opened_at"),
+                    obs.get("strategy"),
+                    obs.get("ticker"),
+                    obs.get("pair_id"),
+                    obs.get("side"),
+                    _f(obs.get("size_usd")),
+                    obs.get("regime"),
+                    json.dumps(obs.get("features") or {}),
+                    FEATURE_SCHEMA_VERSION,
+                    _f(obs.get("meta_score")),
+                ),
             )
             self._conn.commit()
             return cur.rowcount > 0
@@ -352,8 +399,11 @@ class TradeJournal:
                 continue  # still open at the broker → leave open
             lo = o.get("opened_at") or ""
             hi = _next_opened_at(by_inst[(o["strategy"], o["ticker"])], o)
-            mine = [t for t in trips
-                    if _trip_matches(t, tag, legs) and lo <= (t.get("entry_ts") or "") < hi]
+            mine = [
+                t
+                for t in trips
+                if _trip_matches(t, tag, legs) and lo <= (t.get("entry_ts") or "") < hi
+            ]
             if not mine:
                 continue  # not reconciled yet → leave open (never guess)
             if self._close_observation(o["obs_id"], **_aggregate_outcome(o, mine)):
@@ -370,10 +420,17 @@ class TradeJournal:
                    SET entry_price=?, exit_price=?, realized_pnl=?, realized_return_pct=?,
                        holding_days=?, label=?, exit_reason=?, closed_at=?, status='closed'
                    WHERE obs_id=? AND status='open'""",
-                (_f(outcome.get("entry_price")), _f(outcome.get("exit_price")),
-                 _f(outcome.get("realized_pnl")), _f(outcome.get("realized_return_pct")),
-                 outcome.get("holding_days"), outcome.get("label"),
-                 outcome.get("exit_reason"), outcome.get("closed_at"), obs_id),
+                (
+                    _f(outcome.get("entry_price")),
+                    _f(outcome.get("exit_price")),
+                    _f(outcome.get("realized_pnl")),
+                    _f(outcome.get("realized_return_pct")),
+                    outcome.get("holding_days"),
+                    outcome.get("label"),
+                    outcome.get("exit_reason"),
+                    outcome.get("closed_at"),
+                    obs_id,
+                ),
             )
             self._conn.commit()
             return cur.rowcount > 0
@@ -409,6 +466,7 @@ class TradeJournal:
 
 # ── ML capture helpers ──────────────────────────────────────────────────────────
 
+
 def _obs_id(run_date, strategy, ticker) -> str:
     """Deterministic UUID per (run_date, strategy, ticker) → idempotent inserts."""
     return str(uuid.uuid5(uuid.NAMESPACE_DNS, f"{run_date}|{strategy}|{ticker}"))
@@ -424,18 +482,23 @@ def _instrument_legs_tag(o: dict):
 def _next_opened_at(siblings: list[dict], o: dict) -> str:
     """opened_at of the next observation for the same instrument (window upper
     bound), or a high sentinel — so each observation only claims its own trips."""
-    later = [s.get("opened_at") or "" for s in siblings if (s.get("opened_at") or "") > (o.get("opened_at") or "")]
+    later = [
+        s.get("opened_at") or ""
+        for s in siblings
+        if (s.get("opened_at") or "") > (o.get("opened_at") or "")
+    ]
     return min(later) if later else "9999-12-31T23:59:59Z"
 
 
 def _trip_matches(trip: dict, tag: str, legs: list[str]) -> bool:
     if tag == "pead":
         return trip.get("strategy_tag") == "pead" and trip.get("ticker") in legs
-    return trip.get("strategy_tag") == tag   # pairs: both legs share the tag
+    return trip.get("strategy_tag") == tag  # pairs: both legs share the tag
 
 
 def _holding_days(entry_ts, exit_ts):
     import numpy as np
+
     try:
         return int(np.busday_count(str(entry_ts)[:10], str(exit_ts)[:10]))
     except (ValueError, TypeError):
@@ -456,21 +519,28 @@ def _aggregate_outcome(o: dict, trips: list[dict]) -> dict:
         entry_price = exit_price = None
     label = "win" if pnl > 0 else ("loss" if pnl < 0 else "flat")
     return {
-        "entry_price": entry_price, "exit_price": exit_price,
-        "realized_pnl": pnl, "realized_return_pct": ret,
-        "holding_days": _holding_days(entry_ts, exit_ts), "label": label,
-        "exit_reason": None, "closed_at": exit_ts or None,
+        "entry_price": entry_price,
+        "exit_price": exit_price,
+        "realized_pnl": pnl,
+        "realized_return_pct": ret,
+        "holding_days": _holding_days(entry_ts, exit_ts),
+        "label": label,
+        "exit_reason": None,
+        "closed_at": exit_ts or None,
     }
 
 
-def build_observations(portfolio_signals, pairs_signals, pead_signals,
-                       macro_regime, run_date, opened_at) -> list[dict]:
+def build_observations(
+    portfolio_signals, pairs_signals, pead_signals, macro_regime, run_date, opened_at
+) -> list[dict]:
     """
     Pure: map the decision-time graph state into ML observation rows — ONE per
     pair (combining its legs) and one per PEAD ticker. Unavailable features are
     None (never 0). No DB access; deterministic.
     """
-    pairs_by_id = {f"{s['pair'][0]}-{s['pair'][1]}": s for s in (pairs_signals or []) if s.get("pair")}
+    pairs_by_id = {
+        f"{s['pair'][0]}-{s['pair'][1]}": s for s in (pairs_signals or []) if s.get("pair")
+    }
     pead_by_ticker = {s["ticker"]: s for s in (pead_signals or []) if s.get("ticker")}
     macro = macro_regime or {}
     common = {
@@ -483,14 +553,14 @@ def build_observations(portfolio_signals, pairs_signals, pead_signals,
     }
     # Pre-sum pair gross across both legs (dollar-neutral → leg sizes are equal).
     pair_gross: dict = {}
-    for s in (portfolio_signals or []):
+    for s in portfolio_signals or []:
         pid = s.get("pair_id")
         if pid:
             pair_gross[pid] = pair_gross.get(pid, 0.0) + (_f(s.get("size_usd")) or 0.0)
 
     obs: list[dict] = []
     seen_pairs: set = set()
-    for sig in (portfolio_signals or []):
+    for sig in portfolio_signals or []:
         pid = sig.get("pair_id")
         if pid:  # pairs leg → one observation per pair
             if pid in seen_pairs:
@@ -498,38 +568,61 @@ def build_observations(portfolio_signals, pairs_signals, pead_signals,
             seen_pairs.add(pid)
             ps = pairs_by_id.get(pid, {})
             features = {
-                **common, "strategy": "pairs", "side": sig.get("side"),
+                **common,
+                "strategy": "pairs",
+                "side": sig.get("side"),
                 "size_usd": _f(pair_gross.get(pid)),
-                "z_score": _f(ps.get("z_score")), "half_life": _f(ps.get("half_life")),
-                "hedge_ratio": _f(ps.get("hedge_ratio")), "pairs_confidence": _f(ps.get("confidence")),
+                "z_score": _f(ps.get("z_score")),
+                "half_life": _f(ps.get("half_life")),
+                "hedge_ratio": _f(ps.get("hedge_ratio")),
+                "pairs_confidence": _f(ps.get("confidence")),
             }
-            obs.append({
-                "strategy": "pairs", "ticker": pid, "pair_id": pid, "side": sig.get("side"),
-                "size_usd": _f(pair_gross.get(pid)), "regime": macro.get("regime"),
-                "run_date": run_date, "opened_at": opened_at, "features": features,
-            })
+            obs.append(
+                {
+                    "strategy": "pairs",
+                    "ticker": pid,
+                    "pair_id": pid,
+                    "side": sig.get("side"),
+                    "size_usd": _f(pair_gross.get(pid)),
+                    "regime": macro.get("regime"),
+                    "run_date": run_date,
+                    "opened_at": opened_at,
+                    "features": features,
+                }
+            )
         else:  # pead → one observation per ticker
             tk = sig["ticker"]
             pd = pead_by_ticker.get(tk, {})
             features = {
-                **common, "strategy": "pead", "side": sig.get("side"),
+                **common,
+                "strategy": "pead",
+                "side": sig.get("side"),
                 "size_usd": _f(sig.get("size_usd")),
                 "earnings_surprise_pct": _f(pd.get("earnings_surprise_pct")),
-                "revenue_surprise_pct": _f(pd.get("revenue_surprise_pct")),   # None preserved
-                "sentiment_score": _f(pd.get("sentiment_score")),             # None preserved
+                "revenue_surprise_pct": _f(pd.get("revenue_surprise_pct")),  # None preserved
+                "sentiment_score": _f(pd.get("sentiment_score")),  # None preserved
                 "pead_confidence": _f(pd.get("confidence")),
                 "drift_direction": pd.get("drift_direction"),
                 "catalyst_date": pd.get("catalyst_date"),
             }
-            obs.append({
-                "strategy": "pead", "ticker": tk, "pair_id": None, "side": sig.get("side"),
-                "size_usd": _f(sig.get("size_usd")), "regime": macro.get("regime"),
-                "run_date": run_date, "opened_at": opened_at, "features": features,
-            })
+            obs.append(
+                {
+                    "strategy": "pead",
+                    "ticker": tk,
+                    "pair_id": None,
+                    "side": sig.get("side"),
+                    "size_usd": _f(sig.get("size_usd")),
+                    "regime": macro.get("regime"),
+                    "run_date": run_date,
+                    "opened_at": opened_at,
+                    "features": features,
+                }
+            )
     return obs
 
 
 # ── helpers ─────────────────────────────────────────────────────────────────────
+
 
 def _pair_id_from_tag(strategy_tag) -> str | None:
     if strategy_tag and ":" in str(strategy_tag):
@@ -564,7 +657,7 @@ def _fifo_match(trades: list[dict]):
     (sell→buy). Returns (round_trips, remaining_open_lots).
     """
     trades = sorted(trades, key=lambda t: (t["ts"] or "", t["id"]))
-    lots: deque = deque()         # open lots: {qty signed, price, ts}
+    lots: deque = deque()  # open lots: {qty signed, price, ts}
     trips: list[dict] = []
 
     for t in trades:
@@ -580,19 +673,21 @@ def _fifo_match(trades: list[dict]):
             match = min(abs(signed), abs(lot["qty"]))
             entry_long = lot["qty"] > 0
             pnl = (price - lot["price"]) * match if entry_long else (lot["price"] - price) * match
-            trips.append({
-                "ticker": t["ticker"],
-                "strategy": t.get("strategy") or _strategy_of(t["strategy_tag"]),
-                "strategy_tag": t["strategy_tag"],
-                "pair_id": _pair_id_from_tag(t["strategy_tag"]),
-                "side": "long" if entry_long else "short",
-                "qty": float(match),
-                "entry_price": float(lot["price"]),
-                "exit_price": float(price),
-                "pnl": float(pnl),
-                "entry_ts": lot["ts"],
-                "exit_ts": t["ts"],
-            })
+            trips.append(
+                {
+                    "ticker": t["ticker"],
+                    "strategy": t.get("strategy") or _strategy_of(t["strategy_tag"]),
+                    "strategy_tag": t["strategy_tag"],
+                    "pair_id": _pair_id_from_tag(t["strategy_tag"]),
+                    "side": "long" if entry_long else "short",
+                    "qty": float(match),
+                    "entry_price": float(lot["price"]),
+                    "exit_price": float(price),
+                    "pnl": float(pnl),
+                    "entry_ts": lot["ts"],
+                    "exit_ts": t["ts"],
+                }
+            )
             lot["qty"] -= match if lot["qty"] > 0 else -match
             signed -= match if signed > 0 else -match
             if abs(lot["qty"]) < 1e-12:
