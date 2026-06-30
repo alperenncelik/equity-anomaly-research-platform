@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 # 1. RESEARCH NODE  (06:00)
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 def research_node(state: HedgeFundState) -> dict:
     """
     Calls the Research Agent (Qwen 72B / DeepSeek API) to produce a
@@ -48,6 +49,7 @@ def research_node(state: HedgeFundState) -> dict:
 # ─────────────────────────────────────────────────────────────────────────────
 # 2. STRATEGIES NODE  (runs after research)
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 def strategies_node(state: HedgeFundState) -> dict:
     """
@@ -73,23 +75,26 @@ def strategies_node(state: HedgeFundState) -> dict:
 
     macro = run_macro_regime(market_data=market_data)
     pairs = run_pairs_strategy(regime=macro["regime"], market_data=market_data)
-    pead  = run_pead_strategy(regime=macro["regime"], market_data=market_data)
+    pead = run_pead_strategy(regime=macro["regime"], market_data=market_data)
 
     log.info(
         "[strategies_node] macro=%s | pairs=%d signals | pead=%d signals",
-        macro["regime"], len(pairs), len(pead),
+        macro["regime"],
+        len(pairs),
+        len(pead),
     )
 
     return {
-        "macro_regime":  macro,
+        "macro_regime": macro,
         "pairs_signals": pairs,
-        "pead_signals":  pead,
+        "pead_signals": pead,
     }
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 3. PORTFOLIO NODE
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 def portfolio_node(state: HedgeFundState) -> dict:
     """
@@ -120,6 +125,7 @@ def portfolio_node(state: HedgeFundState) -> dict:
 # 4. RISK NODE
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 def risk_node(state: HedgeFundState) -> dict:
     """
     Pure rule engine — no LLM.
@@ -143,9 +149,12 @@ def risk_node(state: HedgeFundState) -> dict:
     price_provider = None
     try:
         from connectors.market_data import get_market_data_service
+
         price_provider = get_market_data_service()
     except Exception as e:  # never let a data hiccup block the risk gate
-        log.warning("[risk_node] market-data service unavailable (%s) — VaR will use fixed-vol fallback", e)
+        log.warning(
+            "[risk_node] market-data service unavailable (%s) — VaR will use fixed-vol fallback", e
+        )
 
     check = evaluate_risk(
         portfolio_signals=state["portfolio_signals"],
@@ -169,6 +178,7 @@ def risk_node(state: HedgeFundState) -> dict:
 # 5. HUMAN GATE NODE  (INTERRUPT — pipeline pauses here)
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 def human_gate_node(state: HedgeFundState) -> dict:
     """
     LangGraph interrupts BEFORE this node (see pipeline.py: interrupt_before).
@@ -185,7 +195,7 @@ def human_gate_node(state: HedgeFundState) -> dict:
     Output keys: approved (already set by bot), approval_note
     """
     approved = state.get("approved")
-    note     = state.get("approval_note", "")
+    note = state.get("approval_note", "")
 
     if approved is None:
         # Should not happen in normal flow — scheduler guards this
@@ -199,6 +209,7 @@ def human_gate_node(state: HedgeFundState) -> dict:
 # ─────────────────────────────────────────────────────────────────────────────
 # 6. EXECUTE NODE
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 def execute_node(state: HedgeFundState) -> dict:
     """
@@ -233,6 +244,7 @@ def execute_node(state: HedgeFundState) -> dict:
 
     # ── Build orders ──────────────────────────────────────────────────────────
     from connectors.order_builder import drop_held_orders, signals_to_orders
+
     orders = signals_to_orders(state["portfolio_signals"])
 
     # ── Anti-stacking: don't re-open names/pairs already held at the broker ────
@@ -247,6 +259,7 @@ def execute_node(state: HedgeFundState) -> dict:
     # does not double-record.
     try:
         from analytics.trade_journal import get_journal
+
         journal = get_journal()
         regime = state.get("macro_regime", {}).get("regime")
         for o, f in zip(orders, fills):
@@ -260,6 +273,7 @@ def execute_node(state: HedgeFundState) -> dict:
         from datetime import datetime, timezone
 
         from analytics.trade_journal import build_observations, get_journal
+
         observations = build_observations(
             state.get("portfolio_signals") or [],
             state.get("pairs_signals") or [],
@@ -268,6 +282,24 @@ def execute_node(state: HedgeFundState) -> dict:
             run_date=state.get("run_date"),
             opened_at=datetime.now(timezone.utc).isoformat(),
         )
+        # ── Shadow scoring (Phase 2): attach each signal's P(win) at decision
+        # time from a deployed model card. SHADOW ONLY — it changes nothing about
+        # sizing or the orders already submitted; it just records what the model
+        # would have said, for later evaluation. Pure-numpy, no scikit-learn.
+        try:
+            from config.settings import get_settings
+
+            if get_settings().ml_shadow_enabled:
+                from ml.scorer import get_scorers
+
+                scorers = get_scorers()
+                for obs in observations:
+                    obs["meta_score"] = scorers.score(
+                        obs.get("strategy"), obs.get("features") or {}
+                    )
+        except Exception as e:
+            log.warning("[execute_node] meta shadow-scoring failed (non-fatal): %s", e)
+
         journal = get_journal()
         for obs in observations:
             journal.record_observation(obs)
@@ -291,5 +323,7 @@ def _build_report(orders, fills, state: HedgeFundState) -> str:
     ]
     for o, f in zip(orders, fills):
         status = "✅ filled" if f.get("filled") else "⚠️ " + f.get("error", "unknown")
-        lines.append(f"  {o['side'].upper()} {o['qty']} {o['ticker']} [{o['strategy_tag']}] — {status}")
+        lines.append(
+            f"  {o['side'].upper()} {o['qty']} {o['ticker']} [{o['strategy_tag']}] — {status}"
+        )
     return "\n".join(lines)
