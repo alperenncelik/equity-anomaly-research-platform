@@ -158,8 +158,11 @@ async def job_premarket():
 def _reconcile_fills(broker) -> None:
     try:
         from analytics.trade_journal import get_journal
-        result = get_journal().reconcile(broker)
-        log.info("Fill reconciliation: %s", result)
+        journal = get_journal()
+        result = journal.reconcile(broker)
+        # ML capture: fill realized outcomes for positions that have now closed.
+        outcomes = journal.update_outcomes(broker)
+        log.info("Fill reconciliation: %s | ML outcomes: %s", result, outcomes)
     except Exception as e:
         log.warning("Fill reconciliation failed (non-fatal): %s", e)
 
@@ -200,6 +203,7 @@ async def job_closing():
 
         journal = get_journal()
         journal.reconcile(broker)              # capture end-of-day fills before reporting
+        journal.update_outcomes(broker)        # ML capture: label positions that closed today
         snapshot_equity(journal, broker)       # persist today's equity for the curve
         report = PerformanceReport(
             journal=journal,
@@ -219,10 +223,15 @@ async def job_closing():
 
 async def _run_position_exits() -> None:
     try:
+        from analytics.trade_journal import get_journal
         from risk.position_manager import manage_exits
-        report = manage_exits(get_broker())   # market_data + journal default to singletons
+        broker = get_broker()
+        report = manage_exits(broker)         # market_data + journal default to singletons
         for alert in report.get("alerts", []):
             await send_message(alert)
+        # ML capture: label any observation whose position just closed (no-op
+        # until the closing fills reconcile; idempotent).
+        get_journal().update_outcomes(broker)
     except Exception as e:
         log.error("Position exit cycle error: %s", e, exc_info=True)
 
