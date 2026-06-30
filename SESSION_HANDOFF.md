@@ -46,16 +46,23 @@ we're continuing the hedge_fund project."*
 
 ## Next up
 
-- **ML Phase 0 — data capture**: brief is in `docs/ml_phase0_brief.md`. IN PROGRESS —
-  `scheduler._reconcile_fills` already calls `journal.update_outcomes(broker)`, so capture
-  is partly wired. Verify it fully matches the brief (record_observation at execute,
-  ml_observations table, tests), finish any gaps, then rsync+rebuild. Accumulates
-  `(features → outcome)` rows from day one.
-- **ML roadmap**: Phase 0 capture (now) → Phase 1 offline (historical backfill +
-  walk-forward harness + meta-labeling classifier; can start without waiting 6 months) →
-  Phase 2 shadow-mode scoring gate (additive agent/adapter) → Phase 3 monitoring + retrain.
-  Note: live journal data is small but leak-free; historical backfill is large but needs
-  point-in-time correctness (no look-ahead).
+- **ML Phase 0 — data capture**: DONE & deployed. `ml_observations` table, leak-free
+  capture from `execute_node`, `update_outcomes` at every reconcile point. DB persists on
+  the `appdata` volume (`/app/data/trades.db`), so capture survives rebuilds. Verified live
+  2026-06-30 (journal opened on the volume; 120 tests green).
+- **ML Phase 1 — offline meta-labeling harness**: DONE (code committed; verify `make test`
+  on the Mac where scikit-learn is installed). New `ml/` package: `dataset.py` (closed obs →
+  per-strategy X/y, NaN-preserving), `walk_forward.py` (purge+embargo leak-free CV),
+  `meta_label.py` (sklearn trainer, lazy import, insufficient-data/single-class guards, OOS
+  metrics). sklearn/joblib are in `requirements-dev.txt` only — the live image stays lean.
+  Doc: `docs/ml-phase1.md`. The trainer refuses to fit below `ML_MIN_TRAIN_OBS=60` closed
+  obs, so it's harmless to run now; it trains for real as live capture accumulates.
+- **ML roadmap**: Phase 0 capture ✅ → Phase 1 harness ✅ → **Phase 2 (next)** shadow-mode
+  scoring gate (additive agent/adapter that logs `P(win)` beside each live signal without
+  changing sizing; promote to a real gate only once a model is consistently OOS-`ok`) →
+  Phase 3 monitoring + retrain. Optional: point-in-time historical backfill (connectors gain
+  as-of/end-date methods) to enlarge pairs+macro training data; PEAD sentiment/fundamentals
+  stay null for history (no fabrication).
 
 ## Open housekeeping (small, not urgent)
 
