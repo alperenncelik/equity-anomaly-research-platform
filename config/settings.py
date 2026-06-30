@@ -139,6 +139,21 @@ class Settings(BaseSettings):
     alpaca_portfolio_period: str = "1M"  # e.g. 1D, 1W, 1M, 3M, 1A, all
     alpaca_portfolio_timeframe: str = "1D"  # 1Min, 5Min, 15Min, 1H, 1D
 
+    # ── backtest engine (OFFLINE / dev-only — never imported by the scheduler) ──
+    # Deterministic point-in-time pairs backtester. All sizing/cost knobs live
+    # here so a run is reproducible from config. The headline result is ALWAYS net
+    # of costs; gross is reported side-by-side.
+    backtest_initial_capital: float = 100000.0
+    # Gross notional opened per pair = pct * initial_capital, split across the two
+    # legs by the hedge ratio (q_b = beta * q_a) so the position is beta-neutral.
+    backtest_position_notional_pct: float = 0.10
+    backtest_commission_per_share: float = 0.0  # Alpaca equities are commission-free
+    backtest_commission_bps: float = 0.0  # of notional, per fill
+    backtest_slippage_bps: float = 5.0  # half-spread/slippage of notional, per fill
+    backtest_min_commission: float = 0.0  # floor per fill
+    # Safety cap so a non-reverting spread can't be held forever (trading days).
+    backtest_max_hold_days: int = 60
+
     # ── ai feature flags (providers stay inert without a real backend) ────────
     feature_sentiment_enabled: bool = False
     feature_options_enabled: bool = False
@@ -148,9 +163,9 @@ class Settings(BaseSettings):
     # Pluggable backend: "llm" (LLM-API classifier via agents/llm_client, the
     # implemented one) or "finbert" (the legacy FINBERT_URL path, future adapter).
     sentiment_backend: str = "llm"
-    sentiment_max_headlines: int = 10      # cap headlines sent to the scorer per ticker
-    sentiment_lookback_days: int = 3       # recency window (informational; Polygon news is recent-first)
-    sentiment_min_headlines: int = 1       # below this → score is None (insufficient evidence)
+    sentiment_max_headlines: int = 10  # cap headlines sent to the scorer per ticker
+    sentiment_lookback_days: int = 3  # recency window (informational; Polygon news is recent-first)
+    sentiment_min_headlines: int = 1  # below this → score is None (insufficient evidence)
 
     # ── grouped, read-only section views (for callers/printing) ───────────────
     @property
@@ -192,6 +207,10 @@ class Settings(BaseSettings):
     @property
     def sentiment(self) -> dict:
         return {k: v for k, v in self.model_dump().items() if k.startswith("sentiment_")}
+
+    @property
+    def backtest(self) -> dict:
+        return {k: v for k, v in self.model_dump().items() if k.startswith("backtest_")}
 
 
 # ── documented singleton ────────────────────────────────────────────────────────
