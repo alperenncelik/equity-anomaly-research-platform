@@ -59,3 +59,22 @@ authorized to the configured `TELEGRAM_CHAT_ID` only. It replies *"No active
 brief for today yet."* when there's no checkpoint/positions, chunks long replies
 under Telegram's limit, and on any LLM error falls back to numbers-only — it
 never crashes or hangs the bot.
+
+## `/status` command (Telegram)
+
+**`/status`** is an on-demand, **read-only LIVE snapshot pulled straight from the
+broker** (`broker.get_account_snapshot()` + `get_positions()`) — not the Redis
+checkpoint — so it reflects "right now", independent of the scheduled jobs:
+
+- Header: equity (+cash), **total return** vs `STATUS_STARTING_EQUITY_USD` and
+  **daily return** vs the broker's `last_equity` (both shown as % and $), plus the
+  open-position count and total unrealized P&L.
+- Per position: market value, since-entry and today P&L (% and $), ⬆/⬇ by side.
+  Alpaca's unrealized fields are already **signed** for direction (a short that
+  falls shows a gain) — rendered as-is.
+
+This is distinct from the scheduled **midday review** (`job_midday`, 12:00 ET),
+which reconciles fills and reports dollar P&L from broker positions. `/status` is
+manual and emphasizes percentages + portfolio totals; the midday review is
+automatic and focuses on fill reconciliation. Built by the pure, network-free
+`connectors.status.build_status_report`; no LLM involved.

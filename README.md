@@ -103,6 +103,9 @@ interface + register + set an env flag. See **[docs/cookbooks.md](docs/cookbooks
 - **`/why`** — per-position rationale for today's brief: real figures (from
   graph state) + a one-sentence LLM explanation each (see
   [docs/ai-layer.md](docs/ai-layer.md#why-command-telegram)).
+- **`/status`** — on-demand LIVE portfolio snapshot pulled straight from the
+  broker (equity, total/daily return in %+$, per-position since-entry & today
+  P&L). Independent of the scheduled jobs; reflects "right now".
 
 ## Safety notes
 

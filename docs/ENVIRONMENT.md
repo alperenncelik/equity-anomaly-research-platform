@@ -83,6 +83,12 @@ copy-paste template. Secrets are never committed.
 The two **exit** knobs drive `risk/position_manager.py` (see
 [risk-management.md](risk-management.md#automatic-position-exits)).
 
+## Status command
+
+| Var | Default | Purpose |
+|-----|---------|---------|
+| `STATUS_STARTING_EQUITY_USD` | `100000.0` | baseline equity for the `/status` total-return figure (paper account's starting value) |
+
 ## Analytics
 
 | Var | Default | Purpose |
