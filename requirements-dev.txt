@@ -7,6 +7,10 @@ ruff>=0.6
 black>=24.0
 pre-commit>=3.7
 
+# ── Dev-only charting (scripts/equity_chart.py) ──────────────────────────────
+# Offline operational tool only; the runtime scheduler/image never imports it.
+matplotlib>=3.8
+
 # ── ML Phase 1 (OFFLINE meta-labeling only) ──────────────────────────────────
 # Kept out of runtime requirements.txt on purpose: the 24/7 scheduler/image must
 # stay lean and never imports the ml/ trainer. ml/ lazy-imports these, so the
