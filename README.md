@@ -142,6 +142,7 @@ interface + register + set an env flag. See **[docs/cookbooks.md](docs/cookbooks
 - [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) — complete env-var reference
 - [docs/cookbooks.md](docs/cookbooks.md) — add a data provider / broker / feature / agent
 - [docs/pead-data-quality.md](docs/pead-data-quality.md) — PEAD earnings data-quality rules
+- [docs/ml-capture.md](docs/ml-capture.md) — ML data capture (Phase 0): leak-free dataset
 - Subsystems: [data](docs/data-layer.md) · [risk](docs/risk-management.md) ·
   [analytics](docs/analytics.md) · [ai](docs/ai-layer.md) · [brokers](docs/brokers.md)
 
