@@ -27,6 +27,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from backtest.cache import DEFAULT_CACHE_DIR, wrap_if_enabled  # noqa: E402
 from backtest.costs import CostModel  # noqa: E402
 from backtest.engine import PairsBacktester  # noqa: E402
 from config.settings import get_settings  # noqa: E402
@@ -148,6 +149,10 @@ def main() -> None:
     ap.add_argument("--benchmark", default="SPY")
     ap.add_argument("--out", default="backtest_pairs.png", help="chart PNG path")
     ap.add_argument("--json", default=None, help="optional JSON summary path")
+    ap.add_argument(
+        "--cache-dir", default=DEFAULT_CACHE_DIR, help="on-disk price cache dir (offline)"
+    )
+    ap.add_argument("--no-cache", action="store_true", help="bypass the on-disk price cache")
     args = ap.parse_args()
 
     settings = get_settings()
@@ -166,8 +171,14 @@ def main() -> None:
             cost.commission_per_share, args.commission_bps, cost.slippage_bps, cost.min_commission
         )
 
+    # OFFLINE on-disk cache so reruns don't re-hit Polygon (live path unaffected —
+    # the wrapper is constructed only here). First full run pays the one-time fetch.
+    md = wrap_if_enabled(
+        get_market_data_service(), cache_dir=args.cache_dir, enabled=not args.no_cache
+    )
+
     bt = PairsBacktester(
-        market_data=get_market_data_service(),
+        market_data=md,
         settings=settings,
         cost_model=cost,
         z_entry=args.z_entry,
@@ -185,6 +196,13 @@ def main() -> None:
         with open(args.json, "w") as f:
             json.dump(res.to_dict(), f, indent=2)
         print(f"Wrote JSON {args.json}")
+
+    if not args.no_cache:
+        st = md.stats()
+        print(
+            f"Price cache: {st['hits']} hits, {st['misses']} misses, "
+            f"{st['files']} files in {args.cache_dir}"
+        )
 
 
 if __name__ == "__main__":

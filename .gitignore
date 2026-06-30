@@ -22,6 +22,9 @@ env/
 *.sqlite
 *.sqlite3
 
+# ── Local data: trade DB volume + offline backtest price cache ───────────────
+data/
+
 # ── OS / editor cruft ────────────────────────────────────────────────────────
 .DS_Store
 .Rhistory
