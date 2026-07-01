@@ -102,6 +102,11 @@ class Settings(BaseSettings):
     # Data-quality plausibility bound: an |EPS surprise| above this is treated as
     # a data artifact (e.g. EODHD's actual=0 placeholder → ±100%) and skipped.
     pead_max_abs_surprise: float = 1.0  # 100% — beyond this is almost certainly bad data
+    # OFFLINE proof-of-edge (peadbt/) only: minimum |EPS surprise| to take a signed
+    # trade. 0.0 = trade every plausible signed surprise (the base-edge default);
+    # raise it to test whether a bigger-surprise subset drifts harder. Not read by
+    # the live strategy (which uses its own SURPRISE_THRESHOLD on a blended signal).
+    pead_surprise_threshold: float = 0.0
 
     # ── macro regime ──────────────────────────────────────────────────────────
     # Growth signal for the regime overlay. ISM/NAPM PMI series were removed from

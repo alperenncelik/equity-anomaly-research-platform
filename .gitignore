@@ -23,10 +23,11 @@ env/
 *.sqlite3
 
 # ── Local data: trade DB volume + offline backtest price cache ───────────────
-# Ignore everything under data/ EXCEPT the committed, static statarb universe
-# (a checked-in artifact the offline statarb backtest loads by default).
+# Ignore everything under data/ EXCEPT the committed, static backtest universes
+# (checked-in artifacts the offline statarb/PEAD backtests load by default).
 data/*
 !data/statarb_universe.txt
+!data/pead_universe.txt
 
 # ── OS / editor cruft ────────────────────────────────────────────────────────
 .DS_Store
