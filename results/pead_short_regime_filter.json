@@ -1,0 +1,1064 @@
+{
+  "config": {
+    "start": "2022-01-01",
+    "end": "2026-06-30",
+    "hold": 40,
+    "notional_pct": 0.01,
+    "borrow_bps": 50.0,
+    "switch_bps": 5.0,
+    "ma_windows": [
+      200,
+      150,
+      250
+    ],
+    "n_short_events": 1563,
+    "n_days": 1171
+  },
+  "unfiltered": {
+    "n_days": 1171,
+    "net_sharpe": 0.6736562017537683,
+    "profit_factor": 1.1292534904015668,
+    "max_drawdown": 0.09401537236219759,
+    "pct_positive_months": 0.48148148148148145,
+    "total_return": 0.18041532237429347,
+    "mean_daily": 0.00014770696346591553
+  },
+  "spy_buyhold": {
+    "n_days": 1171,
+    "net_sharpe": 0.6416875548525618,
+    "profit_factor": 1.1240700617391235,
+    "max_drawdown": 0.2536057440706698,
+    "pct_positive_months": 0.6111111111111112,
+    "total_return": 0.5632287370999116,
+    "mean_daily": 0.00044087664566437536
+  },
+  "windows": [
+    {
+      "ma_window": 200,
+      "filtered": {
+        "n_days": 1171,
+        "net_sharpe": 0.7074086420954797,
+        "profit_factor": 1.1542451448171132,
+        "max_drawdown": 0.055425134347634186,
+        "pct_positive_months": 0.4444444444444444,
+        "total_return": 0.16186856100161773,
+        "mean_daily": 0.00013255021811763967
+      },
+      "activity": {
+        "n_days": 1171,
+        "n_active_days": 905,
+        "frac_days_removed": 0.22715627668659266,
+        "n_entries": 1559,
+        "frac_entries_removed": 0.25593329057087877,
+        "n_switches": 22
+      },
+      "active_days_sharpe": 0.8834602287823845,
+      "total_switch_cost_bps": 151.2,
+      "standaside_spy_masked": {
+        "n_days": 1171,
+        "net_sharpe": 0.7370505891875387,
+        "profit_factor": 1.1525913242919497,
+        "max_drawdown": 0.15402314429107555,
+        "pct_positive_months": 0.5185185185185185,
+        "total_return": 0.4394345426938884,
+        "mean_daily": 0.00033755000418855656
+      },
+      "regime_buckets": {
+        "calendar": {
+          "bear_2022": {
+            "n_days": 259,
+            "mean_daily": -0.00019775930279927672,
+            "ann_return": -0.04983534430541773,
+            "net_sharpe": -1.5547681154980717,
+            "profit_factor": 0.6102368347425914,
+            "max_drawdown": 0.0539257834151724,
+            "pct_positive_months": 0.08333333333333333,
+            "n_months": 12,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": -1.5547681154980717,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": false
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 0.6102368347425914,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": false
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 8.333333333333332,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.0539257834151724,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          },
+          "bull_2023on": {
+            "n_days": 912,
+            "mean_daily": 0.00022635522460610606,
+            "ann_return": 0.05704151660073873,
+            "net_sharpe": 1.126845109511205,
+            "profit_factor": 1.235958111093859,
+            "max_drawdown": 0.05542513434763374,
+            "pct_positive_months": 0.5476190476190477,
+            "n_months": 42,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": 1.126845109511205,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": true
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 1.235958111093859,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": true
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 54.761904761904766,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.05542513434763374,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          }
+        },
+        "trend": {
+          "spy_above_200ma": {
+            "n_days": 831,
+            "mean_daily": 0.0002681726543595973,
+            "ann_return": 0.06757950889861851,
+            "net_sharpe": 1.2996735785532123,
+            "profit_factor": 1.2630415980879757,
+            "max_drawdown": 0.05542513434763474,
+            "pct_positive_months": 0.5116279069767442,
+            "n_months": 43,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": 1.2996735785532123,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": true
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 1.2630415980879757,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": true
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 51.162790697674424,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.05542513434763474,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          },
+          "spy_below_200ma": {
+            "n_days": 266,
+            "mean_daily": -6.287450012338716e-05,
+            "ann_return": -0.015844374031093563,
+            "net_sharpe": -0.8385074657782283,
+            "profit_factor": 0.48808875345241093,
+            "max_drawdown": 0.028593923419383827,
+            "pct_positive_months": 0.16666666666666666,
+            "n_months": 18,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": -0.8385074657782283,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": false
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 0.48808875345241093,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": false
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 16.666666666666664,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.028593923419383827,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          },
+          "unknown": {
+            "n_days": 74,
+            "mean_daily": -0.00068798045032768,
+            "ann_return": -0.17337107348257536,
+            "net_sharpe": -2.9571033230713444,
+            "profit_factor": 0.5972752897470907,
+            "max_drawdown": 0.05018037338481074,
+            "pct_positive_months": 0.0,
+            "n_months": 4,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": -2.9571033230713444,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": false
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 0.5972752897470907,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": false
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 0.0,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.05018037338481074,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          }
+        },
+        "vol": {
+          "high_vol": {
+            "n_days": 586,
+            "mean_daily": 4.3208511840923856e-05,
+            "ann_return": 0.010888544983912812,
+            "net_sharpe": 0.2666381511409477,
+            "profit_factor": 1.0629832752272579,
+            "max_drawdown": 0.05381344162615398,
+            "pct_positive_months": 0.45,
+            "n_months": 40,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": 0.2666381511409477,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": false
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 1.0629832752272579,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": true
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 45.0,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.05381344162615398,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          },
+          "low_vol": {
+            "n_days": 585,
+            "mean_daily": 0.00022204464525978578,
+            "ann_return": 0.055955250605466016,
+            "net_sharpe": 1.0589177404928245,
+            "profit_factor": 1.214959525594004,
+            "max_drawdown": 0.06291687150074932,
+            "pct_positive_months": 0.5277777777777778,
+            "n_months": 36,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": 1.0589177404928245,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": true
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 1.214959525594004,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": true
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 52.77777777777778,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.06291687150074932,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "ma_window": 150,
+      "filtered": {
+        "n_days": 1171,
+        "net_sharpe": 1.0735869330454721,
+        "profit_factor": 1.2487145204546506,
+        "max_drawdown": 0.05542513434763463,
+        "pct_positive_months": 0.5,
+        "total_return": 0.24803827266394785,
+        "mean_daily": 0.00019331734422406067
+      },
+      "activity": {
+        "n_days": 1171,
+        "n_active_days": 875,
+        "frac_days_removed": 0.2527754056362084,
+        "n_entries": 1559,
+        "frac_entries_removed": 0.29826812059012187,
+        "n_switches": 34
+      },
+      "active_days_sharpe": 1.3739407188427297,
+      "total_switch_cost_bps": 240.8,
+      "standaside_spy_masked": {
+        "n_days": 1171,
+        "net_sharpe": 0.6676451943240912,
+        "profit_factor": 1.1404084295870298,
+        "max_drawdown": 0.20350212687193414,
+        "pct_positive_months": 0.5185185185185185,
+        "total_return": 0.3701647660567533,
+        "mean_daily": 0.000293321749764206
+      },
+      "regime_buckets": {
+        "calendar": {
+          "bear_2022": {
+            "n_days": 259,
+            "mean_daily": -1.874244956351446e-05,
+            "ann_return": -0.004723097290005644,
+            "net_sharpe": -0.18743273699875126,
+            "profit_factor": 0.9330020171078516,
+            "max_drawdown": 0.01983704131083197,
+            "pct_positive_months": 0.25,
+            "n_months": 12,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": -0.18743273699875126,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": false
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 0.9330020171078516,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": false
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 25.0,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.01983704131083197,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          },
+          "bull_2023on": {
+            "n_days": 912,
+            "mean_daily": 0.00025354046548610226,
+            "ann_return": 0.06389219730249777,
+            "net_sharpe": 1.2880640901503282,
+            "profit_factor": 1.2760203342920489,
+            "max_drawdown": 0.05542513434763441,
+            "pct_positive_months": 0.5714285714285714,
+            "n_months": 42,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": 1.2880640901503282,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": true
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 1.2760203342920489,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": true
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 57.14285714285714,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.05542513434763441,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          }
+        },
+        "trend": {
+          "spy_above_200ma": {
+            "n_days": 831,
+            "mean_daily": 0.00027135389500340093,
+            "ann_return": 0.06838118154085704,
+            "net_sharpe": 1.3166926853673484,
+            "profit_factor": 1.2691549588198563,
+            "max_drawdown": 0.055425134347634075,
+            "pct_positive_months": 0.5813953488372093,
+            "n_months": 43,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": 1.3166926853673484,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": true
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 1.2691549588198563,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": true
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 58.139534883720934,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.055425134347634075,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          },
+          "spy_below_200ma": {
+            "n_days": 266,
+            "mean_daily": 7.638477508095826e-05,
+            "ann_return": 0.01924896332040148,
+            "net_sharpe": 0.8734065094964744,
+            "profit_factor": 1.5116688106747571,
+            "max_drawdown": 0.019837041310831638,
+            "pct_positive_months": 0.2222222222222222,
+            "n_months": 18,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": 0.8734065094964744,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": true
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 1.5116688106747571,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": true
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 22.22222222222222,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.019837041310831638,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          },
+          "unknown": {
+            "n_days": 74,
+            "mean_daily": -0.000262686849094406,
+            "ann_return": -0.0661970859717903,
+            "net_sharpe": -2.9941839142740467,
+            "profit_factor": 0.40516672352428573,
+            "max_drawdown": 0.01937940918071268,
+            "pct_positive_months": 0.0,
+            "n_months": 4,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": -2.9941839142740467,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": false
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 0.40516672352428573,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": false
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 0.0,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.01937940918071268,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          }
+        },
+        "vol": {
+          "high_vol": {
+            "n_days": 586,
+            "mean_daily": 0.00017310701646647855,
+            "ann_return": 0.0436229681495526,
+            "net_sharpe": 1.1857006299157065,
+            "profit_factor": 1.3252247825044061,
+            "max_drawdown": 0.02812577477825451,
+            "pct_positive_months": 0.5,
+            "n_months": 40,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": 1.1857006299157065,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": true
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 1.3252247825044061,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": true
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 50.0,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.02812577477825451,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          },
+          "low_vol": {
+            "n_days": 585,
+            "mean_daily": 0.00021356221955045915,
+            "ann_return": 0.0538176793267157,
+            "net_sharpe": 1.0227226611176738,
+            "profit_factor": 1.2088256379420486,
+            "max_drawdown": 0.06377544314129813,
+            "pct_positive_months": 0.5277777777777778,
+            "n_months": 36,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": 1.0227226611176738,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": true
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 1.2088256379420486,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": true
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 52.77777777777778,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.06377544314129813,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "ma_window": 250,
+      "filtered": {
+        "n_days": 1171,
+        "net_sharpe": 0.5251790297404046,
+        "profit_factor": 1.108494941764675,
+        "max_drawdown": 0.07213940476091019,
+        "pct_positive_months": 0.42592592592592593,
+        "total_return": 0.12206920057105553,
+        "mean_daily": 0.00010322660411632252
+      },
+      "activity": {
+        "n_days": 1171,
+        "n_active_days": 957,
+        "frac_days_removed": 0.18274978650725876,
+        "n_entries": 1559,
+        "frac_entries_removed": 0.2123155869146889,
+        "n_switches": 22
+      },
+      "active_days_sharpe": 0.6544963629677484,
+      "total_switch_cost_bps": 153.0,
+      "standaside_spy_masked": {
+        "n_days": 1171,
+        "net_sharpe": 0.3602166587244033,
+        "profit_factor": 1.0726231385074947,
+        "max_drawdown": 0.237667194183105,
+        "pct_positive_months": 0.5370370370370371,
+        "total_return": 0.20104740323983838,
+        "mean_daily": 0.0001925681320920461
+      },
+      "regime_buckets": {
+        "calendar": {
+          "bear_2022": {
+            "n_days": 259,
+            "mean_daily": -0.0001670445723154894,
+            "ann_return": -0.04209523222350332,
+            "net_sharpe": -1.0494208785736772,
+            "profit_factor": 0.7767058313116558,
+            "max_drawdown": 0.06822012371191533,
+            "pct_positive_months": 0.08333333333333333,
+            "n_months": 12,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": -1.0494208785736772,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": false
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 0.7767058313116558,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": false
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 8.333333333333332,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.06822012371191533,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          },
+          "bull_2023on": {
+            "n_days": 912,
+            "mean_daily": 0.00017998124742316384,
+            "ann_return": 0.045355274350637284,
+            "net_sharpe": 0.8747258382502029,
+            "profit_factor": 1.1783420784418197,
+            "max_drawdown": 0.07213940476091052,
+            "pct_positive_months": 0.5238095238095238,
+            "n_months": 42,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": 0.8747258382502029,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": true
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 1.1783420784418197,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": true
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 52.38095238095239,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.07213940476091052,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          }
+        },
+        "trend": {
+          "spy_above_200ma": {
+            "n_days": 831,
+            "mean_daily": 0.0002869003020505264,
+            "ann_return": 0.07229887611673265,
+            "net_sharpe": 1.3972180425213756,
+            "profit_factor": 1.2883715069175319,
+            "max_drawdown": 0.05542513434763452,
+            "pct_positive_months": 0.5348837209302325,
+            "n_months": 43,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": 1.3972180425213756,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": true
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 1.2883715069175319,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": true
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 53.48837209302325,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.05542513434763452,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          },
+          "spy_below_200ma": {
+            "n_days": 266,
+            "mean_daily": -0.0002504708430809226,
+            "ann_return": -0.06311865245639249,
+            "net_sharpe": -1.6889998495800917,
+            "profit_factor": 0.5860820607077851,
+            "max_drawdown": 0.0835751658032019,
+            "pct_positive_months": 0.16666666666666666,
+            "n_months": 18,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": -1.6889998495800917,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": false
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 0.5860820607077851,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": false
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 16.666666666666664,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.0835751658032019,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          },
+          "unknown": {
+            "n_days": 74,
+            "mean_daily": -0.00068798045032768,
+            "ann_return": -0.17337107348257536,
+            "net_sharpe": -2.9571033230713444,
+            "profit_factor": 0.5972752897470907,
+            "max_drawdown": 0.05018037338481074,
+            "pct_positive_months": 0.0,
+            "n_months": 4,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": -2.9571033230713444,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": false
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 0.5972752897470907,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": false
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 0.0,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.05018037338481074,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          }
+        },
+        "vol": {
+          "high_vol": {
+            "n_days": 586,
+            "mean_daily": 1.3613916929525832e-07,
+            "ann_return": 3.4307070662405095e-05,
+            "net_sharpe": 0.0007513644583574862,
+            "profit_factor": 1.0001597645833684,
+            "max_drawdown": 0.0701495960419295,
+            "pct_positive_months": 0.45,
+            "n_months": 40,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": 0.0007513644583574862,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": false
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 1.0001597645833684,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": false
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 45.0,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.0701495960419295,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          },
+          "low_vol": {
+            "n_days": 585,
+            "mean_daily": 0.00020649329208035326,
+            "ann_return": 0.05203630960424902,
+            "net_sharpe": 0.979646930749949,
+            "profit_factor": 1.196486350573464,
+            "max_drawdown": 0.0648514937880007,
+            "pct_positive_months": 0.5277777777777778,
+            "n_months": 36,
+            "verdict": {
+              "checks": [
+                {
+                  "name": "OOS net Sharpe",
+                  "actual": 0.979646930749949,
+                  "direction": ">",
+                  "threshold": 0.3,
+                  "passed": true
+                },
+                {
+                  "name": "OOS profit factor",
+                  "actual": 1.196486350573464,
+                  "direction": ">",
+                  "threshold": 1.05,
+                  "passed": true
+                },
+                {
+                  "name": "Positive OOS windows %",
+                  "actual": 52.77777777777778,
+                  "direction": ">",
+                  "threshold": 60.0,
+                  "passed": false
+                },
+                {
+                  "name": "Max drawdown (net)",
+                  "actual": 0.0648514937880007,
+                  "direction": "<=",
+                  "threshold": 0.25,
+                  "passed": true
+                }
+              ],
+              "go": false
+            }
+          }
+        }
+      }
+    }
+  ],
+  "read": [
+    "Unfiltered \u00a76 Sharpe 0.67. Filtered: 200d\u21920.71, 150d\u21921.07, 250d\u21920.53 (removing ~23% of days).",
+    "IN-SAMPLE BY CONSTRUCTION: the removed days ARE the 2022-bear / below-200MA days we already saw the book lose in \u2014 any lift is expected, not evidence.",
+    "Activity: Sharpe on ACTIVE days only \u2248 200d:0.88, 150d:1.37, 250d:0.65 vs unfiltered 0.67 \u2192 active days look genuinely better than the full sample.",
+    "Stand-aside control: the same mask lifts passive long-SPY too (generic risk-off timing) \u2014 the effect is not uniquely strategy-specific.",
+    "STOPPING RULE \u2192 the lift is IN-SAMPLE, largely a stand-aside/day-removal effect, and cannot be OOS-validated (no second bear). Per the pre-committed rule we do NOT sweep or optimize further: regime-filter SALVAGE = NO. Pivot to a new hypothesis."
+  ]
+}
