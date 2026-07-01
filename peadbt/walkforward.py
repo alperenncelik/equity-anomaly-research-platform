@@ -52,6 +52,7 @@ from backtest.costs import CostModel
 from backtest.engine import business_days
 from peadbt.engine import PEADBacktester, _direction
 from peadbt.events import EarningsEvent, entry_index
+from peadbt.market_adjusted import bucket_by_spy_sign, monthly_split, trailing_beta
 from statarb.walkforward import Fold, generate_folds  # reuse tested fold geometry
 
 log = logging.getLogger(__name__)
@@ -182,6 +183,12 @@ class PEADWalkForwardResult:
     distribution: dict = field(default_factory=dict)
     param_stability: dict = field(default_factory=dict)
     verdict: dict = field(default_factory=dict)
+    # Task 1: the validated book's real market exposure (beta + SPY up/down split),
+    # always computed. Task 2: the optional SPY-hedged evaluation (only when spy_hedge).
+    market_split: dict = field(default_factory=dict)
+    stitched_equity_hedged: list[float] = field(default_factory=list)
+    hedged_summary: dict = field(default_factory=dict)
+    hedged_verdict: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -243,6 +250,67 @@ def _stitch(
     return [dates_sorted[0]] + dates_sorted, curve
 
 
+# ── SPY market hedge (pure; prices passed in) ─────────────────────────────────
+
+
+def net_exposure_series(dates: list[str], trips: list[dict]) -> list[float]:
+    """Net signed entry-notional ($) of positions live on each date — long +, short −;
+    live = entry_date <= date <= exit_date. This is the book's true directional market
+    exposure to neutralize. PURE (no prices)."""
+    out: list[float] = []
+    for d in dates:
+        net = 0.0
+        for t in trips:
+            if t["entry_date"] <= d <= t["exit_date"]:
+                notional = float(t.get("entry_notional") or 0.0)
+                net += notional if t.get("side") == "long" else -notional
+        out.append(net)
+    return out
+
+
+def hedged_equity(
+    dates: list[str],
+    book_equity: list[float],
+    exposure: list[float],
+    spy_closes: list[Optional[float]],
+    capital: float,
+) -> list[float]:
+    """Overlay a daily SPY hedge on ONE fold's book equity: each day SHORT SPY notional
+    equal to the book's net exposure ENTERING the day (beta-1 neutralization). Returns
+    a hedged equity curve aligned to `dates`. PURE — prices are passed in.
+
+        hedge P&L(i) = − exposure(i−1) · [ SPY(i)/SPY(i−1) − 1 ]
+
+    A missing SPY close makes that step's hedge return 0 (never fabricated)."""
+    if not dates:
+        return []
+    hedged = [float(book_equity[0])]
+    for i in range(1, len(dates)):
+        book_incr = float(book_equity[i] - book_equity[i - 1])
+        prev_c, cur_c = spy_closes[i - 1], spy_closes[i]
+        spy_ret = (cur_c / prev_c - 1.0) if (prev_c and cur_c and prev_c > 0) else 0.0
+        hedge_pnl = -float(exposure[i - 1]) * spy_ret
+        hedged.append(hedged[-1] + book_incr + hedge_pnl)
+    return hedged
+
+
+def daily_profit_factor(equity: list[float]) -> Optional[float]:
+    """Profit factor from DAILY P&L increments of an equity curve: Σ(up days) /
+    |Σ(down days)|. None if there are no down days. Used for the HEDGED book, whose
+    continuous SPY overlay is not a discrete round-trip (so trade-based PF, which the
+    unhedged verdict keeps, does not apply)."""
+    if len(equity) < 2:
+        return None
+    ups = downs = 0.0
+    for i in range(1, len(equity)):
+        d = equity[i] - equity[i - 1]
+        if d > 0:
+            ups += d
+        elif d < 0:
+            downs += -d
+    return float(ups / downs) if downs > 0 else None
+
+
 # ── harness ──────────────────────────────────────────────────────────────────
 
 
@@ -262,6 +330,7 @@ class PEADWalkForward:
         capital: Optional[float] = None,
         max_positions: Optional[int] = None,
         max_gross_exposure: Optional[float] = None,
+        spy_hedge: bool = False,
         universe_source: str = "pead_universe.txt",
         universe_size: Optional[int] = None,
     ) -> None:
@@ -281,10 +350,35 @@ class PEADWalkForward:
         self.max_gross_exposure = (
             settings.pead_max_gross_exposure if max_gross_exposure is None else max_gross_exposure
         )
+        self.spy_hedge = bool(spy_hedge)
         self.universe_source = universe_source
         self.universe_size = universe_size
         self.dates: list[date] = []
         self._assigned: list[tuple[EarningsEvent, int]] = []
+        self._spy_close_memo: dict[str, Optional[float]] = {}
+
+    # ── point-in-time SPY close per stitched/fold date (memoized) ────────────
+    def _spy_close(self, d: str) -> Optional[float]:
+        if self.md is None:
+            return None
+        if d not in self._spy_close_memo:
+            try:
+                closes = self.md.get_closes_asof(self.benchmark, date.fromisoformat(d), 5)
+                self._spy_close_memo[d] = float(closes[-1]) if closes else None
+            except Exception as e:  # best-effort; a missing close → hedge/return 0
+                log.debug("[pead-wf] SPY close unavailable %s: %s", d, e)
+                self._spy_close_memo[d] = None
+        return self._spy_close_memo[d]
+
+    def _spy_returns(self, dates: list[str]) -> list[float]:
+        """Consecutive SPY returns aligned to `dates` (len = len(dates) − 1, matching
+        M.daily_return). A missing close on either side → 0.0 for that step."""
+        closes = [self._spy_close(d) for d in dates]
+        rets: list[float] = []
+        for i in range(1, len(dates)):
+            p, c = closes[i - 1], closes[i]
+            rets.append((c / p - 1.0) if (p and c and p > 0) else 0.0)
+        return rets
 
     # ── engine run over a filtered event list + params (engine UNCHANGED) ────
     def _run(self, events: list[EarningsEvent], params: dict, start_idx: int, end_idx: int):
@@ -517,6 +611,19 @@ class PEADWalkForward:
         out.param_stability = _param_stability(out.folds)
         out.verdict = evaluate_verdict(stitched, max_dd)
 
+        # ── Task 1: the VALIDATED book's real market exposure (always) ───────
+        # Beta + SPY up/down-day split computed on the ACTUAL stitched OOS returns
+        # (point-in-time SPY aligned to each stitched date) — resolves whether the
+        # reported beta ≈ 0 is real or a construction artifact.
+        rn = [float(x) for x in ret_n]
+        spy_rets_n = self._spy_returns(dates_n)
+        out.market_split = self._market_split(rn, spy_rets_n, dates_n)
+        stitched["beta_aligned"] = out.market_split.get("beta")
+
+        # ── Task 2: OPTIONAL SPY hedge (beta-1), same pre-registered verdict ─
+        if self.spy_hedge:
+            self._apply_hedge(out, max_dd)
+
     def _exposure(self, dates: list[str], trips: list[dict]) -> dict:
         """Avg NET and GROSS exposure (% of capital) over the stitched OOS days,
         reconstructed from trades: each fixed-notional position adds notional_pct of
@@ -553,6 +660,63 @@ class PEADWalkForward:
             return {"avg_daily_turnover": None, "annualized_turnover": None}
         avg = 2.0 * n_trades * self.notional_pct / n_days
         return {"avg_daily_turnover": float(avg), "annualized_turnover": float(avg * M.TRADING_DAYS)}
+
+    def _market_split(self, book_rets: list[float], spy_rets: list[float], dates: list[str]) -> dict:
+        """Aligned beta + SPY up/down-day and up/down-month split of a daily-return
+        series. Reuses the Job-3 pure aggregators. `dates` has one more entry than the
+        returns (the stitched capital-seed date); dates[1:] labels each return."""
+        return {
+            "beta": trailing_beta(book_rets, spy_rets),
+            "daily": bucket_by_spy_sign(book_rets, spy_rets),
+            "monthly": monthly_split(dates[1:], book_rets, spy_rets),
+        }
+
+    def _apply_hedge(self, out: PEADWalkForwardResult, max_dd: float) -> None:
+        """Overlay a daily beta-1 SPY short (notional = book net exposure) on EACH
+        fold's OOS curve, re-stitch, and evaluate against the SAME pre-registered
+        thresholds. Additive: only runs when spy_hedge=True. PF is daily-P&L based
+        (the overlay is not a round-trip); the unhedged verdict is untouched."""
+        segments: list[tuple[list[str], list[float]]] = []
+        n_pos = 0
+        for fr in out.folds:
+            exp_f = net_exposure_series(fr.oos_dates, fr.oos_round_trips)
+            spc_f = [self._spy_close(d) for d in fr.oos_dates]
+            heq = hedged_equity(fr.oos_dates, fr.oos_equity_net, exp_f, spc_f, self.capital)
+            segments.append((fr.oos_dates, heq))
+            if heq and (heq[-1] / self.capital - 1.0) > 0.0:
+                n_pos += 1
+
+        h_dates, eq_h = _stitch(self.capital, segments)
+        if len(eq_h) < 2:
+            out.hedged_verdict = evaluate_verdict({}, max_dd)
+            return
+        ret_h = M.daily_return(eq_h)
+        rh = [float(x) for x in ret_h]
+        spy_rets_h = self._spy_returns(h_dates)
+        n_win = len(out.folds)
+
+        summary = {
+            "n_windows": n_win,
+            "n_oos_days": len(h_dates),
+            "hedge": "beta1_spy_short",
+            "net_sharpe": M.sharpe(ret_h),
+            "sortino": M.sortino(ret_h),
+            "net_return": M.total_return(eq_h),
+            "max_drawdown": M.max_drawdown(eq_h),
+            "profit_factor": daily_profit_factor(eq_h),  # verdict PF (daily-P&L based)
+            "unhedged_daily_profit_factor": daily_profit_factor(out.stitched_equity_net),
+            "pct_positive_windows": (100.0 * n_pos / n_win) if n_win else None,
+            "final_equity_net": float(eq_h[-1]),
+            "beta": trailing_beta(rh, spy_rets_h),  # ≈ 0 if the hedge neutralized it
+            "benchmark_symbol": self.benchmark,
+            "market_split": {
+                "beta": trailing_beta(rh, spy_rets_h),
+                "daily": bucket_by_spy_sign(rh, spy_rets_h),
+            },
+        }
+        out.stitched_equity_hedged = eq_h
+        out.hedged_summary = summary
+        out.hedged_verdict = evaluate_verdict(summary, max_dd)
 
     def _benchmark_block(self, net_returns: list[float], dates: list[str], n_eq: int) -> dict:
         keys = ("beta", "alpha", "excess_return", "tracking_error", "information_ratio")

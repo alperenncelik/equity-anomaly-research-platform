@@ -150,7 +150,75 @@ def print_report(res, objective: str) -> None:
     print(f"Parameter stability (level → # folds chosen): {res.param_stability}")
 
     _print_verdict(res.verdict, res.max_dd_bound)
+    _print_market_split(res)
+    _print_hedge(res)
     print("=" * 96)
+
+
+def _fmt_bps(x):
+    return f"{x * 1e4:+.2f} bps" if isinstance(x, (int, float)) and not isinstance(x, bool) else "n/a"
+
+
+def _print_market_split(res) -> None:
+    ms = getattr(res, "market_split", None) or {}
+    daily = ms.get("daily") or {}
+    if not daily:
+        return
+    up, down = daily.get("spy_up_days") or {}, daily.get("spy_down_days") or {}
+    mo = ms.get("monthly") or {}
+    neg, pos = mo.get("spy_negative_months") or {}, mo.get("spy_positive_months") or {}
+    s = res.stitched_summary or {}
+    print("-" * 96)
+    print("MARKET EXPOSURE OF THE VALIDATED BOOK (Task 1 — is beta ≈ 0 real or an artifact?):")
+    print(
+        f"  beta vs SPY: aligned {_fmt_num(ms.get('beta'))} | "
+        f"benchmark_comparison {_fmt_num(s.get('beta'))}"
+    )
+    print(
+        f"  SPY-UP days   n={up.get('n')}: mean {_fmt_bps(up.get('mean'))} | "
+        f"Sharpe {_fmt_num(up.get('sharpe'))} | hit {_fmt_rate(up.get('hit_rate'))}"
+    )
+    print(
+        f"  SPY-DOWN days n={down.get('n')}: mean {_fmt_bps(down.get('mean'))} | "
+        f"Sharpe {_fmt_num(down.get('sharpe'))} | hit {_fmt_rate(down.get('hit_rate'))}"
+    )
+    print(
+        f"  Months: SPY-neg n={neg.get('n')} mean book {_fmt_pct(neg.get('mean'))} "
+        f"hit {_fmt_rate(neg.get('hit_rate'))} | SPY-pos n={pos.get('n')} "
+        f"mean {_fmt_pct(pos.get('mean'))} hit {_fmt_rate(pos.get('hit_rate'))}"
+    )
+
+
+def _print_hedge(res) -> None:
+    h = getattr(res, "hedged_summary", None) or {}
+    if not h:
+        return
+    s = res.stitched_summary or {}
+    uv, hv = res.verdict or {}, res.hedged_verdict or {}
+    print("-" * 96)
+    print("UNHEDGED vs SPY-HEDGED (Task 2 — does the GO survive net of market?):")
+    print(f"  {'metric':<20}{'unhedged':>16}{'hedged (β1 SPY)':>18}")
+    print(f"  {'net Sharpe':<20}{_fmt_num(s.get('net_sharpe')):>16}{_fmt_num(h.get('net_sharpe')):>18}")
+    print(f"  {'net return':<20}{_fmt_pct(s.get('net_return')):>16}{_fmt_pct(h.get('net_return')):>18}")
+    print(
+        f"  {'profit factor':<20}{_fmt_num(s.get('profit_factor')) + ' (trade)':>16}"
+        f"{_fmt_num(h.get('profit_factor')) + ' (daily)':>18}"
+    )
+    print(
+        f"  {'  unhedged daily PF':<20}{_fmt_num(h.get('unhedged_daily_profit_factor')):>16}{'—':>18}"
+    )
+    print(
+        f"  {'%positive windows':<20}{_fmt_rate((s.get('pct_positive_windows') or 0) / 100):>16}"
+        f"{_fmt_rate((h.get('pct_positive_windows') or 0) / 100):>18}"
+    )
+    print(f"  {'max drawdown':<20}{_fmt_dd(s.get('max_drawdown')):>16}{_fmt_dd(h.get('max_drawdown')):>18}")
+    print(f"  {'beta vs SPY':<20}{_fmt_num(s.get('beta')):>16}{_fmt_num(h.get('beta')):>18}")
+    print(
+        f"  {'VERDICT':<20}{('GO ✅' if uv.get('go') else 'NO-GO ❌'):>16}"
+        f"{('GO ✅' if hv.get('go') else 'NO-GO ❌'):>18}"
+    )
+    print("  (unhedged verdict PF is trade-based & unchanged; hedged PF is daily-P&L, since")
+    print("   the SPY overlay is not a discrete round-trip. net Sharpe is the headline.)")
 
 
 def _print_verdict(verdict: dict, max_dd_bound: float) -> None:
@@ -231,6 +299,12 @@ def main() -> None:
         help="cap total marked gross exposure to N× capital (e.g. 1.5); marginal entries "
         "sized to headroom, else skipped. None = uncapped.",
     )
+    ap.add_argument(
+        "--spy-hedge",
+        action="store_true",
+        help="ALSO evaluate a market-neutralized book: each day short SPY notional = "
+        "the book's net exposure (beta-1). Default OFF (unhedged behavior unchanged).",
+    )
     ap.add_argument("--slippage-bps", type=float, default=None)
     ap.add_argument("--commission-bps", type=float, default=None)
     ap.add_argument("--benchmark", default="SPY")
@@ -290,6 +364,7 @@ def main() -> None:
         capital=args.capital,
         max_positions=args.max_positions,
         max_gross_exposure=args.max_gross_exposure,
+        spy_hedge=args.spy_hedge,
         universe_source=os.path.basename(args.universe_file),
         universe_size=len(tickers),
     )
