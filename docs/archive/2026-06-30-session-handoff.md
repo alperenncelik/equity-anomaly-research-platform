@@ -1,7 +1,7 @@
 # Session Handoff — 2026-06-30
 
 Quick-start context for a new chat. Read this + `CLAUDE.md` + `ARCHITECTURE.md`.
-To resume in a new chat, say: *"Read SESSION_HANDOFF.md and docs/ml_phase0_brief.md,
+To resume in a new chat, say: *"Read SESSION_HANDOFF.md and docs/ml-phase0-brief.md,
 we're continuing the hedge_fund project."*
 
 ## System & deployment
