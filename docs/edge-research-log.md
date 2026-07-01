@@ -238,4 +238,85 @@ hard-to-borrow tail).
 
 _Program summary: Pairs → NO EDGE · Stat-arb → NO-GO · PEAD long → GO-but-bull-beta
 (NO-GO net of market) · **PEAD short (market-neutral) → GO**. The only survivor net of
-market is the short-side, market-hedged PEAD book — pending borrow/capacity validation._
+market is the short-side, market-hedged PEAD book — borrow-robust (§5), capacity
+unmeasured._
+
+---
+
+## 5. Borrow & capacity stress (of the §4 market-neutral short book)
+
+**Concern.** §4's GO assumed a flat **50 bps** borrow. The names with the biggest negative
+surprises are exactly the ones prone to being **hard-to-borrow** (200–500+ bps, sometimes
+no locate), so a flat 50 bps is optimistic. Where does the edge break?
+
+**No-fabrication discipline.** There is **no real borrow feed** — every bps below is a
+DISCLOSED stress assumption, not data. There is **no volume feed** either → real
+dollar-ADV (→ capacity) is genuinely **unavailable**. Borrow-difficulty proxy = **|EPS
+surprise| magnitude** (STYLIZED: bigger negative surprise → assumed harder/costlier to
+borrow). Bars unchanged; primary construction = short-only + SPY hedge, hold 40, 1,563
+negative-surprise events (1,174 short trades).
+
+**1 — Flat-haircut sweep (the headline).** The market-neutral net Sharpe barely erodes with
+borrow; it **never reaches the 0.3 breakeven within 0–750 bps**:
+
+| borrow bps | 0 | 50 | 100 | 200 | 300 | 500 | 750 |
+|---|---|---|---|---|---|---|---|
+| net Sharpe | 1.36 | 1.32 | 1.27 | 1.18 | 1.09 | 0.91 | **0.68** |
+| PF | 1.27 | 1.26 | 1.25 | 1.23 | 1.21 | 1.17 | 1.12 |
+| %positive | 85.7% | 85.7% | 85.7% | 85.7% | 85.7% | 71.4% | 71.4% |
+| verdict | GO | GO | GO | GO | GO | GO | **GO** |
+
+**Breakeven: none within the swept range** — even at an extreme **750 bps flat** (7.5%/yr),
+net Sharpe is 0.68 (> 0.3), PF 1.12 (> 1.05), %pos 71% (> 60): still GO. (The drag is muted
+because borrow accrues only on *live short notional*, which for the diversified 0.01-notional
+book averages well under 100% of capital.)
+
+**2 — Difficulty-tiered haircut** (stylized, disclosed: |surprise| pctile 50/75/90 →
+50/150/300/500 bps). Net Sharpe **1.22**, PF 1.24, +25.2% → **GO**. Charging the hardest
+names the most barely dents it (they are a small slice).
+
+**3 — HTB exclusion** (drop the top-|surprise| quartile as un-shortable):
+
+| subset | trades | net Sharpe | PF | net return | verdict |
+|---|---|---|---|---|---|
+| full | 1,174 | 1.32 | 1.26 | +27.2% | GO |
+| **borrowable (bottom 75%)** | 887 | **1.26** | 1.26 | +20.6% | **GO** |
+| excluded (top-25%, HTB) | 287 | 1.04 | 1.21 | +6.6% | GO |
+
+**The borrowable subset survives on its own** (Sharpe 1.26); only **~24% of the dollar
+alpha** came from the excluded hard-to-borrow tranche. The edge is **not** an artifact of
+un-borrowable names.
+
+**4 — Capacity: UNAVAILABLE.** No volume/ADV feed in the connectors → cannot cap short
+notional at a % of ADV. Reported unavailable, **not fabricated.** This is now the #1
+un-validated risk (deployable AUM is unknown even though borrow cost is survivable).
+
+**5 — Extreme vs moderate |surprise| buckets** (pre-declared split at the 75th |surprise|
+pctile = 0.157; extreme = 391 events, moderate = 1,172):
+
+| bucket (net of market) | Sharpe @0 | Sharpe @300 | Sharpe @750 | ret @50 | verdict |
+|---|---|---|---|---|---|
+| EXTREME (top-25%, HTB/expensive) | 1.08 | 0.86 | 0.53 | +6.6% | GO |
+| **MODERATE (bottom-75%, borrowable/cheap)** | **1.31** | 1.05 | 0.65 | **+20.6%** | **GO** |
+
+The **moderate (borrowable) bucket carries the bulk of the alpha** (Sharpe 1.31 vs 1.08,
++20.6% vs +6.6%) and stays GO across the whole sweep. Consistent with §3: the edge is **not
+concentrated in the expensive/un-borrowable names** — the deployable core is the
+moderate-surprise, borrowable subset.
+
+**Verdict: the market-neutral short edge is ROBUST to borrow.** It survives to ≥ 750 bps
+flat, survives a tiered schedule, and survives dropping the hardest-to-borrow quartile
+entirely (the borrowable subset alone is a Sharpe-1.26 GO carrying ~76% of the alpha). The
+red-flag scenario (edge lives only in un-borrowable names) is **rejected**.
+
+**The remaining gate is CAPACITY, not cost.** Borrow cost is survivable; deployable AUM is
+unmeasured (no ADV feed) and, with a bull-only regime, is the key thing to validate before
+capital — ideally with a real borrow/locate + ADV feed, and a bear/choppy sub-period test.
+
+**Caveats.** Borrow rates are stylized assumptions, not a feed (treat breakevens as
+sensitivity); single bull regime; |surprise| is a proxy for borrow difficulty, not a real
+HTB list; capacity unmeasured; small extreme-bucket sample.
+
+_Updated program summary: Pairs → NO EDGE · Stat-arb → NO-GO · PEAD long → bull beta
+(NO-GO net of market) · **PEAD short (market-neutral) → GO, borrow-robust to ≥750 bps and
+not reliant on un-borrowable names**; open risk = capacity (no ADV feed) + single regime._
