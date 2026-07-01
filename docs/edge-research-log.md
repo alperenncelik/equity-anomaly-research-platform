@@ -384,9 +384,73 @@ for deployment as-is — it needs either (a) a trend/regime filter (e.g. stand d
 acceptance that it is a bull-conditional overlay, not an all-weather alpha. A second
 independent bear (out-of-sample) is the real test and does not exist in this data.
 
+_Final program summary (pre-§7): Pairs → NO EDGE · Stat-arb → NO-GO · PEAD long → bull beta
+(NO-GO net of market) · PEAD short (market-neutral) → GO in the §4 bull-window OOS and
+borrow-robust (§5), but **§6 shows it is NOT regime-robust.** §7 tests the one obvious
+salvage (a 200-MA risk-off filter) and rejects it._
+
+---
+
+## 7. Regime filter (documented hypothesis) → **NO — salvage rejected, stop and pivot**
+
+**Hypothesis (ONE pre-registered rule).** Stand down — go flat, no short, no hedge — when
+SPY is below its N-day MA; otherwise hold the §6 book. Point-in-time MA (state at d−1
+governs day d, no look-ahead); regime switches pay a disclosed 5 bps/side turnover cost.
+
+**Honesty up front (this is the point).** The filter is **MOTIVATED by the single in-sample
+2022 bear we already saw the book lose in** (§6). Improving the full-sample number by
+removing exactly those days is **~in-sample by construction** — a documented hypothesis, not
+validation. The N-day window is **PRE-DECLARED at 200**; 150 and 250 are reported only as an
+**anti-cherry-pick check** and the best is **not** selected. It **cannot be OOS-validated
+here** — the §4 WF OOS contains no bear, and there is only one in-sample bear.
+
+**Pre-committed stopping rule (declared before results).** If NONE of 150/200/250 shows a
+meaningful AND consistent Sharpe lift that is (a) not mostly explained by trading far less
+and (b) not captured by a stand-aside control, then do NOT optimize/sweep further — declare
+NO and pivot.
+
+**Result** (full-period in-sample book; §6 unfiltered = Sharpe 0.67, maxDD −9.4%, +18.0%):
+
+| N-day MA | filtered Sharpe | PF | maxDD | return | days removed | Sharpe on ACTIVE days | mask-on-SPY Sharpe |
+|---|---|---|---|---|---|---|---|
+| **200 (primary)** | **0.71** | 1.15 | −5.5% | +16.2% | 23% | 0.88 | 0.74 |
+| 150 | 1.07 | 1.25 | −5.5% | +24.8% | 25% | 1.37 | 0.67 |
+| 250 | 0.53 | 1.11 | −7.2% | +12.2% | 18% | 0.65 | 0.36 |
+
+(passive buy-&-hold SPY Sharpe over the window = 0.64.)
+
+**Read — the salvage fails on every honesty axis:**
+- **Not consistent / window-fragile.** The pre-declared primary **200-day barely moves
+  (0.67 → 0.71, +0.04)**; **250-day makes it WORSE (0.53)**; only 150-day lifts it (1.07).
+  A signal that only helps at one of three neighbouring windows — and not the pre-declared
+  one — is window-luck, not a robust effect. Selecting 150 would be exactly the cherry-pick
+  we forbade.
+- **In-sample by construction.** The ~20–25% of days removed ARE the 2022-bear / below-200MA
+  days §6 already flagged as losers. The drawdown improvement (−9.4% → −5.5%) is the trivial
+  mechanical consequence of deleting known-bad days, not evidence of skill.
+- **Not strategy-specific (stand-aside control).** The identical 200-MA mask lifts **passive
+  long-SPY from 0.64 → 0.74 (+0.10)** — *more* than it lifts our market-neutral book (+0.04).
+  The mask is generic risk-off market-timing; our book benefits **less** than a plain index
+  would. So the effect is not a strategy-specific alpha.
+- **Un-validatable.** Even the 150-day lift rests on one in-sample bear and cannot be
+  confirmed out-of-sample in this data.
+
+**Verdict: NO.** A generic 200-MA risk-off filter does **not** robustly lift the full-sample
+number (primary window +0.04; 250-day negative), the lift where it appears is in-sample
+day-removal captured as well or better by a stand-aside SPY control, and none of it can be
+OOS-validated. **Per the pre-committed stopping rule we do not sweep or optimise further.**
+The regime-filter salvage is rejected.
+
+**Where this leaves the program.** No all-weather, deployable market-neutral edge has been
+established. The short PEAD book is a **bull-conditional** phenomenon (§6) that a simple
+regime filter does **not** rescue (§7). The disciplined move is to **pivot to a new
+hypothesis**, not to keep tuning this one — e.g. a different signal family, a
+cross-sectional (dollar-neutral within-sector) construction, or an event/catalyst type
+with a plausible all-weather mechanism — each to be pre-registered and walk-forward tested
+from scratch.
+
 _Final program summary: Pairs → NO EDGE · Stat-arb → NO-GO · PEAD long → bull beta (NO-GO
-net of market) · PEAD short (market-neutral) → GO in the §4 bull-window OOS and borrow-robust
-(§5), but **§6 shows it is NOT regime-robust — it lost money in the 2022 bear / SPY
-down-trends and is substantially bull-conditional.** No all-weather, deployable market-neutral
-edge has been established; the short book is a bull-conditional candidate at best, pending a
-pre-registered regime filter validated OOS and a real second bear._
+net of market) · PEAD short (market-neutral) → GO only in the bull-window OOS, borrow-robust
+(§5) but **bull-conditional (§6) and not salvaged by a 200-MA risk-off filter (§7)**. Net
+result of the program: **no validated all-weather edge**; the honest next step is a new
+hypothesis, pre-registered and OOS-tested — not further tuning of the short book._
