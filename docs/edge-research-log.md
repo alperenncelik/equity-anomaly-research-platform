@@ -1,27 +1,49 @@
 # Edge research log
 
-Permanent, tracked record of the systematic-edge research on this platform. The
-question throughout: **does the trading logic have a real, deployable edge?** — answered
-with backtests + pre-registered walk-forward validation, thresholds fixed *before*
-seeing results (no goalpost moving), no fabricated data (missing → excluded, never
-guessed).
+The platform is a paper-first systematic-trading stack (pure-quant signals → rule-based
+risk → human gate → broker → journal). This log is the permanent, tracked record of the
+**edge-research** run on it: *does the trading logic have a real, deployable edge?* —
+answered honestly, with a bias toward killing ideas rather than saving them.
 
-Method notes that apply to every section:
-- **Pre-registration.** Pass/fail thresholds are module constants fixed before the run.
-  Improving a strategy and re-testing against the *same* thresholds is legitimate;
-  moving the thresholds after seeing results is not.
-- **Walk-forward.** Rolling train (IS) → test (OOS); parameters chosen on IS only, judged
-  on the immediately-following OOS window they never saw; OOS segments stitched into one
-  out-of-sample curve. The stitched-OOS aggregate is the verdict; the IS↔OOS gap is the
-  overfitting signal.
-- **Net of costs.** Headline metrics are net of commission + slippage; shorts also net of
-  a disclosed borrow haircut.
-- All runs offline/dev-only; the live pipeline and scheduler are never touched. Numbers
-  below are pulled from the committed result JSONs.
+## Methodology (the point — this is what makes the results trustworthy)
+
+- **Pre-registration.** Pass/fail bars are module constants fixed *before* each run and
+  never moved: **net Sharpe > 0.3 · profit factor > 1.05 · %positive windows > 60 · maxDD
+  ≤ 25%** (stat-arb adds gross Sharpe > 0.5; the short book adds *must survive net of
+  market*). Improving a strategy and re-testing against the **same** bars is legitimate;
+  moving the bars after seeing results is not. Where a filter was outcome-motivated (§7),
+  that is stated up front and a pre-committed stopping rule is applied.
+- **Walk-forward, no look-ahead.** Rolling train (IS) → test (OOS); parameters are chosen
+  on IS only and judged on the immediately-following OOS window they never saw; the OOS
+  segments are stitched into one out-of-sample curve, which is the verdict. The IS↔OOS gap
+  is the overfit signal. Leakage control is by **entry-date fold assignment + full-hold
+  attribution**: each event belongs to exactly one fold by its entry date, OOS is strictly
+  after IS, and a trade runs its full hold (P&L attributed to its entry fold) even if the
+  exit spills past the window edge. *(This is not a formal purge/embargo gap — the folds
+  are calendar-contiguous; the entry-date attribution is what prevents a trade from being
+  scored in two folds.)* All prices are point-in-time (`get_closes_asof`).
+- **No fabricated numbers.** Every signal/risk/return figure comes from pure code, not an
+  LLM. When a data source is not in the connectors it is reported **"unavailable"** and the
+  dependent diagnostic is skipped — never guessed. There is **no real borrow-rate,
+  dollar-ADV/volume, or VIX feed**; anywhere those appear they are **labelled disclosed
+  assumptions or proxies** (e.g. |EPS surprise| as a borrow-difficulty proxy, realized SPY
+  vol as a VIX proxy), not data.
+- **Net of costs.** Headline metrics are net of commission + slippage; shorts are also net
+  of a disclosed borrow haircut and regime switches of a disclosed turnover cost.
+- **Additive & offline.** Every experiment is a new `peadbt/` / `statarb/` module + a dev
+  `scripts/` entrypoint + network-free tests; the live pipeline and scheduler are never
+  touched, and no prior verdict/threshold is edited to fit a later result.
+
+**Evidence trail.** Every number below traces to a committed JSON in
+[`../results/`](../results/) (see [`../results/README.md`](../results/README.md) for the
+source + exact reproduce command of each). Key figures are in
+[`figures/`](figures/). A one-page executive version is
+[`RESEARCH_SUMMARY.md`](RESEARCH_SUMMARY.md).
 
 Universe for the broad tests: `data/statarb_universe.txt` (~455 current-ish US large-caps
-→ survivorship bias, disclosed). Period 2022-01-01 → 2026-06-30 (a bull regime — a
-recurring caveat).
+→ survivorship bias, disclosed). Period 2022-01-01 → 2026-06-30 — **a predominantly bull
+regime with one real bear leg (2022, S&P ~−19%)**, the recurring caveat behind every
+verdict.
 
 ---
 
@@ -36,19 +58,24 @@ risk overlay (stop on z blow-out / cointegration break / max hold).
 **Pre-registered thresholds** (walk-forward): net Sharpe > 0.3, PF > 1.05, %positive
 windows > 60, maxDD ≤ 25%.
 
-**Result.**
+**Result.** (2022-07-01 → 2026-06-30)
 
-| metric | Phase-0 backtest | walk-forward OOS |
+| metric | Phase-0 backtest (with risk overlay) | walk-forward OOS |
 |---|---|---|
-| net return | −4.15% | −1.97% |
-| net Sharpe | negative | −0.87 |
-| profit factor | — | 0.48 |
-| max drawdown | — | −2.24% |
+| net return | −1.88% | −1.97% |
+| net Sharpe | −0.52 | −0.87 |
+| profit factor | 0.69 | 0.48 |
+| max drawdown | −2.30% | −2.24% |
 
-~90% of the Phase-0 loss came from a **single pair** (NVDA/AMD) whose cointegration broke
-(the 2023–2025 AI divergence); the risk overlay halved the loss but `coint_break` exits
-whipsawed on 2/3 of trades. The walk-forward was negative **in-sample too** — so this is
-not overfitting, it is the absence of an edge.
+> **Source:** `results/pairs_backtest.json`, `results/pairs_walkforward.json` ·
+> **Reproduce:** `python scripts/backtest_pairs.py --start 2022-07-01 --end 2026-06-30 --json bt_overlay.json`
+> (the walk-forward JSON is from an earlier ad-hoc harness not in current `scripts/` — see `results/README.md`).
+
+The committed backtest already includes the risk overlay and is still negative; the loss
+concentrates in a **single pair** (NVDA/AMD) whose cointegration broke (the 2023–2025 AI
+divergence), and `coint_break` exits whipsawed on ~2/3 of trades. Crucially the
+walk-forward is negative **in-sample too** — so this is not overfitting, it is the absence
+of an edge.
 
 **Verdict: NO EDGE.** Root cause = pair *selection* (hand-picked, not point-in-time
 re-selected); daily-liquid large-cap pairs no longer offer reliable reversion. Shelved.
@@ -80,6 +107,10 @@ PF > 1.05, %positive windows > 60, maxDD ≤ 15%.
 | profit factor | 0.99 | 0.91 |
 | %positive windows | — | 41.7% |
 | max drawdown | −8.91% | −13.90% |
+
+> **Source:** `results/statarb_backtest.json`, `results/statarb_walkforward.json` ·
+> **Reproduce:** `python scripts/backtest_statarb.py --start 2022-07-01 --end 2026-06-30 --json statarb.json`
+> and `python scripts/backtest_statarb_wf.py --start 2022-07-01 --end 2026-06-30 --json statarb_wf.json`
 
 Phase-0 was already ~flat gross (PF 0.99). Walk-forward: IS-positive folds **collapsed
 out-of-sample** (classic overfit) and even gross Sharpe was negative. Daily liquid
@@ -121,9 +152,14 @@ maxDD ≤ 25% — **and the edge must survive net of market.**
 | reported beta vs SPY | −0.00 |
 | **verdict** | **GO ✅** |
 
+> **Source:** `results/pead_long_walkforward_diversified.json` ·
+> **Reproduce:** `python scripts/backtest_pead_wf.py --start 2022-01-01 --end 2026-06-30 --universe-file data/statarb_universe.txt --notional-pct 0.01 --json pead_wf_wide_diversified.json`
+
 *(Sizing history: an uncapped fixed-notional book floated to ~15× gross and −79% maxDD
 (NO-GO); a 1.5× hard gross cap fixed the DD but concentrated to ~15 names; the diversified
-per-position delever above is the clean, validated book.)*
+per-position delever above is the clean, validated book. Sources:
+`results/pead_long_walkforward_uncapped.json`, `..._capped.json` — same script, add
+`--max-gross-exposure 1.5` for the capped run, omit `--notional-pct` for the uncapped one.)*
 
 **The catch — the reassuring beta ≈ 0 was a construction artifact.** The reported beta
 came from `benchmark_comparison`, which **positionally zips two de-phased date series**
@@ -152,6 +188,12 @@ long beta**, not market-neutral.
 | beta vs SPY | +0.34 | −0.13 |
 | **verdict** | GO ✅ | **NO-GO ❌** |
 
+> **Source:** `results/pead_long_walkforward_hedged.json` (both the aligned-beta market split
+> and the hedged verdict live in this one artifact) ·
+> **Reproduce:** `python scripts/backtest_pead_wf.py --start 2022-01-01 --end 2026-06-30 --universe-file data/statarb_universe.txt --notional-pct 0.01 --spy-hedge --json pead_wf_wide_hedged.json`
+
+![PEAD long: hedging collapses the 'edge' — it was bull beta](figures/04_pead_long_hedged_collapse.png)
+
 Hedging the market flips +42% into −15%; net Sharpe goes from +1.14 to −0.56. (The β1
 hedge slightly over-shoots — hedged beta −0.13 — but interpolating to exact neutrality
 lands net Sharpe ≈ −0.1, still a fail.)
@@ -177,6 +219,9 @@ negative-surprise names underperform the market. Event-level market-adjusted CAR
 | 40 | +1.35% | +4.98 | 58% | 1,558 |
 | 60 | +1.48% | +4.38 | 58% | 1,556 |
 
+> **Source:** `results/pead_market_adjusted_car.json` ·
+> **Reproduce:** `python scripts/pead_market_adjusted.py --start 2022-01-01 --end 2026-06-30 --universe-file data/statarb_universe.txt --no-beta-adj --book-hold 10 --json pead_market_adjusted.json`
+
 Test whether that short drift is a **deployable market-neutral edge**.
 
 **Setup.** 455 names, diversified `--notional-pct 0.01`, walk-forward train 252 / test 126
@@ -197,6 +242,9 @@ is the headline).
 | **short-only + SPY hedge, hold 60** | **1.27** | 1.23 | −6.0% | 100% | +35.9% | 0.20 | **GO ✅** |
 | dollar-neutral, hold 40 | 1.35 | 1.35 | −5.2% | 85.7% | +33.2% | 0.02 | **GO ✅** |
 | dollar-neutral, hold 60 | 0.53 | 1.11 | −5.2% | 85.7% | +11.7% | 0.05 | **GO ✅** |
+
+> **Source:** `results/pead_short_walkforward.json` ·
+> **Reproduce:** `python scripts/backtest_pead_short.py --start 2022-01-01 --end 2026-06-30 --universe-file data/statarb_universe.txt --notional-pct 0.01 --json pead_wf_short.json`
 
 **The key contrast with the long side.** In *raw* (market-exposed) terms the short-only
 book LOSES — Sharpe −0.04 (hold 40) / −0.38 (hold 60), −2% to −17%, maxDD −20% to −28% —
@@ -265,6 +313,10 @@ borrow; it **never reaches the 0.3 breakeven within 0–750 bps**:
 | PF | 1.27 | 1.26 | 1.25 | 1.23 | 1.21 | 1.17 | 1.12 |
 | %positive | 85.7% | 85.7% | 85.7% | 85.7% | 85.7% | 71.4% | 71.4% |
 | verdict | GO | GO | GO | GO | GO | GO | **GO** |
+
+> **Source (all of §5 — sweep, tiered, HTB, buckets):** `results/pead_short_borrow_stress.json` ·
+> **Reproduce:** `python scripts/backtest_pead_short_borrow.py --start 2022-01-01 --end 2026-06-30 --universe-file data/statarb_universe.txt --notional-pct 0.01 --json pead_wf_short_borrow.json`
+> (borrow bps are disclosed stress assumptions; capacity is "unavailable — no ADV feed").
 
 **Breakeven: none within the swept range** — even at an extreme **750 bps flat** (7.5%/yr),
 net Sharpe is 0.68 (> 0.3), PF 1.12 (> 1.05), %pos 71% (> 60): still GO. (The drag is muted
@@ -353,6 +405,12 @@ because the book **lost money in the bear**:
 
 \* per-bucket sanity check vs the pre-registered bars; small samples — do not over-read.
 
+> **Source:** `results/pead_short_regime_robustness.json` ·
+> **Reproduce:** `python scripts/backtest_pead_short_regime.py --start 2022-01-01 --end 2026-06-30 --universe-file data/statarb_universe.txt --notional-pct 0.01 --json pead_wf_short_regime.json`
+> (vol bucket uses a labelled realized-vol proxy — no VIX feed).
+
+![PEAD short: hedged return by regime — bull-conditional](figures/06_pead_short_regime_buckets.png)
+
 **The read is negative and must be stated plainly.** The hedged short "alpha" is **not
 regime-agnostic**: it was **negative in the 2022 bear (Sharpe −1.58) and negative when SPY
 is below its 200-day MA (Sharpe −0.58)** — i.e., it *lost money in the one real bear /
@@ -418,6 +476,9 @@ NO and pivot.
 | 250 | 0.53 | 1.11 | −7.2% | +12.2% | 18% | 0.65 | 0.36 |
 
 (passive buy-&-hold SPY Sharpe over the window = 0.64.)
+
+> **Source:** `results/pead_short_regime_filter.json` ·
+> **Reproduce:** `python scripts/backtest_pead_short_regime_filter.py --start 2022-01-01 --end 2026-06-30 --universe-file data/statarb_universe.txt --notional-pct 0.01 --json pead_wf_short_regime_filter.json`
 
 **Read — the salvage fails on every honesty axis:**
 - **Not consistent / window-fragile.** The pre-declared primary **200-day barely moves
