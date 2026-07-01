@@ -1,0 +1,241 @@
+# Edge research log
+
+Permanent, tracked record of the systematic-edge research on this platform. The
+question throughout: **does the trading logic have a real, deployable edge?** — answered
+with backtests + pre-registered walk-forward validation, thresholds fixed *before*
+seeing results (no goalpost moving), no fabricated data (missing → excluded, never
+guessed).
+
+Method notes that apply to every section:
+- **Pre-registration.** Pass/fail thresholds are module constants fixed before the run.
+  Improving a strategy and re-testing against the *same* thresholds is legitimate;
+  moving the thresholds after seeing results is not.
+- **Walk-forward.** Rolling train (IS) → test (OOS); parameters chosen on IS only, judged
+  on the immediately-following OOS window they never saw; OOS segments stitched into one
+  out-of-sample curve. The stitched-OOS aggregate is the verdict; the IS↔OOS gap is the
+  overfitting signal.
+- **Net of costs.** Headline metrics are net of commission + slippage; shorts also net of
+  a disclosed borrow haircut.
+- All runs offline/dev-only; the live pipeline and scheduler are never touched. Numbers
+  below are pulled from the committed result JSONs.
+
+Universe for the broad tests: `data/statarb_universe.txt` (~455 current-ish US large-caps
+→ survivorship bias, disclosed). Period 2022-01-01 → 2026-06-30 (a bull regime — a
+recurring caveat).
+
+---
+
+## 1. Pairs trading → **NO EDGE**
+
+**Hypothesis.** Cointegrated stock pairs mean-revert: when the spread z-score is extreme,
+short the rich leg / long the cheap leg and collect the reversion.
+
+**Setup.** 20 hand-picked pairs, Engle-Granger cointegration + z-score entry/exit, with a
+risk overlay (stop on z blow-out / cointegration break / max hold).
+
+**Pre-registered thresholds** (walk-forward): net Sharpe > 0.3, PF > 1.05, %positive
+windows > 60, maxDD ≤ 25%.
+
+**Result.**
+
+| metric | Phase-0 backtest | walk-forward OOS |
+|---|---|---|
+| net return | −4.15% | −1.97% |
+| net Sharpe | negative | −0.87 |
+| profit factor | — | 0.48 |
+| max drawdown | — | −2.24% |
+
+~90% of the Phase-0 loss came from a **single pair** (NVDA/AMD) whose cointegration broke
+(the 2023–2025 AI divergence); the risk overlay halved the loss but `coint_break` exits
+whipsawed on 2/3 of trades. The walk-forward was negative **in-sample too** — so this is
+not overfitting, it is the absence of an edge.
+
+**Verdict: NO EDGE.** Root cause = pair *selection* (hand-picked, not point-in-time
+re-selected); daily-liquid large-cap pairs no longer offer reliable reversion. Shelved.
+
+**Caveats.** Tiny hand-picked universe; survivorship in the pair list; a single name
+dominated the P&L (fragile by construction).
+
+---
+
+## 2. Stat-arb (PCA residual reversal) → **NO-GO**
+
+**Hypothesis.** Remove market/sector factors via PCA; the residual (idiosyncratic) return
+mean-reverts (Avellaneda–Lee style). Trade the residual s-score across a broad universe,
+dollar-neutral.
+
+**Setup.** ~455 names, daily PCA residualization + OU s-score, dollar-neutral book.
+Pre-computed s-score panel per (lookback, n_factors); grid over s_open/s_close.
+
+**Pre-registered thresholds** (walk-forward): gross Sharpe > 0.5, net Sharpe > 0.3,
+PF > 1.05, %positive windows > 60, maxDD ≤ 15%.
+
+**Result.**
+
+| metric | Phase-0 backtest | walk-forward OOS |
+|---|---|---|
+| gross Sharpe | ~flat | **−0.72** |
+| net Sharpe | −0.34 | −0.99 |
+| net return | −4.50% | −13.90% |
+| profit factor | 0.99 | 0.91 |
+| %positive windows | — | 41.7% |
+| max drawdown | −8.91% | −13.90% |
+
+Phase-0 was already ~flat gross (PF 0.99). Walk-forward: IS-positive folds **collapsed
+out-of-sample** (classic overfit) and even gross Sharpe was negative. Daily liquid
+large-cap residual reversal has been arbitraged away.
+
+**Verdict: NO-GO.** Shelved.
+
+**Caveats.** Adjusted-close back-adjustment (post-date splits) is a known limitation;
+survivorship; the edge, if any, would live in less-liquid names or faster horizons not
+tradable on this stack.
+
+---
+
+## 3. PEAD long side (diversified WF) → **GO unhedged, but it's BULL BETA → NO-GO net of market**
+
+**Hypothesis.** Post-Earnings Announcement Drift: after a high-quality EPS surprise a
+stock keeps drifting in the surprise direction for days-to-weeks. Trade signed EPS
+surprise = (actual − consensus)/|consensus|, honesty-gated (skip actual==0 placeholders,
+|surprise| > 1.0 artifacts, missing estimate/actual).
+
+**Setup.** Event-driven, point-in-time (no look-ahead): enter at the report-date close
+(BeforeMarket) or next close (AfterMarket/unknown), hold N trading days, exit at close.
+455 names, **diversified per-position sizing** (`--notional-pct 0.01`), walk-forward
+train 252 / test 126 / step 126.
+
+**Pre-registered thresholds:** net Sharpe > 0.3, PF > 1.05, %positive windows > 60,
+maxDD ≤ 25% — **and the edge must survive net of market.**
+
+**Result — unhedged (the pre-registered walk-forward):**
+
+| metric | value |
+|---|---|
+| net Sharpe | **1.14** |
+| profit factor | 1.42 |
+| max drawdown | −8.30% |
+| %positive windows | 85.7% (6/7) |
+| net return | +42.3% |
+| round-trips | 4,392 |
+| reported beta vs SPY | −0.00 |
+| **verdict** | **GO ✅** |
+
+*(Sizing history: an uncapped fixed-notional book floated to ~15× gross and −79% maxDD
+(NO-GO); a 1.5× hard gross cap fixed the DD but concentrated to ~15 names; the diversified
+per-position delever above is the clean, validated book.)*
+
+**The catch — the reassuring beta ≈ 0 was a construction artifact.** The reported beta
+came from `benchmark_comparison`, which **positionally zips two de-phased date series**
+(business-day stitched dates vs. consecutive trading-day closes) — the misalignment
+destroys the covariance and prints a spurious ≈ 0. Recomputing beta with **point-in-time
+SPY aligned to each stitched date** gives the truth:
+
+| market-exposure diagnostic (validated book) | value |
+|---|---|
+| **aligned beta vs SPY** | **+0.34** |
+| mean book return on SPY-**up** days | +27.5 bps/day (hit 77%) |
+| mean book return on SPY-**down** days | **−26.3 bps/day** (hit 21%) |
+| mean book return in SPY-negative months | **−0.90%** |
+
+The book plainly makes money when the market rises and loses when it falls — it is **net
+long beta**, not market-neutral.
+
+**Result — hedged (beta-1 SPY short = book net exposure), the net-of-market headline:**
+
+| metric | unhedged | **hedged (β1 SPY)** |
+|---|---|---|
+| net Sharpe | +1.14 | **−0.56** |
+| net return | +42.3% | **−14.9%** |
+| %positive windows | 85.7% | 42.9% |
+| max drawdown | −8.3% | −21.3% |
+| beta vs SPY | +0.34 | −0.13 |
+| **verdict** | GO ✅ | **NO-GO ❌** |
+
+Hedging the market flips +42% into −15%; net Sharpe goes from +1.14 to −0.56. (The β1
+hedge slightly over-shoots — hedged beta −0.13 — but interpolating to exact neutrality
+lands net Sharpe ≈ −0.1, still a fail.)
+
+**Verdict: the pre-registered GO stands as recorded, but it is BULL-MARKET BETA — it does
+NOT survive net of market (NO-GO market-neutral).** Corroborated at the event level:
+market-adjusted CAR for **long** (positive-surprise) names is **negative** (−0.60% at
+hold 40, t ≈ −4.5) — after removing SPY, the "drift" reverses. The genuine idiosyncratic
+drift is on the **short** side (see §4).
+
+**Caveats.** Single bull regime; EPS-surprise only (the EODHD feed carries no revenue);
+survivorship; EODHD `estimate` may be partially restated (mild look-ahead risk).
+
+---
+
+## 4. PEAD short side (market-neutral) → **GO** — the first deployable market-neutral edge
+
+**Hypothesis.** The genuine idiosyncratic PEAD drift is on the SHORT side:
+negative-surprise names underperform the market. Event-level market-adjusted CAR:
+
+| hold | short market-adj CAR | t-stat | %positive | n |
+|---|---|---|---|---|
+| 40 | +1.35% | +4.98 | 58% | 1,558 |
+| 60 | +1.48% | +4.38 | 58% | 1,556 |
+
+Test whether that short drift is a **deployable market-neutral edge**.
+
+**Setup.** 455 names, diversified `--notional-pct 0.01`, walk-forward train 252 / test 126
+/ step 126, fixed hold 40 (primary) and 60. Two constructions, both net of a disclosed
+short-financing haircut (**50 bps/yr** on short notional):
+1. short-only negative-surprise names + SPY hedge (isolate the short alpha);
+2. dollar-neutral long/short ($½ long + $½ short — the longs drag).
+
+**Pre-registered thresholds** (identical to §3): net Sharpe > 0.3, PF > 1.05, %positive
+windows > 60, maxDD ≤ 25%, **and must survive net of market** (SPY-hedged / dollar-neutral
+is the headline).
+
+**Result — the headline is net of market AND net of borrow (1,174 short trades, 7 windows):**
+
+| construction | net Sharpe | PF | maxDD | %pos | net return | beta | verdict |
+|---|---|---|---|---|---|---|---|
+| **short-only + SPY hedge, hold 40** | **1.32** | 1.26 | −5.7% | 85.7% | +27.2% | 0.14 | **GO ✅** |
+| **short-only + SPY hedge, hold 60** | **1.27** | 1.23 | −6.0% | 100% | +35.9% | 0.20 | **GO ✅** |
+| dollar-neutral, hold 40 | 1.35 | 1.35 | −5.2% | 85.7% | +33.2% | 0.02 | **GO ✅** |
+| dollar-neutral, hold 60 | 0.53 | 1.11 | −5.2% | 85.7% | +11.7% | 0.05 | **GO ✅** |
+
+**The key contrast with the long side.** In *raw* (market-exposed) terms the short-only
+book LOSES — Sharpe −0.04 (hold 40) / −0.38 (hold 60), −2% to −17%, maxDD −20% to −28% —
+because shorting loses in a bull market. But that raw loss is market beta (net-short beta
+−0.38 / −0.59); **hedging it out REVEALS a strong positive alpha (Sharpe 1.3).** This is
+the mirror image of §3: hedging *killed* the long book (its return was beta) and *reveals*
+the short book (its beta was masking real alpha). All four pre-registered checks pass, and
+it passes the survive-net-of-market bar by construction.
+
+**Robustness / preference.** Short-only is stable across holds (1.32 → 1.27).
+Dollar-neutral is best at hold 40 (1.35) but decays to 0.53 at hold 60 — because the long
+leg's *negative* market-adj drift drags harder at longer holds (long market-adj CAR −0.60%
+→ −0.76% from hold 40 → 60). So **short-only + SPY hedge is the cleaner, more robust
+deployable form**; adding the longs helps only at the shorter hold and hurts at the longer.
+
+**Verdict: GO (market-neutral).** The first deployable, market-neutral edge in the whole
+program: negative-surprise post-earnings drift, shorted and market-hedged, ~1.3 net Sharpe
+across hold 40/60, 6–7/7 positive windows, ~6% maxDD, net of a 50 bps borrow haircut.
+
+**Caveats (do not oversell).**
+- **Borrow/capacity is the real risk.** Modeled as a flat 50 bps — the drag at that rate is
+  tiny (Sharpe 1.32 net vs. ~1.35 gross). But the names with the biggest negative surprises
+  are exactly the ones prone to being **hard-to-borrow** (200–500+ bps, sometimes uncapped);
+  real-world capacity and locate availability are NOT modeled and could materially erode
+  this. This is the #1 thing to validate before any capital.
+- **Single bull regime (2022–2026).** The short alpha is *revealed by hedging within a bull
+  market*; it has not been tested in a bear/choppy regime. Encouraging but not conclusive.
+- **Small sample** (~1.2k short trades) → wider error bars than the long side.
+- EPS-surprise only; survivorship (current 455-name list); PF is daily-P&L based (the
+  hedge/dollar-neutral overlays are not discrete round-trips); the §3 long-book WF verdict
+  logic is untouched.
+
+**Next.** Validate borrow/locate economics on the negative-surprise subset; test the
+market-neutral short book in a down/choppy sub-period if data allows; consider ML
+meta-labeling to rank which negative-surprise events drift hardest (raise PF / cut the
+hard-to-borrow tail).
+
+---
+
+_Program summary: Pairs → NO EDGE · Stat-arb → NO-GO · PEAD long → GO-but-bull-beta
+(NO-GO net of market) · **PEAD short (market-neutral) → GO**. The only survivor net of
+market is the short-side, market-hedged PEAD book — pending borrow/capacity validation._
