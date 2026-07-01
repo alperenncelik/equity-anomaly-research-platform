@@ -132,19 +132,42 @@ interface + register + set an env flag. See **[docs/cookbooks.md](docs/cookbooks
 | `connectors/` | market data (cache/rate-limit), brokers, telegram, order builder |
 | `analytics/` | trade journal, metrics, performance report |
 | `config/` | unified settings + logging setup |
+| `ml/` | offline ML meta-labeling track (shadow mode; never imported live) |
+| `backtest/` | offline point-in-time pairs backtester (dev-only) |
+| `peadbt/` | offline PEAD event backtests + walk-forward (dev-only) |
+| `statarb/` | offline PCA stat-arb backtests + walk-forward (dev-only) |
+| `scripts/` | standalone operational/diagnostic + backtest entrypoints ([index](scripts/README.md)) |
+| `results/` | committed evidence JSONs for the research program ([index](results/README.md)) |
+| `data/` | committed backtest universes; local price/earnings caches (gitignored) |
 | `tests/` | offline suites (`tests/live/` = network suites, excluded from CI) |
-| `docs/` | environment reference, subsystem docs, extensibility cookbooks |
+| `docs/` | documentation ([index](docs/README.md)); `docs/archive/` = historical notes |
+| `archive/` | archived local material, e.g. raw backtest run outputs (gitignored) |
+
+## Research program (edge search, concluded)
+
+A four-strategy pre-registered edge search (2022-01 → 2026-06) was run on this
+platform: pairs mean-reversion, PCA residual stat-arb, PEAD long, PEAD short.
+Method: pre-registered pass/fail bars, walk-forward with no look-ahead, net of
+costs, no fabricated numbers, every figure traceable to a committed JSON.
+
+- **[docs/RESEARCH_SUMMARY.md](docs/RESEARCH_SUMMARY.md)** — the one-page verdict
+- [docs/edge-research-log.md](docs/edge-research-log.md) — the full narrative (§1–§7)
+- [results/](results/README.md) — evidence artifacts + exact reproduce commands
+- [docs/hypothesis-proposals-2026-07.md](docs/hypothesis-proposals-2026-07.md) — next-hypothesis pre-registration memo
 
 ## Documentation
+
+**[docs/README.md](docs/README.md) — full documentation index.** Highlights:
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — components, data flow, design principles
 - [CONTRIBUTING.md](CONTRIBUTING.md) — dev workflow, testing, conventions
 - [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) — complete env-var reference
 - [docs/cookbooks.md](docs/cookbooks.md) — add a data provider / broker / feature / agent
+- [docs/backtest.md](docs/backtest.md) — the offline point-in-time backtester
+- [docs/parameter_rationale.md](docs/parameter_rationale.md) — why the live parameters are what they are
 - [docs/pead-data-quality.md](docs/pead-data-quality.md) — PEAD earnings data-quality rules
-- [docs/ml-capture.md](docs/ml-capture.md) — ML data capture (Phase 0): leak-free dataset
-- [docs/ml-phase1.md](docs/ml-phase1.md) — ML Phase 1: offline meta-labeling harness (dataset, walk-forward, trainer)
-- [docs/ml-phase2.md](docs/ml-phase2.md) — ML Phase 2: shadow-mode scoring (model card + pure-numpy live scorer)
+- ML track: [phase-0 brief](docs/ml-phase0-brief.md) · [capture](docs/ml-capture.md) ·
+  [phase 1](docs/ml-phase1.md) · [phase 2](docs/ml-phase2.md)
 - Subsystems: [data](docs/data-layer.md) · [risk](docs/risk-management.md) ·
   [analytics](docs/analytics.md) · [ai](docs/ai-layer.md) · [brokers](docs/brokers.md)
 
