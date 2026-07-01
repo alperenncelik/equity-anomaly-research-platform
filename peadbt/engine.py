@@ -105,6 +105,7 @@ class PEADBacktester:
         notional_pct: Optional[float] = None,
         capital: Optional[float] = None,
         max_positions: Optional[int] = None,
+        max_gross_exposure: Optional[float] = None,
         universe_source: str = "pead_universe.txt",
         universe_size: Optional[int] = None,
     ) -> None:
@@ -124,6 +125,11 @@ class PEADBacktester:
             (settings.backtest_position_notional_pct if notional_pct is None else notional_pct)
         ) * self.capital
         self.max_positions = max_positions  # None = uncapped (base-edge default)
+        # Total marked GROSS exposure cap as a multiple of capital (None = uncapped).
+        # A new entry that would breach it is sized down to the remaining headroom
+        # (skipped if none) — bounds book leverage without look-ahead.
+        mge = settings.pead_max_gross_exposure if max_gross_exposure is None else max_gross_exposure
+        self.max_gross_exposure = float(mge) if mge is not None else None
         self.universe_source = universe_source
         self.universe_size = universe_size
 
@@ -135,8 +141,10 @@ class PEADBacktester:
         px = float(closes[-1])
         return px if np.isfinite(px) and px > 0 else None
 
-    def _open(self, ev: EarningsEvent, side: str, index: int, d, price: float) -> _OpenPosition:
-        q = self.notional / price
+    def _open(
+        self, ev: EarningsEvent, side: str, index: int, d, price: float, notional: float | None = None
+    ) -> _OpenPosition:
+        q = (self.notional if notional is None else notional) / price
         entry_cost = self.cost.fill_cost(q * price, q)
         return _OpenPosition(
             ticker=ev.ticker,
@@ -164,6 +172,7 @@ class PEADBacktester:
             "hold_days": int(held),
             "entry_price": float(pos.entry_price),
             "exit_price": float(pos.last_price),
+            "entry_notional": float(pos.q * pos.entry_price),
             "gross_pnl": float(gross_pnl),
             "cost": float(total_cost),
             "pnl": float(gross_pnl - total_cost),  # NET (consumed by metrics)
@@ -204,8 +213,12 @@ class PEADBacktester:
         realized_net = 0.0
         skip_no_price = 0
         skip_capacity = 0
+        skip_gross_cap = 0
         max_concurrent = 0
         gross_exposure_sum = 0.0
+        cap_dollars = (
+            self.max_gross_exposure * self.capital if self.max_gross_exposure else None
+        )
 
         for i, d in enumerate(dates):
             is_last = i == len(dates) - 1
@@ -237,7 +250,17 @@ class PEADBacktester:
                     if px is None:
                         skip_no_price += 1  # no tradable close → excluded, not guessed
                         continue
-                    open_positions.append(self._open(ev, side, i, d, px))
+                    notional_this = self.notional
+                    if cap_dollars is not None:
+                        # Size the new leg to the book's remaining gross headroom (marked,
+                        # includes same-day fills already appended). No look-ahead.
+                        current_gross = sum(p.gross_notional() for p in open_positions)
+                        headroom = cap_dollars - current_gross
+                        if headroom <= 0:
+                            skip_gross_cap += 1  # book full → no room, skip (not guessed)
+                            continue
+                        notional_this = min(self.notional, headroom)
+                    open_positions.append(self._open(ev, side, i, d, px, notional_this))
 
             # 3) record equity
             unrealized_gross = sum(p.unrealized_gross() for p in open_positions)
@@ -250,7 +273,11 @@ class PEADBacktester:
             max_concurrent = max(max_concurrent, len(open_positions))
             gross_exposure_sum += sum(p.gross_notional() for p in open_positions)
 
-        extra_skips = {"skip_no_price": skip_no_price, "skip_capacity": skip_capacity}
+        extra_skips = {
+            "skip_no_price": skip_no_price,
+            "skip_capacity": skip_capacity,
+            "skip_gross_cap": skip_gross_cap,
+        }
         avg_gross_exposure = gross_exposure_sum / len(res.dates) if res.dates else 0.0
         res.summary = self._summarize(
             res, end, counts, extra_skips, max_concurrent, avg_gross_exposure
@@ -289,6 +316,7 @@ class PEADBacktester:
                 "entry_out_of_range": int(counts.get("skip_out_of_range", 0)),
                 "no_tradable_close": int(extra_skips.get("skip_no_price", 0)),
                 "at_capacity": int(extra_skips.get("skip_capacity", 0)),
+                "gross_cap_full": int(extra_skips.get("skip_gross_cap", 0)),
             },
             "max_concurrent_positions": int(max_concurrent),
             "avg_gross_exposure_pct": (
@@ -319,6 +347,7 @@ class PEADBacktester:
                 "hold_days": int(self.hold_days),
                 "notional_pct": float(self.notional / self.capital) if self.capital else None,
                 "max_positions": self.max_positions,
+                "max_gross_exposure": self.max_gross_exposure,
                 "max_abs_surprise": float(self.s.pead_max_abs_surprise),
             },
             "universe_source": self.universe_source,
@@ -341,6 +370,13 @@ class PEADBacktester:
                 ),
                 f"Holding horizon: {self.hold_days} trading days, exit at close "
                 "(or end_of_backtest flush on the final day).",
+                (
+                    f"Gross exposure capped at {self.max_gross_exposure:.2g}x capital "
+                    "(marginal entries sized to headroom, else skipped) — bounds book "
+                    "leverage / drawdown."
+                    if self.max_gross_exposure is not None
+                    else "Gross exposure UNCAPPED (set pead_max_gross_exposure to bound it)."
+                ),
             ],
         }
 

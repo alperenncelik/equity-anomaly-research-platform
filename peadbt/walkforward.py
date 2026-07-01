@@ -261,6 +261,7 @@ class PEADWalkForward:
         notional_pct: Optional[float] = None,
         capital: Optional[float] = None,
         max_positions: Optional[int] = None,
+        max_gross_exposure: Optional[float] = None,
         universe_source: str = "pead_universe.txt",
         universe_size: Optional[int] = None,
     ) -> None:
@@ -277,6 +278,9 @@ class PEADWalkForward:
         )
         self.capital = float(settings.backtest_initial_capital if capital is None else capital)
         self.max_positions = max_positions
+        self.max_gross_exposure = (
+            settings.pead_max_gross_exposure if max_gross_exposure is None else max_gross_exposure
+        )
         self.universe_source = universe_source
         self.universe_size = universe_size
         self.dates: list[date] = []
@@ -296,6 +300,7 @@ class PEADWalkForward:
             notional_pct=self.notional_pct,
             capital=self.capital,
             max_positions=self.max_positions,
+            max_gross_exposure=self.max_gross_exposure,
             universe_source=self.universe_source,
             universe_size=self.universe_size,
         )
@@ -519,16 +524,26 @@ class PEADWalkForward:
         if not dates or self.capital <= 0:
             return {"avg_net_exposure_pct": None, "avg_gross_exposure_pct": None}
         day_dates = dates[1:] if len(dates) > 1 else dates  # drop the capital-seed date
-        gross_days = 0
-        net_days = 0
+        # Sum each live position's ACTUAL entry notional (÷capital) so a downsized /
+        # gross-capped book reports true exposure. Falls back to notional_pct for any
+        # trip lacking entry_notional (uncapped run → notional_pct exactly, unchanged).
+        cap = self.capital
+        gross_frac = 0.0
+        net_frac = 0.0
         for d in day_dates:
-            live = [t for t in trips if t["entry_date"] <= d <= t["exit_date"]]
-            gross_days += len(live)
-            net_days += sum(1 if t["side"] == "long" else -1 for t in live)
+            for t in trips:
+                if t["entry_date"] <= d <= t["exit_date"]:
+                    frac = (
+                        float(t["entry_notional"]) / cap
+                        if t.get("entry_notional") is not None and cap
+                        else self.notional_pct
+                    )
+                    gross_frac += frac
+                    net_frac += frac if t["side"] == "long" else -frac
         n = len(day_dates)
         return {
-            "avg_gross_exposure_pct": float(gross_days / n * self.notional_pct) if n else None,
-            "avg_net_exposure_pct": float(net_days / n * self.notional_pct) if n else None,
+            "avg_gross_exposure_pct": float(gross_frac / n) if n else None,
+            "avg_net_exposure_pct": float(net_frac / n) if n else None,
         }
 
     def _turnover(self, n_days: int, n_trades: int) -> dict:

@@ -107,6 +107,14 @@ class Settings(BaseSettings):
     # raise it to test whether a bigger-surprise subset drifts harder. Not read by
     # the live strategy (which uses its own SURPRISE_THRESHOLD on a blended signal).
     pead_surprise_threshold: float = 0.0
+    # OFFLINE proof-of-edge (peadbt/) risk control: cap TOTAL marked GROSS exposure
+    # of the overlapping book to this multiple of capital (e.g. 1.5 = 150%). When a
+    # new entry would breach the cap it is SIZED DOWN to the remaining headroom (and
+    # skipped if none remains) — no look-ahead, uses only the current book. None =
+    # UNCAPPED (the base-edge default; a large universe then floats to huge leverage,
+    # which is exactly what this bounds). Scale-like: caps drawdown magnitude while
+    # leaving the risk-adjusted edge (Sharpe/PF/hit-rate) essentially intact.
+    pead_max_gross_exposure: float | None = None
 
     # ── macro regime ──────────────────────────────────────────────────────────
     # Growth signal for the regime overlay. ISM/NAPM PMI series were removed from

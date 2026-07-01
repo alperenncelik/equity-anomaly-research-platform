@@ -224,6 +224,13 @@ def main() -> None:
     ap.add_argument("--capital", type=float, default=None, help="initial capital (USD)")
     ap.add_argument("--notional-pct", type=float, default=None, help="notional per event (× capital)")
     ap.add_argument("--max-positions", type=int, default=None, help="cap concurrent positions")
+    ap.add_argument(
+        "--max-gross-exposure",
+        type=float,
+        default=None,
+        help="cap total marked gross exposure to N× capital (e.g. 1.5); marginal entries "
+        "sized to headroom, else skipped. None = uncapped.",
+    )
     ap.add_argument("--slippage-bps", type=float, default=None)
     ap.add_argument("--commission-bps", type=float, default=None)
     ap.add_argument("--benchmark", default="SPY")
@@ -282,6 +289,7 @@ def main() -> None:
         notional_pct=args.notional_pct,
         capital=args.capital,
         max_positions=args.max_positions,
+        max_gross_exposure=args.max_gross_exposure,
         universe_source=os.path.basename(args.universe_file),
         universe_size=len(tickers),
     )

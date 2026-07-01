@@ -210,6 +210,78 @@ def test_short_profits_on_downdrift():
     check("short net < gross", rt["pnl"] < rt["gross_pnl"])
 
 
+def test_gross_exposure_cap_sizes_down_and_skips():
+    # Three AMC beats all reporting 01-03 → all enter at 01-04 close (=100), flat after.
+    # capital 100k, notional_pct 0.10 → each FULL leg = $10k; cap gross at 0.15× = $15k.
+    #   AAA opens full ($10k) → book gross 10k;
+    #   BBB sized to remaining headroom ($5k) → book gross exactly at the $15k cap;
+    #   CCC has no headroom left → SKIPPED (counted, not fabricated).
+    def ev(tk):
+        return EarningsEvent(tk, date(2023, 1, 3), before_market=False, timing_known=True,
+                             actual_eps=1.10, consensus_eps=1.00, surprise=0.10)
+
+    flat = {
+        date(2023, 1, 2): 100.0, date(2023, 1, 3): 100.0, date(2023, 1, 4): 100.0,
+        date(2023, 1, 5): 100.0, date(2023, 1, 6): 100.0,
+        date(2023, 1, 9): 100.0, date(2023, 1, 10): 100.0,
+    }
+    start, end = "2023-01-02", "2023-01-10"
+    dates = business_days(start, end)
+    md = _FakePrices({"AAA": flat, "BBB": flat, "CCC": flat, "SPY": _flat_spy(dates)})
+    bt = PEADBacktester(
+        market_data=md,
+        settings=_settings(hold_days=2),
+        events=[ev("AAA"), ev("BBB"), ev("CCC")],
+        cost_model=CostModel(0.0, 0.0, 0.0, 0.0),
+        hold_days=2,
+        max_gross_exposure=0.15,
+        universe_size=3,
+    )
+    res = bt.run(start, end)
+    trips = {t["ticker"]: t for t in res.round_trips}
+    check("AAA full notional 10k", abs(trips["AAA"]["entry_notional"] - 10_000.0) < 1e-6,
+          str(trips.get("AAA", {}).get("entry_notional")))
+    check("BBB sized to headroom 5k", abs(trips["BBB"]["entry_notional"] - 5_000.0) < 1e-6,
+          str(trips.get("BBB", {}).get("entry_notional")))
+    check("CCC skipped (no headroom)", "CCC" not in trips, str(list(trips)))
+    check("one gross-cap skip", res.summary["skipped"]["gross_cap_full"] == 1,
+          str(res.summary["skipped"]["gross_cap_full"]))
+    tot = trips["AAA"]["entry_notional"] + trips["BBB"]["entry_notional"]
+    check("book gross == cap 15k", abs(tot - 15_000.0) < 1e-6, str(tot))
+
+
+def test_uncapped_default_opens_full_notional():
+    # Same two simultaneous events but NO cap → both open at full $10k (regression:
+    # default behavior unchanged; entry_notional == notional_pct × capital).
+    def ev(tk):
+        return EarningsEvent(tk, date(2023, 1, 3), before_market=False, timing_known=True,
+                             actual_eps=1.10, consensus_eps=1.00, surprise=0.10)
+
+    flat = {
+        date(2023, 1, 2): 100.0, date(2023, 1, 3): 100.0, date(2023, 1, 4): 100.0,
+        date(2023, 1, 5): 100.0, date(2023, 1, 6): 100.0,
+        date(2023, 1, 9): 100.0, date(2023, 1, 10): 100.0,
+    }
+    start, end = "2023-01-02", "2023-01-10"
+    dates = business_days(start, end)
+    md = _FakePrices({"AAA": flat, "BBB": flat, "SPY": _flat_spy(dates)})
+    bt = PEADBacktester(
+        market_data=md,
+        settings=_settings(hold_days=2),
+        events=[ev("AAA"), ev("BBB")],
+        cost_model=CostModel(0.0, 0.0, 0.0, 0.0),
+        hold_days=2,
+        universe_size=2,
+    )
+    res = bt.run(start, end)
+    check("both legs opened", len(res.round_trips) == 2, str(len(res.round_trips)))
+    for t in res.round_trips:
+        check(f"{t['ticker']} full 10k", abs(t["entry_notional"] - 10_000.0) < 1e-6,
+              str(t["entry_notional"]))
+    check("no gross-cap skips", res.summary["skipped"]["gross_cap_full"] == 0,
+          str(res.summary["skipped"]["gross_cap_full"]))
+
+
 # ── (e) end-of-backtest flush ─────────────────────────────────────────────────
 
 
