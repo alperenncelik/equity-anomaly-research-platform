@@ -163,6 +163,28 @@ class Settings(BaseSettings):
     # Safety cap so a non-reverting spread can't be held forever (trading days).
     backtest_max_hold_days: int = 60
 
+    # ── statistical-arbitrage backtest (OFFLINE / dev-only — PCA residual reversal)
+    # PHASE 0 proof-of-edge for an Avellaneda-Lee (2010) style residual-reversal
+    # book. Like backtest_*, these knobs live here so a run is reproducible from
+    # config; the scheduler never imports the statarb/ package. Costs reuse the
+    # backtest_* CostModel fields (commission/slippage bps); sizing is Phase-0
+    # simple (equal-weight, dollar-neutral) — no optimizer yet.
+    statarb_initial_capital: float = 100000.0
+    # Trailing window (trading days) of the cross-section used at each rebalance to
+    # fit the PCA factors + per-stock residuals. ~1y is the Avellaneda-Lee default.
+    statarb_lookback_days: int = 252
+    # Number of principal components kept as risk factors; the rest is idiosyncratic
+    # residual we trade. 15 ≈ the AL "market + sectors" factor count.
+    statarb_n_factors: int = 15
+    # s-score entry/exit thresholds (standardized OU residual). Open a MEAN-REVERSION
+    # bet when |s| exceeds s_open (short if s>+s_open, long if s<-s_open); close once
+    # the residual has reverted to |s| < s_close. AL use ~1.25 open / ~0.5 close.
+    statarb_s_open: float = 1.25
+    statarb_s_close: float = 0.50
+    # Gross leverage cap: sum of |target weights| = gross_leverage (× capital). The
+    # book is scaled DOLLAR-NEUTRAL within this cap (sum longs = sum shorts).
+    statarb_gross_leverage: float = 1.0
+
     # ── ai feature flags (providers stay inert without a real backend) ────────
     feature_sentiment_enabled: bool = False
     feature_options_enabled: bool = False
@@ -220,6 +242,10 @@ class Settings(BaseSettings):
     @property
     def backtest(self) -> dict:
         return {k: v for k, v in self.model_dump().items() if k.startswith("backtest_")}
+
+    @property
+    def statarb(self) -> dict:
+        return {k: v for k, v in self.model_dump().items() if k.startswith("statarb_")}
 
 
 # ── documented singleton ────────────────────────────────────────────────────────
