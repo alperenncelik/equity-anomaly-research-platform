@@ -107,6 +107,63 @@ class EODHDClient:
         log.info("[eodhd] returned %d US earnings rows", len(earnings))
         return earnings
 
+    def get_earnings_history(self, symbol: str, from_date: str, to_date: str) -> list[dict]:
+        """HISTORICAL earnings for a SINGLE symbol over [from_date, to_date] via the
+        EODHD calendar/earnings endpoint's `symbols` filter.
+
+        Additive OFFLINE-audit helper (scripts/audit_pead_feasibility.py); the LIVE
+        PEAD path still uses get_earnings_calendar(). Same EPS normalization, PLUS
+        the fields a point-in-time audit needs: the announcement `report_date`, the
+        fiscal-period `period_date`, and the before/after-market `timing`. Revenue
+        actual/estimate are passed through when the plan/feed provides them (None
+        otherwise — the $59.99 calendar feed is EPS-only). Returns [] on any error.
+        """
+        if not self.api_key:
+            log.warning("[eodhd] EODHD_API_KEY not set — returning no earnings history")
+            return []
+
+        sym = symbol if "." in symbol else f"{symbol}.US"
+        url = (
+            f"{self.base_url}/calendar/earnings"
+            f"?from={from_date}&to={to_date}"
+            f"&symbols={sym}&api_token={self.api_key}&fmt=json"
+        )
+        try:
+            resp = self._session.get(url, timeout=self.timeout)
+            resp.raise_for_status()
+            raw = resp.json().get("earnings", [])
+        except requests.exceptions.HTTPError as e:
+            status = getattr(e.response, "status_code", "?")
+            body = e.response.text[:200] if e.response is not None else ""
+            log.error("[eodhd] earnings-history HTTP %s for %s: %s", status, sym, body)
+            return []
+        except requests.exceptions.RequestException as e:
+            log.error("[eodhd] earnings-history request failed for %s: %s", sym, e)
+            return []
+        except ValueError as e:
+            log.error("[eodhd] earnings-history non-JSON for %s: %s", sym, e)
+            return []
+
+        out: list[dict] = []
+        for row in raw:
+            code = str(row.get("code", ""))
+            out.append(
+                {
+                    "ticker": code.replace(".US", ""),
+                    "report_date": row.get("report_date"),  # announcement date
+                    "period_date": row.get("date"),  # fiscal-period end
+                    "timing": row.get("before_after_market"),  # BeforeMarket/AfterMarket/None
+                    "actual_eps": _safe_float(row.get("actual")),
+                    "consensus_eps": _safe_float(row.get("estimate")),
+                    "revenue_actual": _safe_float(row.get("revenue_actual")),
+                    "revenue_estimate": _safe_float(row.get("revenue_estimate")),
+                }
+            )
+        log.info(
+            "[eodhd] %s: %d historical earnings rows %s..%s", sym, len(out), from_date, to_date
+        )
+        return out
+
     def get_fundamentals(self, ticker: str) -> dict:
         """
         Fetch a small normalized slice of EODHD fundamentals for a ticker:
