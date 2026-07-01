@@ -320,3 +320,73 @@ HTB list; capacity unmeasured; small extreme-bucket sample.
 _Updated program summary: Pairs → NO EDGE · Stat-arb → NO-GO · PEAD long → bull beta
 (NO-GO net of market) · **PEAD short (market-neutral) → GO, borrow-robust to ≥750 bps and
 not reliant on un-borrowable names**; open risk = capacity (no ADV feed) + single regime._
+
+---
+
+## 6. Regime robustness (of the §4 market-neutral short book) → **RED FLAG: not regime-robust**
+
+**Concern.** §4's GO was measured almost entirely in a bull: the walk-forward OOS begins
+2022-12-21 (train 252 → the Jan–Oct 2022 bear leg, S&P ~−19% / Nasdaq ~−33%, sits in the
+initial IS window and can never be an OOS day). So the question this closes: does the
+hedged alpha HOLD OUTSIDE the bull, or was it merely *revealed by hedging within* a bull?
+
+**Method (honest scope).** Because the WF OOS structurally excludes 2022, this conditions
+the **FULL-PERIOD IN-SAMPLE** book — short-only + SPY hedge, hold 40, threshold 0 (both
+pre-declared, nothing fitted → full-sample is not overfit; it is exactly what the
+deployable strategy trades each day), 50 bps borrow. The §4 WF GO verdict is **untouched**;
+this is a regime DIAGNOSTIC, not a re-verdict. Bars per bucket are a sanity check only —
+small sub-samples, not moved goalposts. Vol is a labelled REALIZED-vol proxy (no VIX feed).
+
+Including 2022 already drops the full-sample net Sharpe to **0.67** (vs §4's OOS 1.32) —
+because the book **lost money in the bear**:
+
+| bucket (hedged, net-of-market, net 50 bps) | n days | mean bps/d | net Sharpe | PF | verdict* |
+|---|---|---|---|---|---|
+| **CALENDAR — 2022 bear** | 259 | **−3.31** | **−1.58** | 0.76 | fail |
+| CALENDAR — 2023-2026 bull | 912 | +2.84 | 1.28 | 1.26 | (sanity: pass-ish) |
+| **SPY below 200-day MA** (downtrend) | 266 | **−1.42** | **−0.58** | 0.90 | fail |
+| SPY above 200-day MA (uptrend) | 831 | +3.15 | 1.51 | 1.31 | pass |
+| high realized-vol (proxy, median split @ 13% ann) | 586 | +0.85 | 0.37 | 1.07 | weak |
+| low realized-vol | 585 | +2.11 | 1.00 | 1.20 | pass |
+| SPY in drawdown (>10% off 252-peak) | 277 | +1.12 | 0.48 | 1.09 | weak |
+| SPY normal | 894 | +1.59 | 0.74 | 1.14 | pass |
+
+\* per-bucket sanity check vs the pre-registered bars; small samples — do not over-read.
+
+**The read is negative and must be stated plainly.** The hedged short "alpha" is **not
+regime-agnostic**: it was **negative in the 2022 bear (Sharpe −1.58) and negative when SPY
+is below its 200-day MA (Sharpe −0.58)** — i.e., it *lost money in the one real bear /
+downtrend in the sample.* It is only marginally positive in the high-vol and drawdown
+buckets (Sharpe 0.37 / 0.48), and those buckets are dominated by 2023–2026 stress episodes
+(SVB Mar-2023, Aug-2024, 2025 selloffs) that behaved unlike the sustained 2022 bear. The
+strong numbers live in the up-trend / low-vol / bull buckets.
+
+**Economic reading (plausible).** In a sustained bear, beaten-down negative-surprise names
+tend to be relatively resilient / squeeze (they have already de-rated), while the long-SPY
+hedge falls — so the market-adjusted short drift **reverses sign**. That is exactly the
+regime dependence the calendar + 200-MA splits show. It is economically sensible, not a
+fluke.
+
+**Verdict: NOT regime-robust — the §4 edge is substantially a BULL / UP-TREND phenomenon.**
+The §4 walk-forward GO stands as recorded, but it was measured on an OOS window (2022-12
+onward) that is almost entirely bull; the only real bear in the sample (2022) reverses the
+edge to a loss. The earlier framing ("revealed by hedging within a bull") is the more
+accurate one.
+
+**Caveats (both directions).** This rests on a **single bear leg (2022, n=259 days)** — one
+episode, not a distribution, so "the edge reverses in bears" is a strong flag but not a law.
+Full-period in-sample (no OOS purity for the bear); realized-vol proxy, not VIX; sub-samples
+small.
+
+**Implication / next.** Do not treat the short PEAD book as a standalone market-neutral edge
+for deployment as-is — it needs either (a) a trend/regime filter (e.g. stand down when SPY <
+200-MA, where it bleeds), which would have to be validated OOS and pre-registered, or (b)
+acceptance that it is a bull-conditional overlay, not an all-weather alpha. A second
+independent bear (out-of-sample) is the real test and does not exist in this data.
+
+_Final program summary: Pairs → NO EDGE · Stat-arb → NO-GO · PEAD long → bull beta (NO-GO
+net of market) · PEAD short (market-neutral) → GO in the §4 bull-window OOS and borrow-robust
+(§5), but **§6 shows it is NOT regime-robust — it lost money in the 2022 bear / SPY
+down-trends and is substantially bull-conditional.** No all-weather, deployable market-neutral
+edge has been established; the short book is a bull-conditional candidate at best, pending a
+pre-registered regime filter validated OOS and a real second bear._
