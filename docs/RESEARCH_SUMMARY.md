@@ -1,6 +1,6 @@
 # Edge research — executive summary
 
-One-page verdict on a four-strategy systematic-edge search (2022-01-01 → 2026-06-30,
+One-page verdict on a six-strategy systematic-edge search (2022-01-01 → 2026-06-30,
 ~455 US large-caps). Full narrative + evidence: [`edge-research-log.md`](edge-research-log.md);
 every number traces to a committed JSON in [`../results/`](../results/).
 
@@ -12,11 +12,18 @@ every number traces to a committed JSON in [`../results/`](../results/).
 | **Stat-arb** — PCA residual reversal, dollar-neutral | + gross Sharpe > 0.5 · maxDD ≤ 15% | walk-forward **net −0.99 / gross −0.72** Sharpe, 42% positive windows (IS folds collapsed OOS) | **NO-GO** (overfit) |
 | **PEAD long** — signed EPS-surprise drift, diversified WF | + **must survive net of market** | unhedged **GO (Sharpe 1.14)** → hedged **−0.56** (+42% → −15%) | **NO-GO net of market** (bull beta) |
 | **PEAD short** — negative-surprise names, SPY-hedged | + must survive net of market | bull-window OOS **GO (Sharpe 1.32)**, borrow-robust to ≥750 bps; but **−1.58 Sharpe in the 2022 bear**, filter salvage rejected | **GO but bull-conditional** — not all-weather |
+| **BAB (H1)** -- sector-neutral, ex-ante beta-neutral low-beta | Sharpe > 0.3, PF > 1.05, %pos > 60, maxDD <= 15%, aligned \|beta\| < 0.15, regime gate | walk-forward **Sharpe -0.59**, PF 0.90, maxDD 32%, **beta leaked -0.28 short-market every fold** (the "hedge" failed ex-post); no gross alpha underneath | **NO-GO** (all five bars fail) |
+| **Residual momentum (H2)** -- sector- + market-residualized 12-2/6-1, dollar-neutral | same bars + worst OOS month > -8% tripwire | walk-forward **Sharpe 0.23**, PF 1.03, maxDD 17.4% (3/6 bars fail; %pos 71%, beta -0.13 and tripwire pass); **raw-momentum control matched the residual book** -- the idiosyncratic thesis unsupported; no cost headroom (300 bps borrow -> 0.03) | **NO-GO** (positive but sub-bar) |
 
-**Bottom line: no validated all-weather deployable edge.** The only survivor net of market
-(the short-hedged PEAD book) is real but **bull-conditional** and cannot be OOS-validated in
-this sample (the walk-forward OOS contains no bear). The disciplined next step is a **new
-pre-registered hypothesis**, walk-forward from scratch — not more tuning of the short book.
+**Bottom line: no validated all-weather deployable edge -- six families tested, zero
+survivors.** The only survivor net of market (the short-hedged PEAD book) is real but
+**bull-conditional** and cannot be OOS-validated in this sample (the walk-forward OOS
+contains no bear). Both July-2026 committee hypotheses (H1 BAB, H2 residual momentum) ran
+fully pre-registered -- window fixed by a committed Polygon-depth probe (plan serves 2022+
+only), bars in `params.py` before any run, stopping rules honored (no sweeps, no re-runs)
+-- and both are honest NO-GOs. The remaining directions all need data the platform lacks
+(a second bear of history, point-in-time fundamentals, or volume/ADV), so the next step
+is a **data-capability decision, not another closes-only hypothesis.**
 
 ## Three findings worth remembering
 
