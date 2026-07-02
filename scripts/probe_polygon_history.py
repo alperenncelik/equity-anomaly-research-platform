@@ -41,6 +41,7 @@ def probe_ticker(client: PolygonClient, ticker: str) -> dict:
     returns data, then the first bar inside it)."""
     import requests
 
+    denied_years: list[int] = []
     for year in YEARS_BACK:
         start, end = f"{year}-01-01", f"{year}-06-30"
         url = (
@@ -49,6 +50,12 @@ def probe_ticker(client: PolygonClient, ticker: str) -> dict:
         )
         try:
             resp = requests.get(url, timeout=client.timeout)
+            # A 403 NOT_AUTHORIZED on an old window means "outside the plan's
+            # entitlement", not a dead key: keep stepping forward to find the
+            # first year the plan actually serves.
+            if resp.status_code == 403:
+                denied_years.append(year)
+                continue
             resp.raise_for_status()
             results = resp.json().get("results") or []
         except Exception as e:  # report, never guess
@@ -60,7 +67,15 @@ def probe_ticker(client: PolygonClient, ticker: str) -> dict:
                 if first_ms
                 else None
             )
-            return {"ticker": ticker, "earliest_confirmed_bar": first, "probe_window": start}
+            row = {"ticker": ticker, "earliest_confirmed_bar": first, "probe_window": start}
+            if denied_years:
+                row["plan_denied_through_year"] = max(denied_years)
+            return row
+    if denied_years and len(denied_years) == len(YEARS_BACK):
+        return {
+            "ticker": ticker,
+            "error": "403 NOT_AUTHORIZED on every probed window (dead key or no entitlement)",
+        }
     return {"ticker": ticker, "earliest_confirmed_bar": None, "note": "no data in any window"}
 
 
