@@ -23,7 +23,6 @@ from lowbeta.signal import shrunk_betas
 from lowbeta.walkforward import evaluate_verdict, regime_gate
 from statarb.data_panel import Panel
 
-
 # ── synthetic panel helpers ───────────────────────────────────────────────────
 
 

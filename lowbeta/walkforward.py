@@ -22,8 +22,6 @@ import logging
 from dataclasses import asdict, dataclass, field
 from datetime import date
 
-import numpy as np
-
 from analytics import metrics as M
 from backtest.costs import CostModel
 from lowbeta.engine import LowBetaBacktester, LowBetaResult, _aligned_beta
