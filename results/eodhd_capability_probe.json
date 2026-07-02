@@ -1,0 +1,183 @@
+{
+ "probed_at": "2026-07-02T21:04:15.196628+00:00",
+ "plan": {
+  "status": 200,
+  "subscriptionType": "monthly",
+  "subscriptionMode": "paid",
+  "dailyRateLimit": 100000,
+  "apiRequests": 4741
+ },
+ "eod": [
+  {
+   "symbol": "AAPL.US",
+   "window": [
+    "2016-01-01",
+    "2016-12-31"
+   ],
+   "status": 200,
+   "n_rows": 252,
+   "first_date": "2016-01-04",
+   "last_date": "2016-12-30",
+   "fields": [
+    "adjusted_close",
+    "close",
+    "date",
+    "high",
+    "low",
+    "open",
+    "volume"
+   ],
+   "expected_fields_present": {
+    "date": true,
+    "open": true,
+    "high": true,
+    "low": true,
+    "close": true,
+    "adjusted_close": true,
+    "volume": true
+   },
+   "sample_first_row": {
+    "date": "2016-01-04",
+    "open": 102.61,
+    "high": 105.37,
+    "low": 102,
+    "close": 105.35,
+    "adjusted_close": 23.7091,
+    "volume": 270597600
+   }
+  },
+  {
+   "symbol": "AAPL.US",
+   "window": [
+    "1995-01-01",
+    "1995-12-31"
+   ],
+   "status": 200,
+   "n_rows": 252,
+   "first_date": "1995-01-03",
+   "last_date": "1995-12-29",
+   "fields": [
+    "adjusted_close",
+    "close",
+    "date",
+    "high",
+    "low",
+    "open",
+    "volume"
+   ],
+   "expected_fields_present": {
+    "date": true,
+    "open": true,
+    "high": true,
+    "low": true,
+    "close": true,
+    "adjusted_close": true,
+    "volume": true
+   },
+   "sample_first_row": {
+    "date": "1995-01-03",
+    "open": 38.8752,
+    "high": 38.8752,
+    "low": 37.8784,
+    "close": 38.3712,
+    "adjusted_close": 0.2839,
+    "volume": 103868800
+   }
+  },
+  {
+   "symbol": "BBBY.US",
+   "window": [
+    "2022-01-01",
+    "2023-12-31"
+   ],
+   "status": 200,
+   "n_rows": 501,
+   "first_date": "2022-01-03",
+   "last_date": "2023-12-29",
+   "fields": [
+    "adjusted_close",
+    "close",
+    "date",
+    "high",
+    "low",
+    "open",
+    "volume"
+   ],
+   "expected_fields_present": {
+    "date": true,
+    "open": true,
+    "high": true,
+    "low": true,
+    "close": true,
+    "adjusted_close": true,
+    "volume": true
+   },
+   "sample_first_row": {
+    "date": "2022-01-03",
+    "open": 60.07,
+    "high": 60.33,
+    "low": 57.88,
+    "close": 59.95,
+    "adjusted_close": 59.95,
+    "volume": 1401700
+   }
+  }
+ ],
+ "earnings_history": [
+  {
+   "symbol": "AAPL.US",
+   "window": [
+    "2016-01-01",
+    "2017-12-31"
+   ],
+   "status": 200,
+   "n_rows": 8,
+   "field_nonnull_counts": {
+    "actual": 8,
+    "estimate": 8,
+    "report_date": 8,
+    "before_after_market": 8,
+    "date": 8,
+    "code": 8
+   },
+   "fields_seen": [
+    "actual",
+    "before_after_market",
+    "code",
+    "currency",
+    "date",
+    "difference",
+    "estimate",
+    "percent",
+    "report_date"
+   ],
+   "sample_first_row": {
+    "code": "AAPL.US",
+    "report_date": "2016-01-26",
+    "date": "2015-12-31",
+    "before_after_market": "AfterMarket",
+    "currency": "USD",
+    "actual": 0.82,
+    "estimate": 0.8075,
+    "difference": 0.0125,
+    "percent": 1.548
+   },
+   "sample_last_row": {
+    "code": "AAPL.US",
+    "report_date": "2017-11-02",
+    "date": "2017-09-30",
+    "before_after_market": "AfterMarket",
+    "currency": "USD",
+    "actual": 0.5175,
+    "estimate": 0.4675,
+    "difference": 0.05,
+    "percent": 10.6952
+   }
+  }
+ ],
+ "notes": [
+  "status 200 + rows -> entitled; 402/403 -> not in plan; 401 -> bad token",
+  "BBBY delisted 2023-05; a last_date near it confirms delisted coverage",
+  "no fabrication: errors and empty windows reported as-is"
+ ]
+}
