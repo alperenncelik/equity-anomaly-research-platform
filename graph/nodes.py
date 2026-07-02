@@ -254,7 +254,7 @@ def execute_node(state: HedgeFundState) -> dict:
 
     from agents.compliance_agent import pre_trade_check
     from connectors.brokers import get_broker
-    from connectors.telegram_connector import send_execution_report_sync
+    from control.channel import send_report_sync
 
     log.info("[execute_node] Starting order execution")
 
@@ -336,7 +336,7 @@ def execute_node(state: HedgeFundState) -> dict:
         log.warning("[execute_node] ML observation capture failed (non-fatal): %s", e)
 
     report = _build_report(orders, fills, state)
-    send_execution_report_sync(report)
+    send_report_sync(report)
 
     log.info("[execute_node] Submitted %d orders | %s", len(orders), report[:120])
     return {"orders": orders, "execution_report": report}

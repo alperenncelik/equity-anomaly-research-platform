@@ -255,32 +255,39 @@ def test_callback_exec_resume_error_alerts(monkeypatch):
     assert any("Execution error" in t for t in sent)
 
 
+class _RecorderChannel:
+    """Minimal control channel that records outbound notify/present_approval (scheduler
+    now sends through get_control_channel())."""
+
+    def __init__(self):
+        self.notifications: list[str] = []
+        self.approvals: list = []
+
+    async def notify(self, text):
+        self.notifications.append(text)
+
+    async def present_approval(self, run_summary, positions, selected=None):
+        self.approvals.append((run_summary, positions))
+
+
 def test_job_premarket_risk_fail_sends_warning_not_ui(monkeypatch):
     # Risk aborted → premarket must send the risk-fail warning, NOT the approval UI.
+    import control.channel as cc
     import scheduler
 
     snap = FakeSnapshot({"risk_check": {"violations": ["Gross 160% exceeds limit 150%"]}}, ())
     monkeypatch.setattr(scheduler, "GRAPH", FakeGraph(snap))
-
-    sent = []
-    ui_calls = {"n": 0}
-
-    async def fake_send(text):
-        sent.append(text)
-
-    async def fake_ui(**kw):
-        ui_calls["n"] += 1
-
-    monkeypatch.setattr(scheduler, "send_message", fake_send)
-    monkeypatch.setattr(scheduler, "send_briefing_with_approval", fake_ui)
+    rec = _RecorderChannel()
+    cc.set_control_channel(rec)
 
     asyncio.run(scheduler.job_premarket())
-    assert any("Risk FAILED" in t and "Gross 160%" in t for t in sent)
-    assert ui_calls["n"] == 0  # approval UI suppressed
+    assert any("Risk FAILED" in t and "Gross 160%" in t for t in rec.notifications)
+    assert rec.approvals == []  # approval UI suppressed
 
 
 def test_job_premarket_paused_sends_ui(monkeypatch):
     # Genuinely paused at human_gate → send the approval UI, no risk-fail warning.
+    import control.channel as cc
     import scheduler
 
     snap = FakeSnapshot(
@@ -288,19 +295,9 @@ def test_job_premarket_paused_sends_ui(monkeypatch):
         ("human_gate_node",),
     )
     monkeypatch.setattr(scheduler, "GRAPH", FakeGraph(snap))
-
-    sent = []
-    ui_calls = {"n": 0}
-
-    async def fake_send(text):
-        sent.append(text)
-
-    async def fake_ui(**kw):
-        ui_calls["n"] += 1
-
-    monkeypatch.setattr(scheduler, "send_message", fake_send)
-    monkeypatch.setattr(scheduler, "send_briefing_with_approval", fake_ui)
+    rec = _RecorderChannel()
+    cc.set_control_channel(rec)
 
     asyncio.run(scheduler.job_premarket())
-    assert ui_calls["n"] == 1
-    assert not any("Risk FAILED" in t for t in sent)
+    assert len(rec.approvals) == 1
+    assert not any("Risk FAILED" in t for t in rec.notifications)

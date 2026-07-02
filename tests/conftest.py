@@ -57,3 +57,13 @@ def _reset_alerts():
 
     _al.set_alert_sender(None)
     _al.reset_alert_dedupe()
+
+
+@pytest.fixture(autouse=True)
+def _reset_control_channel():
+    """The control channel is a documented singleton; reset it after each test so an
+    injected fake channel never leaks and the next test rebuilds the default."""
+    yield
+    import control.channel as _ch
+
+    _ch.reset_control_channel()

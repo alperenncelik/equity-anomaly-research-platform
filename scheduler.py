@@ -45,8 +45,8 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from connectors.brokers import get_broker
-from connectors.telegram_connector import send_briefing_with_approval, send_message
 from control.alerts import notify_alert
+from control.channel import get_control_channel
 from control.store import record_heartbeat
 from control.switch import is_active
 from graph.pipeline import get_graph
@@ -162,7 +162,7 @@ async def job_premarket():
         snapshot = await GRAPH.aget_state(config)
         state = (snapshot.values if snapshot else None) or {}
         if not state:
-            await send_message("⚠️ 08:30 job: no checkpoint found — did 06:00 pipeline run?")
+            await get_control_channel().notify("⚠️ 08:30 job: no checkpoint found — did 06:00 pipeline run?")
             return
 
         # Defect B: only send the approval UI if the graph is genuinely paused at
@@ -172,21 +172,23 @@ async def job_premarket():
         if not snapshot.next:
             violations = (state.get("risk_check") or {}).get("violations") or []
             reasons = "; ".join(violations) if violations else "see logs"
-            await send_message(f"⚠️ Risk FAILED — no trades today. Reason(s): {reasons}")
+            await get_control_channel().notify(f"⚠️ Risk FAILED — no trades today. Reason(s): {reasons}")
             log.warning("=== 08:30: risk aborted — approval UI suppressed ===")
             return
 
-        await send_briefing_with_approval(
-            briefing=state.get("briefing", ""),
-            risk_check=state.get("risk_check", {}),
-            portfolio_signals=state.get("portfolio_signals", []),
-            macro_regime=state.get("macro_regime", {}),
-            thread_id=_thread_id(),
+        await get_control_channel().present_approval(
+            {
+                "briefing": state.get("briefing", ""),
+                "risk_check": state.get("risk_check", {}),
+                "macro_regime": state.get("macro_regime", {}),
+                "thread_id": _thread_id(),
+            },
+            state.get("portfolio_signals", []),
         )
         log.info("=== 08:30 approval request sent to Telegram ===")
     except Exception as e:
         log.error("08:30 job error: %s", e, exc_info=True)
-        await send_message(f"⚠️ Pre-market job ERROR: {e}")
+        await get_control_channel().notify(f"⚠️ Pre-market job ERROR: {e}")
 
 
 # ── Fill reconciliation ──────────────────────────────────────────────────────
@@ -222,7 +224,7 @@ async def job_midday():
     for p in positions:
         pnl = float(p.unrealized_pl)
         lines.append(f"  {p.symbol}: ${float(p.market_value):,.0f} | P&L ${pnl:+,.0f}")
-    await send_message("\n".join(lines))
+    await get_control_channel().notify("\n".join(lines))
 
 
 # ── Job: 15:30 — Closing prep ────────────────────────────────────────────────
@@ -233,7 +235,7 @@ async def job_closing():
     broker = get_broker()
     positions = broker.get_positions()
     total_pnl = sum(float(p.unrealized_pl) for p in positions)
-    await send_message(
+    await get_control_channel().notify(
         f"🔔 **Closing Prep — {date.today().isoformat()}**\n"
         f"Open positions: {len(positions)}\n"
         f"Total unrealised P&L: ${total_pnl:+,.0f}"
@@ -255,7 +257,7 @@ async def job_closing():
             market_data=get_market_data_service(),
             alpaca=broker,
         ).build()
-        await send_message(format_report_summary(report))
+        await get_control_channel().notify(format_report_summary(report))
     except Exception as e:
         log.warning("Closing analytics report failed (non-fatal): %s", e)
 
@@ -275,7 +277,7 @@ async def _run_position_exits() -> None:
         broker = get_broker()
         report = manage_exits(broker)  # market_data + journal default to singletons
         for alert in report.get("alerts", []):
-            await send_message(alert)
+            await get_control_channel().notify(alert)
         # ML capture: label any observation whose position just closed (no-op
         # until the closing fills reconcile; idempotent).
         get_journal().update_outcomes(broker)
@@ -354,10 +356,8 @@ async def main():
     scheduler.start()
     log.info("Scheduler started. Live risk monitor running.")
 
-    # ── Start Telegram bot polling (receives ✅/❌ button callbacks) ──────────
-    from connectors.telegram_connector import build_bot_app
-
-    bot_app = build_bot_app()
+    # ── Start the control-channel runtime (Telegram: receives ✅/❌ callbacks) ──
+    bot_app = get_control_channel().build_app()
     await bot_app.initialize()
     await bot_app.start()
     await bot_app.updater.start_polling()

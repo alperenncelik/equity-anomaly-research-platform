@@ -1,8 +1,9 @@
 """control/alerts.py — one place to route operator alerts (errors / stalls).
 
 Automated loops catch their top-level exceptions and call `notify_alert(text)` so the
-operator learns something is wrong without watching logs. Transport-agnostic: today it
-routes to Telegram (send_message); swap `set_alert_sender` for another channel/UI later.
+operator learns something is wrong without watching logs. Transport-agnostic: it routes to
+the configured control channel's `alert` (control/channel.py); swap `set_alert_sender` (or
+the channel) for another transport/UI.
 
 BEST-EFFORT: notify_alert never raises into the caller — a failing notifier must not mask
 the original error it is reporting. Identical messages are de-duplicated within a short
@@ -47,9 +48,9 @@ async def notify_alert(text: str, *, dedupe: bool = True) -> bool:
     try:
         sender = _sender
         if sender is None:
-            from connectors.telegram_connector import send_message
+            from control.channel import get_control_channel
 
-            sender = send_message
+            sender = get_control_channel().alert
         await sender(text)
         _last_sent[text] = now
         return True

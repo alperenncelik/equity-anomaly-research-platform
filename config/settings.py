@@ -68,6 +68,8 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379"
     # Redis key holding the active/inactive flag ({"active", "reason", "changed_at"}).
     control_redis_key: str = "hedge_fund:control:active"
+    # Operator surface transport (registry-selected, like broker/data providers).
+    control_channel: str = "telegram"
     # Prefix for control-store heartbeat keys (liveness of loops/pipeline).
     control_heartbeat_prefix: str = "hedge_fund:control:heartbeat:"
     # Health: a heartbeat older than this is "stale". The live loop ticks every ~60s

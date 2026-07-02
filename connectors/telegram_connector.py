@@ -1,9 +1,19 @@
 """
 connectors/telegram_connector.py
 
-Two responsibilities:
-  1. SEND — briefings, risk alerts, execution reports
-  2. RECEIVE — ✅/❌ approval buttons → graph.update_state + resume
+The Telegram ADAPTER for the operator surface. All outbound sends and inbound commands
+now go through `TelegramControlChannel` (a control.channel.ControlChannel), so the engine
+never talks to Telegram directly — swapping in a web UI means adding another adapter.
+
+This module holds only the Telegram-specific pieces:
+  * the bot + owner-chat auth (_authorized) and message chunking (_chunk);
+  * outbound rendering (notify/alert/send_report/present_approval) including the
+    edit-in-place behavior for the per-position approval message;
+  * the thin python-telegram-bot handlers (auth + "never crash the bot" + delegate to the
+    channel's inbound actions) and build_bot_app.
+
+The engine-facing logic (why/status/health/halt/resume/approval) lives in
+control.channel.BaseControlChannel and is NOT duplicated here.
 
 Uses python-telegram-bot v20 (async).
 Bot token: TELEGRAM_BOT_TOKEN env var
@@ -12,14 +22,15 @@ Chat ID:   TELEGRAM_CHAT_ID env var (your personal chat with the bot)
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import os
-import threading
-from typing import TYPE_CHECKING
+from contextvars import ContextVar
+from typing import TYPE_CHECKING, Optional
 
 from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
+
+from control.channel import BaseControlChannel, _run_coro, get_control_channel
 
 if TYPE_CHECKING:
     from graph.state import MacroRegime, PortfolioSignal, RiskCheck
@@ -54,15 +65,53 @@ if not BOT_TOKEN:
 elif not CHAT_ID:
     log.warning("[telegram] TELEGRAM_CHAT_ID not set/invalid — messages cannot be delivered")
 
+# During an approval callback, the current query is stashed here (task-local) so the
+# channel's outbound methods edit that message in place instead of sending a new one —
+# preserving the exact approval UX. None outside a callback.
+_active_query: ContextVar[Optional[object]] = ContextVar("_active_query", default=None)
 
-# ── Send helpers ──────────────────────────────────────────────────────────────
+
+# ── Low-level send primitives ─────────────────────────────────────────────────
 
 
-async def send_message(text: str) -> None:
+async def _send_new(text: str) -> None:
     if not _bot:
         log.warning("[telegram] No bot token — would have sent: %s", text[:80])
         return
     await _bot.send_message(chat_id=CHAT_ID, text=text, parse_mode=None)
+
+
+async def send_message(text: str) -> None:
+    """Back-compat outbound primitive (a new message to the owner chat)."""
+    await _send_new(text)
+
+
+def _authorized(update: Update) -> bool:
+    """Only respond to the configured trader chat; ignore everyone else."""
+    chat = getattr(update, "effective_chat", None)
+    return bool(chat and CHAT_ID and chat.id == CHAT_ID)
+
+
+def _chunk(text: str, limit: int = 4000) -> list[str]:
+    """Split a message into Telegram-safe pieces (< 4096 chars), on line breaks
+    where possible, hard-splitting any single over-long line."""
+    parts: list[str] = []
+    cur = ""
+    for line in text.split("\n"):
+        while len(line) > limit:
+            if cur:
+                parts.append(cur)
+                cur = ""
+            parts.append(line[:limit])
+            line = line[limit:]
+        if cur and len(cur) + len(line) + 1 > limit:
+            parts.append(cur)
+            cur = line
+        else:
+            cur = f"{cur}\n{line}" if cur else line
+    if cur:
+        parts.append(cur)
+    return parts
 
 
 def _build_approval_view(
@@ -75,11 +124,8 @@ def _build_approval_view(
     thread_id: str,
 ):
     """Render the per-position approval message text + inline keyboard for a given
-    selection. Shared by the initial send and every re-render on a button tap so the view
-    is rebuilt from state each time (no accumulation). Returns (text, InlineKeyboardMarkup).
-
-    Every position starts UNSELECTED — nothing runs unless the trader explicitly approves
-    it (the zero-error default). callback_data encodes action:thread_id[:ticker]."""
+    selection. Rebuilt from state on every tap so the view never accumulates. Every
+    position starts UNSELECTED. callback_data = action:thread_id[:ticker]."""
     chosen = set(selected)
     regime_emoji = {"risk_on": "🟢", "neutral": "🟡", "risk_off": "🔴"}
     r = macro_regime or {}
@@ -129,76 +175,70 @@ def _build_approval_view(
     return text, InlineKeyboardMarkup(rows)
 
 
-async def send_briefing_with_approval(
-    briefing: str,
-    risk_check: "RiskCheck",
-    portfolio_signals: list["PortfolioSignal"],
-    macro_regime: "MacroRegime",
-    thread_id: str,
-) -> None:
-    """
-    Send the morning briefing + portfolio plan + risk summary with PER-POSITION ✅/❌
-    buttons. Every position starts UNSELECTED (nothing executes unless explicitly
-    approved). callback_data encodes the thread_id so the bot knows which graph to resume.
-    """
-    text, keyboard = _build_approval_view(
-        briefing=briefing,
-        risk_check=risk_check,
-        portfolio_signals=portfolio_signals,
-        macro_regime=macro_regime,
-        selected=[],  # zero-error default: approve nothing until the trader taps ✅
-        thread_id=thread_id,
-    )
-    if _bot:
-        await _bot.send_message(chat_id=CHAT_ID, text=text, reply_markup=keyboard, parse_mode=None)
-    else:
-        log.warning("[telegram] Would have sent approval request for thread %s", thread_id)
+# ── The Telegram control channel (outbound + transport glue) ──────────────────
+
+
+class TelegramControlChannel(BaseControlChannel):
+    """Telegram adapter. Implements the outbound methods; inbound engine logic is
+    inherited from BaseControlChannel."""
+
+    async def notify(self, text: str) -> None:
+        q = _active_query.get()
+        if q is not None:
+            # Inside an approval callback → edit the message in place (append status).
+            await q.edit_message_text(text=f"{q.message.text}\n\n{text}", parse_mode=None)
+            return
+        await _send_new(text)
+
+    async def alert(self, text: str) -> None:
+        # Alerts are always out-of-band new messages (never edit an approval message).
+        await _send_new(text)
+
+    async def send_report(self, text: str) -> None:
+        for piece in _chunk(text):
+            await _send_new(piece)
+
+    async def present_approval(
+        self, run_summary: dict, positions: list, selected: Optional[list] = None
+    ) -> None:
+        text, keyboard = _build_approval_view(
+            briefing=run_summary.get("briefing", ""),
+            risk_check=run_summary.get("risk_check", {}),
+            portfolio_signals=positions,
+            macro_regime=run_summary.get("macro_regime", {}),
+            selected=selected or [],
+            thread_id=run_summary.get("thread_id", ""),
+        )
+        q = _active_query.get()
+        if q is not None:
+            try:
+                await q.edit_message_text(text=text, reply_markup=keyboard, parse_mode=None)
+            except Exception as e:  # e.g. "message is not modified" on a no-op re-tap
+                log.debug("[telegram] approval re-render skipped: %s", e)
+            return
+        if _bot:
+            await _bot.send_message(
+                chat_id=CHAT_ID, text=text, reply_markup=keyboard, parse_mode=None
+            )
+        else:
+            log.warning(
+                "[telegram] Would have sent approval request for thread %s",
+                run_summary.get("thread_id"),
+            )
+
+    def build_app(self) -> Application:
+        return build_bot_app()
+
+
+# ── Back-compat outbound wrappers (kept for existing callers/tests) ───────────
 
 
 async def send_execution_report(report: str) -> None:
     await send_message(report)
 
 
-# ── Sync bridges (for sync LangGraph nodes) ──────────────────────────────────
-
-
-def _run_coro(coro) -> None:
-    """
-    Run an async coroutine to completion from synchronous code.
-
-    LangGraph nodes are plain sync functions, so they cannot ``await``. The
-    previous code called ``send_execution_report(...)`` without awaiting it,
-    which silently discarded the coroutine and never sent the message. This
-    bridge runs it safely whether or not an event loop is already running on
-    the current thread.
-    """
-    try:
-        running = asyncio.get_running_loop()
-    except RuntimeError:
-        running = None
-
-    if running is not None and running.is_running():
-        # Inside a live loop — run the coroutine on a separate thread/loop
-        # so we don't block or re-enter the running loop.
-        error: list[BaseException] = []
-
-        def _worker() -> None:
-            try:
-                asyncio.run(coro)
-            except BaseException as exc:  # noqa: BLE001 — surfaced below
-                error.append(exc)
-
-        t = threading.Thread(target=_worker, daemon=True)
-        t.start()
-        t.join()
-        if error:
-            raise error[0]
-    else:
-        asyncio.run(coro)
-
-
 def send_message_sync(text: str) -> None:
-    """Synchronous wrapper around send_message for use inside sync nodes."""
+    """Synchronous wrapper around send_message for use inside sync code."""
     try:
         _run_coro(send_message(text))
     except Exception as e:  # noqa: BLE001 — notifications must never crash a node
@@ -206,45 +246,120 @@ def send_message_sync(text: str) -> None:
 
 
 def send_execution_report_sync(report: str) -> None:
-    """Synchronous wrapper around send_execution_report for sync nodes."""
+    """Synchronous execution-report send for sync graph nodes (routes through the channel)."""
+    from control.channel import send_report_sync
+
+    send_report_sync(report)
+
+
+async def send_briefing_with_approval(
+    briefing: str,
+    risk_check: "RiskCheck",
+    portfolio_signals: list["PortfolioSignal"],
+    macro_regime: "MacroRegime",
+    thread_id: str,
+) -> None:
+    """Send the morning briefing + per-position approval UI (through the control channel)."""
+    await get_control_channel().present_approval(
+        {
+            "briefing": briefing,
+            "risk_check": risk_check,
+            "macro_regime": macro_regime,
+            "thread_id": thread_id,
+        },
+        portfolio_signals,
+        [],
+    )
+
+
+# ── python-telegram-bot handlers (auth + defensive + delegate to the channel) ─
+
+
+async def _safe_fallback(update: Update, text: str) -> None:
+    """Best-effort fallback reply; the command must never crash the bot."""
     try:
-        _run_coro(send_execution_report(report))
-    except Exception as e:  # noqa: BLE001 — notifications must never crash a node
-        log.error("[telegram] send_execution_report_sync failed: %s", e)
+        await update.effective_chat.send_message(text)
+    except Exception:
+        pass
 
 
-# ── Approval callback handler ─────────────────────────────────────────────────
-
-
-async def _resume_and_execute(GRAPH, config, thread_id: str) -> None:
-    """Resume the graph from the checkpoint (human_gate_node → execute_node). This is an
-    automated path with no operator watching, so a failure here is ALERTED (not just
-    logged) — execution errors must never be swallowed. The execution report itself is
-    sent from inside execute_node once the resume reaches it."""
+async def handle_why_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    /why — explain each proposed position in today's brief. Read-only; never crashes the
+    bot (LLM errors degrade to numbers-only inside the builder).
+    """
+    if not _authorized(update):
+        return  # silently ignore non-owner chats
     try:
-        async for event in GRAPH.astream(None, config=config):
-            node = list(event.keys())[0] if event else "?"
-            log.info("[telegram] resumed %s: %s", thread_id, node)
+        from datetime import date
+
+        await get_control_channel().why(f"run-{date.today().isoformat()}")
+    except Exception as e:  # the command must NEVER crash or hang the bot
+        log.error("[telegram] /why failed: %s", e, exc_info=True)
+        await _safe_fallback(update, "⚠️ /why is temporarily unavailable.")
+
+
+async def handle_status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """/status — a LIVE broker snapshot (equity, returns, positions). Read-only."""
+    if not _authorized(update):
+        return  # silently ignore non-owner chats
+    try:
+        await get_control_channel().status()
+    except Exception as e:  # the command must NEVER crash or hang the bot
+        log.error("[telegram] /status failed: %s", e, exc_info=True)
+        await _safe_fallback(update, "⚠️ /status temporarily unavailable.")
+
+
+async def handle_halt_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    /halt [reason] — global kill switch: DEACTIVATE the bot. Stops NEW automated activity;
+    open positions and working orders are NOT touched. Authorized chat only.
+    """
+    if not _authorized(update):
+        return  # silently ignore non-owner chats
+    reason = " ".join(context.args).strip() if getattr(context, "args", None) else ""
+    try:
+        await get_control_channel().halt(reason)
+    except Exception as e:  # never crash the bot; tell the operator it did NOT persist
+        log.error("[telegram] /halt failed: %s", e, exc_info=True)
+        await _safe_fallback(
+            update, "⚠️ /halt FAILED — control plane unreachable. Bot state UNCHANGED."
+        )
+
+
+async def handle_resume_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """/resume — global kill switch: RE-ACTIVATE the bot. Authorized chat only."""
+    if not _authorized(update):
+        return  # silently ignore non-owner chats
+    try:
+        await get_control_channel().resume()
     except Exception as e:
-        log.error("[telegram] resume/execute failed: %s", e, exc_info=True)
-        from control.alerts import notify_alert
+        log.error("[telegram] /resume failed: %s", e, exc_info=True)
+        await _safe_fallback(
+            update, "⚠️ /resume FAILED — control plane unreachable. Bot state UNCHANGED."
+        )
 
-        await notify_alert(f"⚠️ Execution error: {e}")
+
+async def handle_health_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    /health — structured system health (broker, Redis, market data, live-loop liveness,
+    last pipeline run, kill-switch state). Probes run off the loop. Read-only.
+    """
+    if not _authorized(update):
+        return  # silently ignore non-owner chats
+    try:
+        await get_control_channel().health()
+    except Exception as e:  # the command must NEVER crash or hang the bot
+        log.error("[telegram] /health failed: %s", e, exc_info=True)
+        await _safe_fallback(update, "⚠️ /health temporarily unavailable.")
 
 
 async def handle_approval_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
-    Per-position approval. Buttons: ✅/❌ per proposed position (toggles selection),
-    ▶️ Execute selected (resume with the approved subset), ✖️ Cancel (no trades).
-
-    callback_data = action:thread_id[:ticker] where action ∈ {pa, pr, exec, cancel}.
-    Each ✅/❌ tap persists the selection into graph state (selected_tickers) so a future
-    UI drives the same decisions; only 'exec' resumes the graph.
+    Per-position approval buttons. callback_data = action:thread_id[:ticker], action ∈
+    {pa, pr, exec, cancel}. Parses the tap and delegates to the channel's inbound actions;
+    the current query is stashed so the channel edits this message in place.
     """
-    from graph.pipeline import get_graph  # import here to avoid circular at module load
-
-    GRAPH = get_graph()
-
     query = update.callback_query
     await query.answer()
 
@@ -252,248 +367,20 @@ async def handle_approval_callback(update: Update, context: ContextTypes.DEFAULT
     action = parts[0] if parts else ""
     thread_id = parts[1] if len(parts) > 1 else ""
     ticker = parts[2] if len(parts) > 2 else ""
-    config = {"configurable": {"thread_id": thread_id}}
 
-    snapshot = await GRAPH.aget_state(config)
-    state = (snapshot.values if snapshot else {}) or {}
-    signals = state.get("portfolio_signals") or []
-    valid = [s["ticker"] for s in signals]
-    selected = set(state.get("selected_tickers") or [])
-
-    # ── Per-position toggle ───────────────────────────────────────────────────
-    if action in ("pa", "pr"):
+    channel = get_control_channel()
+    token = _active_query.set(query)
+    try:
         if action == "pa":
-            selected.add(ticker)
-        else:
-            selected.discard(ticker)
-        new_sel = [t for t in valid if t in selected]  # keep proposal order; drop unknowns
-        await GRAPH.aupdate_state(config, {"selected_tickers": new_sel})
-        text, keyboard = _build_approval_view(
-            briefing=state.get("briefing", ""),
-            risk_check=state.get("risk_check", {}),
-            portfolio_signals=signals,
-            macro_regime=state.get("macro_regime", {}),
-            selected=new_sel,
-            thread_id=thread_id,
-        )
-        try:
-            await query.edit_message_text(text=text, reply_markup=keyboard, parse_mode=None)
-        except Exception as e:  # e.g. "message is not modified" on a no-op re-tap
-            log.debug("[telegram] approval re-render skipped: %s", e)
-        return
-
-    # ── Cancel — no trades, no resume ─────────────────────────────────────────
-    if action == "cancel":
-        await GRAPH.aupdate_state(config, {"approved": False, "approval_note": "cancelled"})
-        await query.edit_message_text(
-            text=f"{query.message.text}\n\n✖️ Cancelled — no trades today.", parse_mode=None
-        )
-        return
-
-    # ── Execute selected ──────────────────────────────────────────────────────
-    if action == "exec":
-        # Defect B: if the run is already closed (risk fail/abort → graph ran to END,
-        # snapshot.next empty), do NOT resume — that would claim execution while doing
-        # nothing. Tell the trader plainly instead.
-        if not snapshot.next:
-            await query.edit_message_text(
-                text=f"{query.message.text}\n\n"
-                "⚠️ This run is already closed (risk fail/abort) — nothing to execute.",
-                parse_mode=None,
-            )
-            return
-        sel_list = [t for t in valid if t in selected]
-        await GRAPH.aupdate_state(
-            config,
-            {
-                "approved": True,
-                "selected_tickers": sel_list,
-                "approval_note": f"approved {len(sel_list)} position(s)",
-            },
-        )
-        summary = ", ".join(sel_list) if sel_list else "none"
-        await query.edit_message_text(
-            text=f"{query.message.text}\n\n✅ Executing selected: {summary}", parse_mode=None
-        )
-        await _resume_and_execute(GRAPH, config, thread_id)
-
-
-# ── /why command — per-position rationale for today's brief ──────────────────
-
-
-def _authorized(update: Update) -> bool:
-    """Only respond to the configured trader chat; ignore everyone else."""
-    chat = getattr(update, "effective_chat", None)
-    return bool(chat and CHAT_ID and chat.id == CHAT_ID)
-
-
-def _chunk(text: str, limit: int = 4000) -> list[str]:
-    """Split a message into Telegram-safe pieces (< 4096 chars), on line breaks
-    where possible, hard-splitting any single over-long line."""
-    parts: list[str] = []
-    cur = ""
-    for line in text.split("\n"):
-        while len(line) > limit:
-            if cur:
-                parts.append(cur)
-                cur = ""
-            parts.append(line[:limit])
-            line = line[limit:]
-        if cur and len(cur) + len(line) + 1 > limit:
-            parts.append(cur)
-            cur = line
-        else:
-            cur = f"{cur}\n{line}" if cur else line
-    if cur:
-        parts.append(cur)
-    return parts
-
-
-async def handle_why_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """
-    /why — explain each proposed position in today's brief: the REAL figures from
-    the Redis checkpoint plus a one-sentence LLM rationale per position. Read-only;
-    never crashes the bot (LLM errors degrade to numbers-only inside the builder).
-    """
-    if not _authorized(update):
-        return  # silently ignore non-owner chats
-    chat = update.effective_chat
-    try:
-        from datetime import date
-
-        from agents.why_explainer import build_why_report, llm_explain
-        from graph.pipeline import get_graph
-
-        thread_id = f"run-{date.today().isoformat()}"
-        config = {"configurable": {"thread_id": thread_id}}
-        snapshot = await get_graph().aget_state(config)
-        state = (snapshot.values if snapshot else None) or {}
-
-        if not state.get("portfolio_signals"):
-            await chat.send_message("No active brief for today yet.")
-            return
-
-        report = build_why_report(
-            state.get("portfolio_signals") or [],
-            state.get("pairs_signals") or [],
-            state.get("pead_signals") or [],
-            state.get("macro_regime") or {},
-            explain_fn=llm_explain,
-            run_label=thread_id,
-        )
-        for piece in _chunk(report):
-            await chat.send_message(piece, parse_mode=None)
-    except Exception as e:  # the command must NEVER crash or hang the bot
-        log.error("[telegram] /why failed: %s", e, exc_info=True)
-        try:
-            await chat.send_message("⚠️ /why is temporarily unavailable.")
-        except Exception:
-            pass
-
-
-# ── /status command — live portfolio snapshot (read-only, broker-direct) ─────
-
-
-async def handle_status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """
-    /status — a LIVE snapshot pulled straight from the broker (NOT the Redis
-    checkpoint): equity + total/daily return, open positions with since-entry and
-    today P&L. Read-only; never crashes or hangs the bot.
-    """
-    if not _authorized(update):
-        return  # silently ignore non-owner chats
-    chat = update.effective_chat
-    try:
-        from config.settings import get_settings
-        from connectors.brokers import get_broker
-        from connectors.status import build_status_report
-
-        broker = get_broker()
-        try:
-            snapshot = broker.get_account_snapshot()
-        except Exception as e:  # account totals unavailable (e.g. IBKR stub) → degrade
-            log.warning("[telegram] /status account snapshot unavailable: %s", e)
-            snapshot = {}
-        positions = broker.get_positions()
-
-        report = build_status_report(
-            snapshot or {}, positions or [], get_settings().status_starting_equity_usd
-        )
-        for piece in _chunk(report):
-            await chat.send_message(piece, parse_mode=None)
-    except Exception as e:  # the command must NEVER crash or hang the bot
-        log.error("[telegram] /status failed: %s", e, exc_info=True)
-        try:
-            await chat.send_message("⚠️ /status temporarily unavailable.")
-        except Exception:
-            pass
-
-
-async def handle_halt_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """
-    /halt [reason] — global kill switch: DEACTIVATE the bot. Stops NEW automated
-    activity (morning pipeline, live risk/exit loop, order submission). Open positions
-    and working orders are NOT touched. Authorized chat only; /resume re-enables.
-    """
-    if not _authorized(update):
-        return  # silently ignore non-owner chats
-    chat = update.effective_chat
-    reason = " ".join(context.args).strip() if getattr(context, "args", None) else ""
-    try:
-        from control.switch import halt
-
-        halt(reason)
-        await chat.send_message(
-            "🛑 Bot deactivated — no new trades/loops. Open positions untouched. "
-            "/resume to re-enable."
-        )
-    except Exception as e:  # never crash the bot; tell the operator it did NOT persist
-        log.error("[telegram] /halt failed: %s", e, exc_info=True)
-        try:
-            await chat.send_message("⚠️ /halt FAILED — control plane unreachable. Bot state UNCHANGED.")
-        except Exception:
-            pass
-
-
-async def handle_resume_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """/resume — global kill switch: RE-ACTIVATE the bot. Authorized chat only."""
-    if not _authorized(update):
-        return  # silently ignore non-owner chats
-    chat = update.effective_chat
-    try:
-        from control.switch import resume
-
-        resume()
-        await chat.send_message("✅ Bot re-activated.")
-    except Exception as e:
-        log.error("[telegram] /resume failed: %s", e, exc_info=True)
-        try:
-            await chat.send_message("⚠️ /resume FAILED — control plane unreachable. Bot state UNCHANGED.")
-        except Exception:
-            pass
-
-
-async def handle_health_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """
-    /health — structured system health: broker, Redis, market data, live-loop liveness,
-    last pipeline run, and kill-switch state. Probes run off the event loop (to_thread) so
-    a slow/blocking check can't hang the bot. Read-only; never crashes the bot.
-    """
-    if not _authorized(update):
-        return  # silently ignore non-owner chats
-    chat = update.effective_chat
-    try:
-        from control.health import format_health_report, health_check
-
-        report = await asyncio.to_thread(health_check)  # blocking probes off the loop
-        for piece in _chunk(format_health_report(report)):
-            await chat.send_message(piece, parse_mode=None)
-    except Exception as e:  # the command must NEVER crash or hang the bot
-        log.error("[telegram] /health failed: %s", e, exc_info=True)
-        try:
-            await chat.send_message("⚠️ /health temporarily unavailable.")
-        except Exception:
-            pass
+            await channel.approve_position(thread_id, ticker)
+        elif action == "pr":
+            await channel.reject_position(thread_id, ticker)
+        elif action == "cancel":
+            await channel.cancel(thread_id)
+        elif action == "exec":
+            await channel.execute_selected(thread_id)
+    finally:
+        _active_query.reset(token)
 
 
 # ── Bot application setup ─────────────────────────────────────────────────────
