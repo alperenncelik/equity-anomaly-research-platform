@@ -1,14 +1,18 @@
 """
 connectors/eodhd_connector.py
 
-EODHD REST client — earnings calendar.
+EODHD REST clients — earnings calendar (EODHDClient) and, since the EOD price
+entitlement was purchased (verified 2026-07-02, see
+results/eodhd_capability_probe.json), EOD prices (EODHDPriceProvider).
 
 Holds the HTTP + normalization logic that previously lived inside
 strategies/pead_strategy.py. Strategies now go through
 connectors.market_data.MarketDataService instead of talking to EODHD directly.
 
-The $59.99 "Fundamentals Data Feed" plan includes the calendar/earnings
-endpoint (it does NOT include the EOD price endpoint).
+EODHDPriceProvider is ADDITIVE and backtest-facing: it is selected as the
+OFFLINE backtest price source only via BACKTEST_PRICE_SOURCE=eodhd
+(config/settings.py); the default source stays Polygon and the live
+get_closes()/news path is Polygon regardless.
 """
 
 from __future__ import annotations
@@ -22,6 +26,10 @@ import requests
 log = logging.getLogger(__name__)
 
 BASE_URL = "https://eodhd.com/api"
+
+
+def _as_date(value) -> date:
+    return value if isinstance(value, date) else date.fromisoformat(str(value))
 
 
 def _safe_float(value) -> float | None:
@@ -199,3 +207,115 @@ class EODHDClient:
             "pe_ratio": _safe_float(highlights.get("PERatio")),
             "sector": str(sector) if sector else None,
         }
+
+
+class EODHDPriceProvider:
+    """EODHD EOD daily-price provider (ADJUSTED closes via `adjusted_close`).
+
+    Conforms to the PriceProvider Protocol shape used by the OFFLINE backtest
+    path (get_closes_asof / get_closes); news is NOT served by this provider
+    (returns [], logged) -- the live news path stays Polygon. Additionally
+    exposes get_bars_asof with the FULL raw bar (open/high/low/close/
+    adjusted_close/VOLUME, native floats) so volume is kept in the cached
+    payload even before anything consumes it.
+
+    Requires the EOD entitlement (verified by scripts/diagnose_eodhd_eod.py;
+    depth >= 1995, delisted names covered). No fabrication: HTTP errors,
+    non-JSON bodies and empty windows return [] and are logged, never guessed.
+    Same back-adjustment caveat as Polygon: adjusted_close applies splits/
+    dividends that occurred AFTER the as-of date (documented limitation).
+    """
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        base_url: str = BASE_URL,
+        session: requests.Session | None = None,
+        timeout: int = 15,
+    ) -> None:
+        self.api_key = api_key if api_key is not None else os.getenv("EODHD_API_KEY", "")
+        self.base_url = base_url
+        self._session = session or requests.Session()
+        self.timeout = timeout
+
+    # -- raw bars (volume kept) ------------------------------------------------
+    def get_bars_asof(self, ticker: str, end_date, lookback_days: int = 60) -> list[dict]:
+        """The last `lookback_days` daily bars on/before `end_date` (ascending),
+        each {date, open, high, low, close, adjusted_close, volume} with native
+        floats (None where the feed omits a field). [] on any error."""
+        if not self.api_key:
+            log.warning("[eodhd-prices] EODHD_API_KEY not set -- returning no bars")
+            return []
+        end = _as_date(end_date)
+        start = end - timedelta(days=int(lookback_days * 1.6) + 5)  # weekend/holiday buffer
+        sym = ticker if "." in ticker else f"{ticker}.US"
+        url = (
+            f"{self.base_url}/eod/{sym}"
+            f"?from={start.isoformat()}&to={end.isoformat()}"
+            f"&api_token={self.api_key}&fmt=json&order=a"
+        )
+        try:
+            resp = self._session.get(url, timeout=self.timeout)
+            resp.raise_for_status()
+            raw = resp.json()
+        except requests.exceptions.HTTPError as e:
+            status = getattr(e.response, "status_code", "?")
+            body = e.response.text[:200] if e.response is not None else ""
+            log.error("[eodhd-prices] EOD fetch HTTP %s for %s: %s", status, sym, body)
+            return []
+        except requests.exceptions.RequestException as e:
+            log.error("[eodhd-prices] EOD request failed for %s: %s", sym, e)
+            return []
+        except ValueError as e:
+            log.error("[eodhd-prices] EOD non-JSON for %s: %s", sym, e)
+            return []
+        if not isinstance(raw, list):
+            log.error("[eodhd-prices] unexpected EOD payload type %s for %s", type(raw), sym)
+            return []
+
+        bars: list[dict] = []
+        for row in raw:
+            bars.append(
+                {
+                    "date": row.get("date"),
+                    "open": _safe_float(row.get("open")),
+                    "high": _safe_float(row.get("high")),
+                    "low": _safe_float(row.get("low")),
+                    "close": _safe_float(row.get("close")),
+                    "adjusted_close": _safe_float(row.get("adjusted_close")),
+                    "volume": _safe_float(row.get("volume")),
+                }
+            )
+        return bars[-int(lookback_days) :]
+
+    # -- PriceProvider surface ---------------------------------------------------
+    def get_closes_asof(self, ticker: str, end_date, lookback_days: int = 60) -> list[float]:
+        """POINT-IN-TIME ADJUSTED closes: the last `lookback_days` trading-day
+        `adjusted_close` values on/before `end_date` (ascending). Rows without a
+        finite adjusted_close are dropped and logged -- never guessed."""
+        bars = self.get_bars_asof(ticker, end_date, lookback_days)
+        closes = [b["adjusted_close"] for b in bars if b.get("adjusted_close") is not None]
+        if len(closes) != len(bars):
+            log.warning(
+                "[eodhd-prices] %s: dropped %d bar(s) without adjusted_close as-of %s",
+                ticker,
+                len(bars) - len(closes),
+                end_date,
+            )
+        if not bars:
+            log.warning(
+                "[eodhd-prices] %s returned no bars as-of %s (check ticker/plan/range)",
+                ticker,
+                end_date,
+            )
+        return closes
+
+    def get_closes(self, ticker: str, lookback_days: int = 60) -> list[float]:
+        """Latest `lookback_days` adjusted closes (as-of today)."""
+        return self.get_closes_asof(ticker, date.today(), lookback_days)
+
+    def get_news(self, ticker: str, limit: int = 10) -> list[dict]:
+        """News is not served by this provider (the live news path is Polygon);
+        reported unavailable, never fabricated."""
+        log.debug("[eodhd-prices] news unavailable via EODHD price provider (%s)", ticker)
+        return []

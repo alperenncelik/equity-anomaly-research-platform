@@ -51,7 +51,7 @@ from typing import Protocol
 
 from connectors.cache import SharedCache, get_shared_cache
 from connectors.data_config import DataLayerConfig
-from connectors.eodhd_connector import EODHDClient
+from connectors.eodhd_connector import EODHDClient, EODHDPriceProvider
 from connectors.fred_connector import FREDClient
 from connectors.polygon_connector import PolygonClient
 from connectors.rate_limiter import AsyncRateLimiter
@@ -96,6 +96,8 @@ class MarketDataService:
         fred: MacroProvider | None = None,
         cache: SharedCache | None = None,
         config: DataLayerConfig | None = None,
+        price_asof: PriceProvider | None = None,
+        price_asof_source: str | None = None,
     ) -> None:
         self.polygon: PriceProvider = polygon or PolygonClient()
         self.eodhd: EarningsProvider = eodhd or EODHDClient()
@@ -103,6 +105,34 @@ class MarketDataService:
 
         self._cache: SharedCache = cache or get_shared_cache()
         self._cfg: DataLayerConfig = config or DataLayerConfig.from_env()
+
+        # -- OFFLINE backtest price source (ADDITIVE; default stays Polygon) --
+        # get_closes_asof / get_bars_asof route through `_price_asof`; the live
+        # get_closes()/news path stays Polygon regardless. Selected by the
+        # BACKTEST_PRICE_SOURCE typed setting ("polygon" | "eodhd"), or by
+        # constructor injection (tests / scripts). Cache keys are namespaced by
+        # the source name so switching sources can never serve stale
+        # cross-source values.
+        if price_asof is not None:
+            self.price_asof_source = (price_asof_source or "injected").lower()
+            self._price_asof: PriceProvider = price_asof
+        else:
+            src = price_asof_source
+            if src is None:
+                from config.settings import get_settings  # documented singleton
+
+                src = get_settings().backtest_price_source
+            src = (src or "polygon").lower()
+            if src == "eodhd":
+                self._price_asof = EODHDPriceProvider()
+            else:
+                if src != "polygon":
+                    log.warning(
+                        "[market_data] unknown backtest_price_source %r -- using polygon", src
+                    )
+                    src = "polygon"
+                self._price_asof = self.polygon
+            self.price_asof_source = src
 
         # One non-blocking async rate limiter per upstream provider.
         w = self._cfg.rate_window_sec
@@ -143,11 +173,33 @@ class MarketDataService:
         """POINT-IN-TIME closes for the OFFLINE backtest (last `lookback_days`
         closes on/before end_date). The cache key includes the as-of date so each
         simulated day is a distinct entry and backtest days never collide with each
-        other or with the live get_closes() cache. Additive — live code unchanged."""
+        other or with the live get_closes() cache. Additive — live code unchanged.
+        Routed through the selected backtest price source (default polygon; the
+        key is namespaced by source, so 'polygon:closes_asof' keys are byte-for-
+        byte what they were before this option existed)."""
         return self._cache.get_or_compute(
-            ("polygon:closes_asof", ticker, str(end_date), lookback_days),
+            (f"{self.price_asof_source}:closes_asof", ticker, str(end_date), lookback_days),
             self._cfg.ttl_closes,
-            lambda: self.polygon.get_closes_asof(ticker, end_date, lookback_days),
+            lambda: self._price_asof.get_closes_asof(ticker, end_date, lookback_days),
+        )
+
+    def get_bars_asof(self, ticker: str, end_date, lookback_days: int = 60) -> list[dict]:
+        """POINT-IN-TIME raw daily bars (incl. VOLUME) for the OFFLINE backtest,
+        when the selected price source supports them (EODHD does; Polygon's
+        connector currently discards volume). Unsupported source -> [] with a
+        warning -- reported unavailable, never fabricated."""
+        fetch = getattr(self._price_asof, "get_bars_asof", None)
+        if fetch is None:
+            log.warning(
+                "[market_data] get_bars_asof unsupported by price source %r -- "
+                "returning [] (unavailable, not fabricated)",
+                self.price_asof_source,
+            )
+            return []
+        return self._cache.get_or_compute(
+            (f"{self.price_asof_source}:bars_asof", ticker, str(end_date), lookback_days),
+            self._cfg.ttl_closes,
+            lambda: fetch(ticker, end_date, lookback_days),
         )
 
     # ── Earnings + fundamentals (EODHD) ──────────────────────────────────────

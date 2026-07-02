@@ -191,6 +191,11 @@ class Settings(BaseSettings):
     backtest_min_commission: float = 0.0  # floor per fill
     # Safety cap so a non-reverting spread can't be held forever (trading days).
     backtest_max_hold_days: int = 60
+    # Price source for the OFFLINE backtest point-in-time fetches
+    # (get_closes_asof / get_bars_asof): "polygon" (default) or "eodhd" (needs
+    # the EOD entitlement -- see results/eodhd_capability_probe.json). The live
+    # get_closes()/news path stays Polygon regardless of this flag.
+    backtest_price_source: str = "polygon"
 
     # ── statistical-arbitrage backtest (OFFLINE / dev-only — PCA residual reversal)
     # PHASE 0 proof-of-edge for an Avellaneda-Lee (2010) style residual-reversal
