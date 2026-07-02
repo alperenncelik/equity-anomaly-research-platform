@@ -196,6 +196,13 @@ class Settings(BaseSettings):
     # the EOD entitlement -- see results/eodhd_capability_probe.json). The live
     # get_closes()/news path stays Polygon regardless of this flag.
     backtest_price_source: str = "polygon"
+    # Adjustment convention for the EODHD backtest price source:
+    # "split_only" (default) back-adjusts raw closes by SPLITS only, matching
+    # Polygon's adjusted=true so windows are the only variable in a
+    # replication; "total_return" uses EODHD adjusted_close (splits AND
+    # dividends). Ignored when backtest_price_source != "eodhd" (Polygon is
+    # always split-only). Caches are namespaced by mode so the two never mix.
+    backtest_price_adjustment: str = "split_only"
 
     # ── statistical-arbitrage backtest (OFFLINE / dev-only — PCA residual reversal)
     # PHASE 0 proof-of-edge for an Avellaneda-Lee (2010) style residual-reversal

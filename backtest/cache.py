@@ -150,13 +150,18 @@ def wrap_if_enabled(provider, cache_dir: str = DEFAULT_CACHE_DIR, enabled: bool 
     unchanged when caching is disabled (--no-cache). Keeps the wiring decision in
     one testable place.
 
-    If the provider declares a non-polygon `price_asof_source` (the additive
-    backtest price-source flag), the DEFAULT cache dir gets a `_<source>`
-    suffix so files fetched from different sources can never be served for one
-    another. The historical polygon layout is byte-for-byte unchanged."""
+    If the provider declares a non-polygon `price_asof_tag` (the additive
+    backtest price source + adjustment mode, e.g. "eodhd_split_only"), the
+    DEFAULT cache dir gets a `_<tag>` suffix so files fetched under a different
+    source OR adjustment mode can never be served for one another. The
+    historical polygon layout (tag "polygon") is byte-for-byte unchanged."""
     if not enabled:
         return provider
-    src = str(getattr(provider, "price_asof_source", "polygon") or "polygon").lower()
-    if cache_dir == DEFAULT_CACHE_DIR and src != "polygon":
-        cache_dir = f"{DEFAULT_CACHE_DIR}_{src}"
+    tag = str(
+        getattr(provider, "price_asof_tag", None)
+        or getattr(provider, "price_asof_source", "polygon")
+        or "polygon"
+    ).lower()
+    if cache_dir == DEFAULT_CACHE_DIR and tag != "polygon":
+        cache_dir = f"{DEFAULT_CACHE_DIR}_{tag}"
     return DiskCachedPriceProvider(provider, cache_dir)

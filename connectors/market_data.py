@@ -98,6 +98,7 @@ class MarketDataService:
         config: DataLayerConfig | None = None,
         price_asof: PriceProvider | None = None,
         price_asof_source: str | None = None,
+        price_asof_adjustment: str | None = None,
     ) -> None:
         self.polygon: PriceProvider = polygon or PolygonClient()
         self.eodhd: EarningsProvider = eodhd or EODHDClient()
@@ -109,22 +110,32 @@ class MarketDataService:
         # -- OFFLINE backtest price source (ADDITIVE; default stays Polygon) --
         # get_closes_asof / get_bars_asof route through `_price_asof`; the live
         # get_closes()/news path stays Polygon regardless. Selected by the
-        # BACKTEST_PRICE_SOURCE typed setting ("polygon" | "eodhd"), or by
-        # constructor injection (tests / scripts). Cache keys are namespaced by
-        # the source name so switching sources can never serve stale
-        # cross-source values.
+        # BACKTEST_PRICE_SOURCE / BACKTEST_PRICE_ADJUSTMENT typed settings, or by
+        # constructor injection (tests / scripts). Caches are namespaced by
+        # `price_asof_tag` (source AND, for EODHD, the adjustment mode) so
+        # switching source or mode can never serve stale cross-config values.
         if price_asof is not None:
             self.price_asof_source = (price_asof_source or "injected").lower()
             self._price_asof: PriceProvider = price_asof
+            # Prefer the provider's own tag (e.g. EODHD split_only vs
+            # total_return); fall back to the source name for plain fakes.
+            self.price_asof_tag = str(
+                getattr(price_asof, "price_asof_tag", None) or self.price_asof_source
+            ).lower()
         else:
             src = price_asof_source
-            if src is None:
+            adj = price_asof_adjustment
+            if src is None or adj is None:
                 from config.settings import get_settings  # documented singleton
 
-                src = get_settings().backtest_price_source
+                settings = get_settings()
+                src = src if src is not None else settings.backtest_price_source
+                adj = adj if adj is not None else settings.backtest_price_adjustment
             src = (src or "polygon").lower()
             if src == "eodhd":
-                self._price_asof = EODHDPriceProvider()
+                self._price_asof = EODHDPriceProvider(adjustment=adj)
+                # tag reflects the resolved (validated) mode on the provider
+                self.price_asof_tag = self._price_asof.price_asof_tag
             else:
                 if src != "polygon":
                     log.warning(
@@ -132,6 +143,7 @@ class MarketDataService:
                     )
                     src = "polygon"
                 self._price_asof = self.polygon
+                self.price_asof_tag = "polygon"  # unchanged historical namespace
             self.price_asof_source = src
 
         # One non-blocking async rate limiter per upstream provider.
@@ -175,10 +187,11 @@ class MarketDataService:
         simulated day is a distinct entry and backtest days never collide with each
         other or with the live get_closes() cache. Additive — live code unchanged.
         Routed through the selected backtest price source (default polygon; the
-        key is namespaced by source, so 'polygon:closes_asof' keys are byte-for-
-        byte what they were before this option existed)."""
+        key is namespaced by `price_asof_tag`, so 'polygon:closes_asof' keys are
+        byte-for-byte what they were before this option existed, while EODHD
+        split_only and total_return get distinct keys)."""
         return self._cache.get_or_compute(
-            (f"{self.price_asof_source}:closes_asof", ticker, str(end_date), lookback_days),
+            (f"{self.price_asof_tag}:closes_asof", ticker, str(end_date), lookback_days),
             self._cfg.ttl_closes,
             lambda: self._price_asof.get_closes_asof(ticker, end_date, lookback_days),
         )
@@ -197,7 +210,7 @@ class MarketDataService:
             )
             return []
         return self._cache.get_or_compute(
-            (f"{self.price_asof_source}:bars_asof", ticker, str(end_date), lookback_days),
+            (f"{self.price_asof_tag}:bars_asof", ticker, str(end_date), lookback_days),
             self._cfg.ttl_closes,
             lambda: fetch(ticker, end_date, lookback_days),
         )
