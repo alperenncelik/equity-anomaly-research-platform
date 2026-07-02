@@ -113,12 +113,18 @@ def generate_folds(
     train_days: int = 252,
     test_days: int = 63,
     step_days: int = 63,
+    embargo_days: int = 0,
 ) -> tuple[list[Fold], list[dict]]:
     """Roll rolling train/test folds across the panel `dates` (a list of dates),
     anchored at the first row on/after `start`. Returns (folds, skipped). A fold
     whose OOS block would run past the last available row is NOT fabricated — it is
     dropped and reported in `skipped` (and, since OOS end grows monotonically, ends
-    the roll)."""
+    the roll).
+
+    `embargo_days` (ADDITIVE, default 0 = exact historical behavior) inserts a gap
+    of that many rows between the IS end and the OOS start, so information from
+    positions straddling the boundary cannot bleed IS→OOS. With embargo E > 0 the
+    embargoed rows belong to NEITHER block (they are skipped, not fabricated)."""
     start = start if isinstance(start, date) else date.fromisoformat(str(start))
     n = len(dates)
     folds: list[Fold] = []
@@ -128,11 +134,12 @@ def generate_folds(
     if i0 is None:
         return folds, [{"reason": f"no panel dates on/after start {start.isoformat()}"}]
 
+    embargo = max(0, int(embargo_days))
     f = 0
     while True:
         is_start_idx = i0 + f * step_days
         is_end_idx = is_start_idx + train_days - 1
-        oos_start_idx = is_end_idx + 1
+        oos_start_idx = is_end_idx + 1 + embargo
         oos_end_idx = oos_start_idx + test_days - 1
 
         if is_start_idx > n - 1:  # nothing left to start an IS window
