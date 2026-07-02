@@ -525,6 +525,47 @@ def test_correlation_disabled_by_default_skips():
     )
 
 
+# ── Boundary tolerance (2026-07-02 abort regression) ──────────────────────────
+def test_position_at_cap_passes_with_nonround_equity():
+    # With a NON-ROUND equity, a position sized AT the single-position cap must PASS.
+    from risk.sizing import floor_to_cents
+
+    cap_eq = 100_597.55  # the live equity from the run-2026-07-02 abort
+    lim = LIMITS.single_position_limit  # 10%
+    relaxed = replace(
+        LIMITS, net_exposure_limit=1.0, gross_exposure_limit=1.0, sector_net_exposure_limit=1.0
+    )
+    # (a1) the FLOORED cap size (what portfolio_agent now produces) passes cleanly.
+    floored = {"ticker": "AAPL", "weight": lim, "side": "long", "strategy": "pead",
+               "size_usd": floor_to_cents(cap_eq * lim)}
+    r1 = evaluate_risk([floored], cap_eq, RISK_ON, limits=relaxed)
+    # (a2) even the PRE-FIX round-half-up value (10.000005%) passes via the tolerance backstop.
+    rounded = {"ticker": "AAPL", "weight": lim, "side": "long", "strategy": "pead",
+               "size_usd": round(cap_eq * lim, 2)}
+    r2 = evaluate_risk([rounded], cap_eq, RISK_ON, limits=relaxed)
+    check(
+        "position_at_cap_passes_nonround_equity",
+        r1["passed"] and r2["passed"],
+        f"floored={r1['violations']} rounded={r2['violations']}",
+    )
+
+
+def test_genuine_over_cap_still_flagged():
+    # (b) The tolerance is NOT a loophole: a real 12% position is still flagged.
+    cap_eq = 100_597.55
+    relaxed = replace(
+        LIMITS, net_exposure_limit=1.0, gross_exposure_limit=1.0, sector_net_exposure_limit=1.0
+    )
+    over = {"ticker": "AAPL", "weight": 0.12, "side": "long", "strategy": "pead",
+            "size_usd": round(cap_eq * 0.12, 2)}  # 12% >> 10% cap
+    r = evaluate_risk([over], cap_eq, RISK_ON, limits=relaxed)
+    check(
+        "genuine_over_cap_still_flagged",
+        not r["passed"] and has(r["violations"], "exceeds limit"),
+        f"violations={r['violations']}",
+    )
+
+
 if __name__ == "__main__":
     test_net_exposure()
     test_sector_exposure()
@@ -544,6 +585,8 @@ if __name__ == "__main__":
     test_dynamic_sector_counts_against_limit()
     test_correlation_enabled_cost_and_scope()
     test_correlation_disabled_by_default_skips()
+    test_position_at_cap_passes_with_nonround_equity()
+    test_genuine_over_cap_still_flagged()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
