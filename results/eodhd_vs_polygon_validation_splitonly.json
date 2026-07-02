@@ -1206,5 +1206,40 @@
    "n_split_days_misaligned": 0,
    "systematic_divergence": false
   }
+ },
+ "known_anomalies": {
+  "polygon_bad_close_2023-05-30": {
+   "type": "single_date_bad_print",
+   "date": "2023-05-30",
+   "wrong_source": "polygon",
+   "third_reference": "Yahoo Finance v8 chart API (query1/2.finance.yahoo.com/v8/finance/chart), manual one-off fetch on 2026-07-02; stooq CSV was behind a JS anti-bot challenge and could not be fetched",
+   "finding": "On the 2023-05-30 session (Tuesday after Memorial Day), Polygon adjusted closes are anomalous for a subset of names; EODHD raw/split-only closes match the independent Yahoo reference EXACTLY. Surrounding sessions (05-26, 05-31) match between all sources. So EODHD is correct and Polygon is the outlier on this date.",
+   "names": {
+    "DVA": {
+     "polygon": 93.98,
+     "eodhd": 92.42,
+     "yahoo": 92.42
+    },
+    "GOOGL": {
+     "polygon": 122.04,
+     "eodhd": 123.67,
+     "yahoo": 123.67
+    },
+    "PARA": {
+     "polygon": 15.16,
+     "eodhd": 15.86,
+     "yahoo": 15.86,
+     "yahoo_symbol": "PSKY (PARA ticker retired after the 2024 Paramount-Skydance merger; PSKY carries PARA history)"
+    }
+   },
+   "action": "RECORDED ONLY -- no general exclusion rule applied (per ruling). A replication would inherit this Polygon glitch only if Polygon-priced; the EODHD split_only source is clean on this date."
+  },
+  "dhr_veralto_spinoff_convention": {
+   "type": "convention_difference_not_an_error",
+   "date": "2023-10-02",
+   "wrong_source": "neither",
+   "finding": "DHR is flagged (438 dates, 11.3pct) because EODHD's /splits endpoint encodes the 2023-10-02 Veralto (VLTO) spinoff as a ratio (~0.8865) and back-adjusts all pre-spinoff DHR prices, while Polygon adjusted=true does NOT adjust for spinoffs (split-only in the strict sense). Both are internally consistent; they differ on whether a spinoff is a price adjustment. This is a documented convention gap, not a bad print, and is the kind of divergence a replication window choice cannot fix.",
+   "action": "RECORDED ONLY -- flags any name with a spinoff in-window as a source-convention divergence to weigh before a like-for-like replication."
+  }
  }
 }
