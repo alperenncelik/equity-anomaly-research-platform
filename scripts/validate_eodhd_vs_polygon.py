@@ -6,22 +6,30 @@ closes from both sources:
   * per-name max absolute relative diff on common dates;
   * count of common dates with |rel diff| > 10 bps;
   * date-coverage asymmetry (dates only one source has);
-  * split-day alignment: on days where EODHD's raw-close/adjusted-close
-    adjustment factor jumps (> 5 pct -- split-like), the two sources' DAILY
-    RETURNS must agree (a mis-timed split adjustment in one source shows up
-    as a huge one-day return divergence).
+  * split-day alignment: on days where EODHD's raw-close/adj-close adjustment
+    factor jumps (> 5 pct -- split-like), the two sources' DAILY RETURNS must
+    agree (a mis-timed split adjustment in one source shows up as a huge
+    one-day return divergence).
 
-A name is flagged SYSTEMATIC DIVERGENCE (pre-declared here, before looking at
-any output) when: max |rel diff| > 1 pct, OR > 5 pct of common dates differ by
-more than 10 bps, OR any split-like day misaligns by > 1 pct of return.
-Any flagged name -> validation FAILS and the program STOPS (reported, not
-patched). No fabrication: fetch errors are reported per name, never guessed.
+The EODHD side goes through the committed EODHDPriceProvider.get_bars_asof and
+uses its ACTIVE-MODE `adj_close` (--adjustment): the FIRST run used the default
+adjusted_close (total_return) and FAILED because EODHD total-return differs
+from Polygon's split-only adjusted=true by the cumulated dividend. This is the
+LIKE-FOR-LIKE re-run: --adjustment split_only back-adjusts EODHD by splits only
+(dividends kept), the same convention as Polygon, so dividend payers should now
+match near-zero.
+
+A name is flagged SYSTEMATIC DIVERGENCE (pre-declared here, before any output;
+IDENTICAL bars to the first run) when: max |rel diff| > 1 pct, OR > 5 pct of
+common dates differ by more than 10 bps, OR any split-like day misaligns by
+> 1 pct of return. Any flagged name -> validation FAILS and the program STOPS
+(reported, not patched). No fabrication: fetch errors are reported per name.
 
 Run (repo root, POLYGON_API_KEY + EODHD_API_KEY in .env):
 
     python scripts/validate_eodhd_vs_polygon.py \
-        --start 2022-01-01 --end 2026-06-30 \
-        --json results/eodhd_vs_polygon_validation.json
+        --start 2022-01-01 --end 2026-06-30 --adjustment split_only \
+        --json results/eodhd_vs_polygon_validation_splitonly.json
 """
 
 from __future__ import annotations
@@ -92,15 +100,18 @@ def fetch_polygon_dated(client: PolygonClient, ticker: str, frm: str, to: str) -
 
 
 def fetch_eodhd_dated(provider: EODHDPriceProvider, ticker: str, end: str, n_days: int) -> dict:
-    """Dated adjusted closes + adjustment factors THROUGH THE COMMITTED
-    PROVIDER CODE PATH (get_bars_asof), so the validation exercises exactly
-    what a backtest would use."""
+    """Dated ACTIVE-MODE adjusted closes + adjustment factors THROUGH THE
+    COMMITTED PROVIDER CODE PATH (get_bars_asof), so the validation exercises
+    exactly what a backtest would use. `adj_close` is split_only or
+    total_return per the provider's mode; the factor raw_close/adj_close is the
+    split factor (split_only) or the split+dividend factor (total_return),
+    either way a jump marks a split-like day for the alignment check."""
     bars = provider.get_bars_asof(ticker, end, lookback_days=n_days)
     if not bars:
         return {"error": "no bars returned"}
     closes, factors = {}, {}
     for b in bars:
-        d, adj, raw = b.get("date"), b.get("adjusted_close"), b.get("close")
+        d, adj, raw = b.get("date"), b.get("adj_close"), b.get("close")
         if d is None or adj is None:
             continue
         closes[d] = float(adj)
@@ -175,11 +186,17 @@ def main() -> int:
     ap.add_argument("--end", default="2026-06-30")
     ap.add_argument("--universe-file", default=DEFAULT_UNIVERSE_FILE)
     ap.add_argument("--n-names", type=int, default=N_NAMES)
+    ap.add_argument(
+        "--adjustment",
+        choices=["split_only", "total_return"],
+        default="split_only",
+        help="EODHD adjustment mode (split_only = like-for-like vs Polygon)",
+    )
     ap.add_argument("--json", default=None)
     args = ap.parse_args()
 
     poly_client = PolygonClient()
-    eod_provider = EODHDPriceProvider()
+    eod_provider = EODHDPriceProvider(adjustment=args.adjustment)
     names = pick_names(load_universe(args.universe_file), args.n_names)
     if "SPY" not in names:
         names.append("SPY")
@@ -217,6 +234,8 @@ def main() -> int:
         "n_flagged": len(flagged),
         "flagged_names": flagged,
         "validation": "FAIL - STOP (systematic divergence)" if flagged else "PASS",
+        "eodhd_adjustment": args.adjustment,
+        "polygon_adjustment": "split_only (adjusted=true)",
         "bars": {
             "max_rel_diff": MAX_REL_DIFF_BAR,
             "frac_gt_10bps": GT10BPS_FRAC_BAR,
@@ -227,11 +246,13 @@ def main() -> int:
     record = {
         "validated_at": datetime.now(tz=timezone.utc).isoformat(),
         "window": [args.start, args.end],
+        "eodhd_adjustment": args.adjustment,
         "summary": summary,
         "per_name": per_name,
     }
 
     print("-" * 72)
+    print(f"EODHD adjustment: {args.adjustment} vs Polygon adjusted=true (split-only)")
     print(f"VALIDATION: {summary['validation']} | flagged: {flagged or 'none'}")
     if args.json:
         with open(args.json, "w") as f:
