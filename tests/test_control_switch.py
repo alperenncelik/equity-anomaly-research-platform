@@ -131,10 +131,17 @@ def test_execute_node_active_proceeds(monkeypatch):
 
     # Switch is ACTIVE by default (conftest). Block at compliance so the node returns
     # quickly (network-free) — the point is it PASSES the kill-switch guard when active
-    # (default behavior preserved).
+    # (default behavior preserved). A non-empty position list is needed so execution
+    # reaches compliance (an empty approved subset would short-circuit earlier).
     monkeypatch.setattr(comp, "pre_trade_check", lambda **kw: (False, "nope"))
 
-    out = nodes.execute_node({"portfolio_signals": [], "briefing": "x"})
+    state = {
+        "portfolio_signals": [
+            {"ticker": "AAA", "weight": 0.05, "side": "long", "strategy": "pead", "size_usd": 5000.0}
+        ],
+        "briefing": "x",
+    }
+    out = nodes.execute_node(state)
     assert "Halted" not in out["execution_report"]
     assert "BLOCKED by compliance" in out["execution_report"]
 

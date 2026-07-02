@@ -65,6 +65,70 @@ async def send_message(text: str) -> None:
     await _bot.send_message(chat_id=CHAT_ID, text=text, parse_mode=None)
 
 
+def _build_approval_view(
+    *,
+    briefing: str,
+    risk_check: "RiskCheck",
+    portfolio_signals: list["PortfolioSignal"],
+    macro_regime: "MacroRegime",
+    selected: list[str],
+    thread_id: str,
+):
+    """Render the per-position approval message text + inline keyboard for a given
+    selection. Shared by the initial send and every re-render on a button tap so the view
+    is rebuilt from state each time (no accumulation). Returns (text, InlineKeyboardMarkup).
+
+    Every position starts UNSELECTED — nothing runs unless the trader explicitly approves
+    it (the zero-error default). callback_data encodes action:thread_id[:ticker]."""
+    chosen = set(selected)
+    regime_emoji = {"risk_on": "🟢", "neutral": "🟡", "risk_off": "🔴"}
+    r = macro_regime or {}
+    lines = [
+        f"📋 **Morning Brief — {thread_id}**",
+        "",
+        f"Regime: {regime_emoji.get(r.get('regime',''), '⚪')} {r.get('regime','?').upper()}",
+        f"VIX: {r.get('vix', 0):.1f} | 10Y-2Y: {r.get('yield_curve_spread', 0):.2f}%",
+        "",
+        "**Proposed Positions** (✅ = will execute):",
+    ]
+    for sig in portfolio_signals:
+        mark = "✅" if sig["ticker"] in chosen else "❌"
+        direction = "⬆️" if sig["side"] == "long" else "⬇️"
+        lines.append(
+            f"  {mark} {direction} {sig['ticker']} ${sig['size_usd']:,.0f} [{sig['strategy']}]"
+        )
+
+    lines += [
+        "",
+        f"**Risk:** VaR ${(risk_check or {}).get('var_95', 0):,.0f} | "
+        f"Gross ${(risk_check or {}).get('gross_exposure', 0):,.0f}",
+        "",
+        "**Briefing Summary:**",
+        briefing[:600] + ("…" if len(briefing) > 600 else ""),
+        "",
+        f"Selected: {', '.join(selected) if selected else 'none'} — "
+        "tap ✅/❌ per position, then ▶️ Execute selected.",
+    ]
+    text = "\n".join(lines)
+
+    rows = []
+    for sig in portfolio_signals:
+        t = sig["ticker"]
+        rows.append(
+            [
+                InlineKeyboardButton(f"✅ {t}", callback_data=f"pa:{thread_id}:{t}"),
+                InlineKeyboardButton(f"❌ {t}", callback_data=f"pr:{thread_id}:{t}"),
+            ]
+        )
+    rows.append(
+        [
+            InlineKeyboardButton("▶️ Execute selected", callback_data=f"exec:{thread_id}"),
+            InlineKeyboardButton("✖️ Cancel (no trades)", callback_data=f"cancel:{thread_id}"),
+        ]
+    )
+    return text, InlineKeyboardMarkup(rows)
+
+
 async def send_briefing_with_approval(
     briefing: str,
     risk_check: "RiskCheck",
@@ -73,45 +137,18 @@ async def send_briefing_with_approval(
     thread_id: str,
 ) -> None:
     """
-    Send the morning briefing + portfolio plan + risk summary with ✅/❌ buttons.
-    Callback data encodes the thread_id so the bot knows which graph to resume.
+    Send the morning briefing + portfolio plan + risk summary with PER-POSITION ✅/❌
+    buttons. Every position starts UNSELECTED (nothing executes unless explicitly
+    approved). callback_data encodes the thread_id so the bot knows which graph to resume.
     """
-    # ── Build message ─────────────────────────────────────────────────────────
-    regime_emoji = {"risk_on": "🟢", "neutral": "🟡", "risk_off": "🔴"}
-    r = macro_regime
-    lines = [
-        f"📋 **Morning Brief — {thread_id}**",
-        "",
-        f"Regime: {regime_emoji.get(r.get('regime',''), '⚪')} {r.get('regime','?').upper()}",
-        f"VIX: {r.get('vix', 0):.1f} | 10Y-2Y: {r.get('yield_curve_spread', 0):.2f}%",
-        "",
-        "**Proposed Positions:**",
-    ]
-    for sig in portfolio_signals:
-        direction = "⬆️" if sig["side"] == "long" else "⬇️"
-        lines.append(f"  {direction} {sig['ticker']} ${sig['size_usd']:,.0f} [{sig['strategy']}]")
-
-    lines += [
-        "",
-        f"**Risk:** VaR ${risk_check.get('var_95', 0):,.0f} | "
-        f"Gross ${risk_check.get('gross_exposure', 0):,.0f}",
-        "",
-        "**Briefing Summary:**",
-        briefing[:600] + ("…" if len(briefing) > 600 else ""),
-    ]
-
-    text = "\n".join(lines)
-
-    # ── Approval keyboard ─────────────────────────────────────────────────────
-    keyboard = InlineKeyboardMarkup(
-        [
-            [
-                InlineKeyboardButton("✅ Approve", callback_data=f"approve:{thread_id}"),
-                InlineKeyboardButton("❌ Reject", callback_data=f"reject:{thread_id}"),
-            ]
-        ]
+    text, keyboard = _build_approval_view(
+        briefing=briefing,
+        risk_check=risk_check,
+        portfolio_signals=portfolio_signals,
+        macro_regime=macro_regime,
+        selected=[],  # zero-error default: approve nothing until the trader taps ✅
+        thread_id=thread_id,
     )
-
     if _bot:
         await _bot.send_message(chat_id=CHAT_ID, text=text, reply_markup=keyboard, parse_mode=None)
     else:
@@ -179,14 +216,30 @@ def send_execution_report_sync(report: str) -> None:
 # ── Approval callback handler ─────────────────────────────────────────────────
 
 
+async def _resume_and_execute(GRAPH, config, thread_id: str) -> None:
+    """Resume the graph from the checkpoint (human_gate_node → execute_node). This is an
+    automated path with no operator watching, so a failure here is ALERTED (not just
+    logged) — execution errors must never be swallowed. The execution report itself is
+    sent from inside execute_node once the resume reaches it."""
+    try:
+        async for event in GRAPH.astream(None, config=config):
+            node = list(event.keys())[0] if event else "?"
+            log.info("[telegram] resumed %s: %s", thread_id, node)
+    except Exception as e:
+        log.error("[telegram] resume/execute failed: %s", e, exc_info=True)
+        from control.alerts import notify_alert
+
+        await notify_alert(f"⚠️ Execution error: {e}")
+
+
 async def handle_approval_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
-    Triggered when trader taps ✅ or ❌.
+    Per-position approval. Buttons: ✅/❌ per proposed position (toggles selection),
+    ▶️ Execute selected (resume with the approved subset), ✖️ Cancel (no trades).
 
-    1. Parse callback_data → approved bool + thread_id
-    2. Update graph state
-    3. Resume graph execution (runs human_gate_node → execute_node)
-    4. Acknowledge button press
+    callback_data = action:thread_id[:ticker] where action ∈ {pa, pr, exec, cancel}.
+    Each ✅/❌ tap persists the selection into graph state (selected_tickers) so a future
+    UI drives the same decisions; only 'exec' resumes the graph.
     """
     from graph.pipeline import get_graph  # import here to avoid circular at module load
 
@@ -195,34 +248,64 @@ async def handle_approval_callback(update: Update, context: ContextTypes.DEFAULT
     query = update.callback_query
     await query.answer()
 
-    data = query.data or ""
-    action, thread_id = data.split(":", 1) if ":" in data else (data, "")
-    approved = action == "approve"
-    note = f"Trader {'approved' if approved else 'rejected'} at {query.message.date}"
-
+    parts = (query.data or "").split(":")
+    action = parts[0] if parts else ""
+    thread_id = parts[1] if len(parts) > 1 else ""
+    ticker = parts[2] if len(parts) > 2 else ""
     config = {"configurable": {"thread_id": thread_id}}
 
-    # Inject trader's decision into checkpoint (async saver → async method)
-    await GRAPH.aupdate_state(config, {"approved": approved, "approval_note": note})
+    snapshot = await GRAPH.aget_state(config)
+    state = (snapshot.values if snapshot else {}) or {}
+    signals = state.get("portfolio_signals") or []
+    valid = [s["ticker"] for s in signals]
+    selected = set(state.get("selected_tickers") or [])
 
-    status_msg = (
-        "✅ Approved — executing orders..." if approved else "❌ Rejected — no trades today."
-    )
-    await query.edit_message_text(text=f"{query.message.text}\n\n{status_msg}", parse_mode=None)
-
-    if approved:
-        # Resume graph from checkpoint — runs human_gate_node → execute_node.
-        # This is an automated path with no operator watching: a failure here must
-        # raise an alert (not just log) so the trader knows execution did not complete.
+    # ── Per-position toggle ───────────────────────────────────────────────────
+    if action in ("pa", "pr"):
+        if action == "pa":
+            selected.add(ticker)
+        else:
+            selected.discard(ticker)
+        new_sel = [t for t in valid if t in selected]  # keep proposal order; drop unknowns
+        await GRAPH.aupdate_state(config, {"selected_tickers": new_sel})
+        text, keyboard = _build_approval_view(
+            briefing=state.get("briefing", ""),
+            risk_check=state.get("risk_check", {}),
+            portfolio_signals=signals,
+            macro_regime=state.get("macro_regime", {}),
+            selected=new_sel,
+            thread_id=thread_id,
+        )
         try:
-            async for event in GRAPH.astream(None, config=config):
-                node = list(event.keys())[0] if event else "?"
-                log.info("[telegram] resumed: %s", node)
-        except Exception as e:
-            log.error("[telegram] resume/execute failed: %s", e, exc_info=True)
-            from control.alerts import notify_alert
+            await query.edit_message_text(text=text, reply_markup=keyboard, parse_mode=None)
+        except Exception as e:  # e.g. "message is not modified" on a no-op re-tap
+            log.debug("[telegram] approval re-render skipped: %s", e)
+        return
 
-            await notify_alert(f"⚠️ Order execution FAILED after approval: {e}")
+    # ── Cancel — no trades, no resume ─────────────────────────────────────────
+    if action == "cancel":
+        await GRAPH.aupdate_state(config, {"approved": False, "approval_note": "cancelled"})
+        await query.edit_message_text(
+            text=f"{query.message.text}\n\n✖️ Cancelled — no trades today.", parse_mode=None
+        )
+        return
+
+    # ── Execute selected ──────────────────────────────────────────────────────
+    if action == "exec":
+        sel_list = [t for t in valid if t in selected]
+        await GRAPH.aupdate_state(
+            config,
+            {
+                "approved": True,
+                "selected_tickers": sel_list,
+                "approval_note": f"approved {len(sel_list)} position(s)",
+            },
+        )
+        summary = ", ".join(sel_list) if sel_list else "none"
+        await query.edit_message_text(
+            text=f"{query.message.text}\n\n✅ Executing selected: {summary}", parse_mode=None
+        )
+        await _resume_and_execute(GRAPH, config, thread_id)
 
 
 # ── /why command — per-position rationale for today's brief ──────────────────

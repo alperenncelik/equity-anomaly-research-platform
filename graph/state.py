@@ -101,6 +101,11 @@ class HedgeFundState(TypedDict):
     # ── human_gate_node ──
     approved: Optional[bool]  # None = pending, True/False = decided
     approval_note: str  # trader comment from Telegram
+    # Per-position approval: the tickers the trader selected to execute (a subset of
+    # portfolio_signals). ABSENT/None → execute ALL (backward-compatible with the old
+    # all-or-nothing approval and the offline pipeline). Native list[str] so it is
+    # checkpoint/JSON-safe. The selection lives here in state so a future UI reuses it.
+    selected_tickers: NotRequired[list[str]]
 
     # ── execute_node output ──
     orders: list[Order]
