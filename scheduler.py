@@ -46,6 +46,7 @@ from apscheduler.triggers.cron import CronTrigger
 
 from connectors.brokers import get_broker
 from connectors.telegram_connector import send_briefing_with_approval, send_message
+from control.switch import is_active
 from graph.pipeline import get_graph
 from graph.state import HedgeFundState
 from risk.live_monitor import run_live_risk_check
@@ -85,6 +86,9 @@ async def job_morning_pipeline():
     Start the pipeline. Graph runs until interrupt_before=["human_gate_node"].
     Stores checkpoint in Redis. job_premarket() picks it up at 08:30.
     """
+    if not is_active():
+        log.warning("Kill switch active — halted; skipping morning run.")
+        return
     set_correlation_id(_thread_id())  # tag this run's logs
     log.info("=== 06:00 Morning pipeline starting ===")
 
@@ -260,6 +264,22 @@ async def _run_position_exits() -> None:
 # ── Live risk monitor — runs every 60s during market hours ───────────────────
 
 
+async def _run_risk_and_exits() -> None:
+    """One live-monitor cycle: risk check + position exits. When the kill switch is
+    active, skip BOTH (no new stop/exit orders) — existing positions/orders are left
+    exactly as-is; the loop keeps running so /resume takes effect on the next tick."""
+    if not is_active():
+        log.info("Kill switch active — halted; skipping live risk + exit cycle.")
+        return
+    try:
+        await run_live_risk_check()
+    except Exception as e:
+        log.error("Live risk check error: %s", e, exc_info=True)
+    # Profit/holding exits — separate try so a failure here can't affect the risk
+    # check (and vice-versa).
+    await _run_position_exits()
+
+
 async def live_risk_loop():
     """
     Async loop independent of LangGraph.
@@ -272,13 +292,7 @@ async def live_risk_loop():
         market_close = now.replace(hour=20, minute=0, second=0, microsecond=0)
 
         if market_open <= now <= market_close and now.weekday() < 5:  # Mon–Fri
-            try:
-                await run_live_risk_check()
-            except Exception as e:
-                log.error("Live risk check error: %s", e, exc_info=True)
-            # Profit/holding exits — separate try so a failure here can't affect
-            # the risk check (and vice-versa).
-            await _run_position_exits()
+            await _run_risk_and_exits()
 
         await asyncio.sleep(60)
 

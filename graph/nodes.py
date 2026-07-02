@@ -223,6 +223,14 @@ def execute_node(state: HedgeFundState) -> dict:
 
     Output keys: orders, execution_report
     """
+    from control.switch import is_active
+
+    # ── Global kill switch: stand down (no broker call, no orders) while halted ─
+    # Only blocks NEW orders; existing positions/orders are untouched.
+    if not is_active():
+        log.warning("[execute_node] Kill switch active — halted; no orders submitted.")
+        return {"orders": [], "execution_report": "Halted — no orders submitted."}
+
     from agents.compliance_agent import pre_trade_check
     from connectors.brokers import get_broker
     from connectors.telegram_connector import send_execution_report_sync

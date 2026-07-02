@@ -328,6 +328,50 @@ async def handle_status_command(update: Update, context: ContextTypes.DEFAULT_TY
             pass
 
 
+async def handle_halt_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    /halt [reason] — global kill switch: DEACTIVATE the bot. Stops NEW automated
+    activity (morning pipeline, live risk/exit loop, order submission). Open positions
+    and working orders are NOT touched. Authorized chat only; /resume re-enables.
+    """
+    if not _authorized(update):
+        return  # silently ignore non-owner chats
+    chat = update.effective_chat
+    reason = " ".join(context.args).strip() if getattr(context, "args", None) else ""
+    try:
+        from control.switch import halt
+
+        halt(reason)
+        await chat.send_message(
+            "🛑 Bot deactivated — no new trades/loops. Open positions untouched. "
+            "/resume to re-enable."
+        )
+    except Exception as e:  # never crash the bot; tell the operator it did NOT persist
+        log.error("[telegram] /halt failed: %s", e, exc_info=True)
+        try:
+            await chat.send_message("⚠️ /halt FAILED — control plane unreachable. Bot state UNCHANGED.")
+        except Exception:
+            pass
+
+
+async def handle_resume_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """/resume — global kill switch: RE-ACTIVATE the bot. Authorized chat only."""
+    if not _authorized(update):
+        return  # silently ignore non-owner chats
+    chat = update.effective_chat
+    try:
+        from control.switch import resume
+
+        resume()
+        await chat.send_message("✅ Bot re-activated.")
+    except Exception as e:
+        log.error("[telegram] /resume failed: %s", e, exc_info=True)
+        try:
+            await chat.send_message("⚠️ /resume FAILED — control plane unreachable. Bot state UNCHANGED.")
+        except Exception:
+            pass
+
+
 # ── Bot application setup ─────────────────────────────────────────────────────
 
 
@@ -338,5 +382,7 @@ def build_bot_app() -> Application:
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("why", handle_why_command))
     app.add_handler(CommandHandler("status", handle_status_command))
+    app.add_handler(CommandHandler("halt", handle_halt_command))
+    app.add_handler(CommandHandler("resume", handle_resume_command))
     app.add_handler(CallbackQueryHandler(handle_approval_callback))
     return app

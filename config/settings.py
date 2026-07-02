@@ -61,6 +61,14 @@ class Settings(BaseSettings):
     risk_single_position_stop: float = 0.08
     risk_liquidate_on_breach: bool = False
 
+    # ── control (global kill switch — control/switch.py) ────────────────────────
+    # Redis connection for the transport-agnostic control plane (kill switch).
+    # Maps from the REDIS_URL env var (case-insensitive); same default the graph
+    # checkpointer uses, so both point at one Redis.
+    redis_url: str = "redis://localhost:6379"
+    # Redis key holding the active/inactive flag ({"active", "reason", "changed_at"}).
+    control_redis_key: str = "hedge_fund:control:active"
+
     # ── status command ──────────────────────────────────────────────────────────
     # Baseline equity for the /status total-return figure. Set to the paper
     # account's starting value; for a live account set it to your funding amount.
