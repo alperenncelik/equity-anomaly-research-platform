@@ -510,8 +510,129 @@ cross-sectional (dollar-neutral within-sector) construction, or an event/catalys
 with a plausible all-weather mechanism — each to be pre-registered and walk-forward tested
 from scratch.
 
-_Final program summary: Pairs → NO EDGE · Stat-arb → NO-GO · PEAD long → bull beta (NO-GO
+_Program summary (pre-§8): Pairs → NO EDGE · Stat-arb → NO-GO · PEAD long → bull beta (NO-GO
 net of market) · PEAD short (market-neutral) → GO only in the bull-window OOS, borrow-robust
 (§5) but **bull-conditional (§6) and not salvaged by a 200-MA risk-off filter (§7)**. Net
 result of the program: **no validated all-weather edge**; the honest next step is a new
 hypothesis, pre-registered and OOS-tested — not further tuning of the short book._
+
+---
+
+## 8. Betting-Against-Beta, H1 (sector-neutral, ex-ante beta-neutral) -> **NO-GO**
+
+**Hypothesis** (pre-registered in `docs/hypothesis-proposals-2026-07.md` H1; thresholds
+committed in `lowbeta/params.py` BEFORE any run). Leverage-constrained investors overpay
+for high-beta stocks, leaving low-beta underpriced per unit of risk (Black 1972;
+Frazzini-Pedersen 2014; within-industry per Asness-Frazzini-Pedersen 2014). Within each
+sector: long the bottom beta bucket, short the top, legs scaled by 1/leg-beta to ex-ante
+beta neutrality; gross 2.0x, per-name cap 2%, rebalance 21d, shorts charged 50 bps.
+Honest counter-cite on record: Novy-Marx-Velikov (2022) -- net-of-cost BAB alpha in liquid
+large caps is materially smaller; the memo's stated most-likely outcome was NO-GO.
+
+**Data window registration.** Per the pre-registered rule in `lowbeta/params.py`, the
+window is the longest span the Polygon plan serves, measured by
+`scripts/probe_polygon_history.py` and committed BEFORE the first backtest. Probe result:
+plan denied through 2021 (403 NOT_AUTHORIZED), earliest confirmed bar 2022-01-03 for all
+probe names -> registered start **2022-01-01** (the program standard). No pre-2022 bear
+legs are available on this plan; the single-2022-bear caveat therefore applies to this
+test exactly as to every prior one.
+
+**Setup.** 454 universe names + SPY (2 names excluded: sector unavailable, not guessed);
+EODHD sector snapshot (disclosed: not point-in-time); walk-forward train 252 / embargo 5 /
+test 126 / step 126 (first use of the formal purge/embargo from sec. 0 of the memo); grid
+fixed at 4 combos (beta window {126, 252} x buckets {5, 3}); IS picks by net Sharpe, OOS
+judges; costs per `backtest/costs.CostModel` + 50 bps borrow on live short notional.
+
+**Pre-registered thresholds** (`lowbeta/params.py`, verbatim): stitched-OOS net
+Sharpe > 0.3, PF > 1.05, %positive windows > 60, maxDD <= 15%, aligned |beta| < 0.15;
+stress columns (300 bps borrow, 10 bps slippage) reported alongside; regime gate on the
+full-period PRIMARY_COMBO book (2022 bear-leg net Sharpe >= 0 -> all-weather, [-0.5, 0)
+-> conditional, < -0.5 -> NO-GO).
+
+**Result** (7 OOS folds, 882 stitched OOS days, 2022-12-28 -> 2026-05-14; fold 7 skipped:
+OOS block extends past the data end -- skipped, not fabricated):
+
+| fold | OOS window | best (IS) | IS Sharpe | OOS Sharpe | OOS ret | aligned beta |
+|---|---|---|---|---|---|---|
+| 0 | 2022-12-28 -> 2023-06-21 | w126/b5 | 0.61 | -0.35 | -2.63% | -0.33 |
+| 1 | 2023-06-22 -> 2023-12-14 | w126/b5 | 0.50 | -0.48 | -2.50% | -0.26 |
+| 2 | 2023-12-15 -> 2024-06-07 | w252/b5 | -0.28 | -0.39 | -2.24% | -0.45 |
+| 3 | 2024-06-10 -> 2024-12-02 | w252/b3 | -0.57 | +1.39 | +6.29% | -0.32 |
+| 4 | 2024-12-03 -> 2025-05-27 | w126/b5 | 0.71 | +0.03 | -0.22% | -0.12 |
+| 5 | 2025-05-28 -> 2025-11-19 | w252/b5 | 1.18 | -1.68 | -11.55% | -0.46 |
+| 6 | 2025-11-20 -> 2026-05-14 | w252/b5 | -0.69 | -1.94 | -13.00% | -0.51 |
+
+| pre-registered check | actual | bar | pass? |
+|---|---|---|---|
+| OOS net Sharpe | **-0.59** | > 0.3 | FAIL |
+| OOS profit factor | 0.90 | > 1.05 | FAIL |
+| %positive OOS windows | 14.3% (1/7) | > 60 | FAIL |
+| max drawdown (net) | **-32.0%** | <= 15% | FAIL |
+| aligned beta vs SPY | **-0.28** | abs < 0.15 | FAIL |
+
+Stitched OOS net return **-24.79%**, Sortino -0.80. Stress columns (same per-fold combos,
+never re-selected): 300 bps borrow -> net Sharpe **-0.72**; 10 bps slippage -> **-0.63**
+(stress cannot rescue a fail; reported per the pre-declared table). Param stability across
+folds: beta_window 126 picked 3x / 252 picked 4x; quintiles picked 6x / terciles 1x --
+no stable IS preference, and IS-best was itself negative in 3 of 7 folds.
+
+Regime gate (full-period book, PRIMARY_COMBO w252/b5, nothing fitted): 2022 bear-leg
+(2022-01-03 -> 2022-10-14, n=205 days) net Sharpe **+0.69** -> the gate label alone would
+read "all-weather". It is moot: the gate is an additional bar, not a substitute -- the
+full-period book itself has net Sharpe -0.55 and aligned beta -0.24, i.e. the book made
+money in the bear the same way it lost money in the bull: residual short-market exposure.
+
+> **Source:** `results/lowbeta_bab_walkforward.json` (window registration:
+> `results/polygon_history_probe.json`) |
+> **Reproduce:** `python scripts/probe_polygon_history.py --json results/polygon_history_probe.json`
+> then `python scripts/backtest_lowbeta_wf.py --start 2022-01-01 --end 2026-06-30 --json lowbeta_wf.json`
+
+**Read -- why it failed (both pre-named failure modes, the secondary one dominant):**
+- **The ex-ante beta neutrality failed ex-post, persistently and in one direction.** Every
+  fold's aligned beta is negative (-0.12 to -0.51) despite the 1/leg-beta scaling: shrunk
+  trailing betas systematically under-estimated the realized beta gap between the high- and
+  low-beta buckets, leaving the book net short the market through a mega-cap-led rally.
+  This is verbatim the memo's stated secondary failure mode ("ex-ante beta neutrality
+  failing ex-post in a mega-cap-led rally... leaving the book effectively short-market
+  precisely when SPY rips -- this is measurable and the |beta| gate will catch it"). The
+  gate caught it. The worst bleeds (folds 5-6: -11.6%, -13.0%) coincide with the strongest
+  beta violations (-0.46, -0.51).
+- **No underlying alpha visible either.** Per-fold gross Sharpe is negative alongside net
+  (e.g. fold 0: -0.28 gross vs -0.35 net), IS-best Sharpe was negative in 3 of 7 folds, and
+  there is no IS->OOS persistence (IS 1.18 -> OOS -1.68 in fold 5). Consistent with the
+  memo's primary failure mode (Novy-Marx-Velikov: liquid large-cap BAB crowded to ~0) --
+  though with the beta leak this large, the two cannot be cleanly decomposed from this one
+  pre-registered run, and the stopping rule forbids the extra runs that would decompose
+  them. The pre-declared anti-cherry-pick diagnostics (same book without sector neutrality
+  / without beta scaling) were controls against a false GO and are moot on a NO-GO.
+- **The +0.69 bear-leg Sharpe is not an all-weather signal.** A book that is short-market
+  by leak profits in a bear mechanically. Reading it as regime robustness would repeat the
+  sec. 3 mistake in mirror image (there: bull beta dressed as alpha; here: bear "robustness"
+  that is just short beta).
+
+**Verdict: NO-GO.** All five pre-registered bars fail; per the pre-committed stopping rule
+in `lowbeta/params.py`, the one pre-declared stress table is reported above and the verdict
+stands -- no sweeps, no new windows, no re-runs, no beta-scaling salvage (re-fitting the
+neutralization after seeing it fail would be exactly the sec. 7 anti-pattern).
+
+**Caveats.** Single 2022 bear (probe confirms no deeper history on this plan); sector
+snapshot not point-in-time (disclosed; GICS changes are rare); survivorship in the 455-name
+list; 4.5y window is short for a monthly-horizon factor; costs/borrow per the platform's
+disclosed models, no real borrow feed.
+
+**Where this leaves the program.** H1 joins the kill list with a clean, fully
+pre-registered NO-GO -- the first hypothesis in the program where the window itself was
+registered by a committed probe before any run. The failure is informative: the
+constraint-based low-beta premium, in THIS universe (liquid US large caps, 2022-2026,
+mega-cap-led), is either crowded away or un-harvestable without a beta-neutralization
+method better than shrunk trailing betas -- and validating such a method would be a new
+pre-registered hypothesis, not a patch. Per the July 2026 memo ranking, the next candidate
+is **H2 (sector- and market-residualized idiosyncratic momentum)**, to be run against the
+same registered 2022-01-01 window and the same common gates.
+
+_Final program summary: Pairs -> NO EDGE | Stat-arb -> NO-GO | PEAD long -> bull beta
+(NO-GO net of market) | PEAD short (market-neutral) -> GO only in the bull-window OOS,
+borrow-robust (sec. 5) but bull-conditional (sec. 6), salvage rejected (sec. 7) | **BAB H1 ->
+NO-GO (sec. 8): all five bars fail, the ex-ante beta hedge leaked -0.28 short-market, and no
+gross alpha was visible underneath.** Still no validated all-weather edge; next up is the
+pre-registered H2 (residual momentum) on the same registered window._
