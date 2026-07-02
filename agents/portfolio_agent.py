@@ -30,7 +30,7 @@ from agents.llm_client import chat
 from ai.features import build_feature_set
 from ai.providers import get_feature_registry
 from risk.config import get_risk_limits
-from risk.sizing import equal_weight, notional
+from risk.sizing import equal_weight, floor_to_cents, notional
 
 if TYPE_CHECKING:
     from graph.state import MacroRegime, PairsSignal, PEADSignal, PortfolioSignal
@@ -191,7 +191,7 @@ def _leg(ticker, side, weight, size_usd, pair_id, leg, hedge_ratio) -> "Portfoli
         "weight": round(float(weight), 4),
         "side": side,
         "strategy": "pairs",
-        "size_usd": round(float(size_usd), 2),
+        "size_usd": floor_to_cents(float(size_usd)),  # floor: never round over the cap
         "pair_id": pair_id,
         "leg": leg,
         "hedge_ratio": round(float(hedge_ratio), 4),
@@ -283,7 +283,8 @@ def _parse_positions(raw: str, capital_usd: float, gross_cap: float) -> list["Po
                     "weight": round(weight, 4),
                     "side": "long" if p["side"] == "long" else "short",
                     "strategy": "pead",
-                    "size_usd": round(size, 2),
+                    # FLOOR (not round) so the capped size can never round back over the cap.
+                    "size_usd": floor_to_cents(size),
                 }
             )
         except (KeyError, ValueError, TypeError) as e:
@@ -323,6 +324,6 @@ def _trim_to_gross(positions, capital_usd, gross_cap) -> list["PortfolioSignal"]
         return positions
     factor = budget / gross
     for p in positions:
-        p["size_usd"] = round(p["size_usd"] * factor, 2)
+        p["size_usd"] = floor_to_cents(p["size_usd"] * factor)  # floor: never round over the cap
         p["weight"] = round(p["weight"] * factor, 4)
     return positions
