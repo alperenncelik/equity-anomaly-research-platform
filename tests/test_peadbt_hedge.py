@@ -42,8 +42,18 @@ def check(name: str, ok: bool, detail: str = "") -> None:
 
 def test_net_exposure_series():
     trips = [
-        {"entry_date": "2023-01-02", "exit_date": "2023-01-04", "side": "long", "entry_notional": 1000.0},
-        {"entry_date": "2023-01-03", "exit_date": "2023-01-05", "side": "short", "entry_notional": 500.0},
+        {
+            "entry_date": "2023-01-02",
+            "exit_date": "2023-01-04",
+            "side": "long",
+            "entry_notional": 1000.0,
+        },
+        {
+            "entry_date": "2023-01-03",
+            "exit_date": "2023-01-05",
+            "side": "short",
+            "entry_notional": 500.0,
+        },
     ]
     dates = ["2023-01-02", "2023-01-03", "2023-01-04", "2023-01-05", "2023-01-06"]
     exp = net_exposure_series(dates, trips)
@@ -151,14 +161,19 @@ def test_market_split_always_present():
     res = _run(spy_hedge=False)
     ms = res.market_split
     check("market_split populated", bool(ms) and "daily" in ms, str(list(ms)))
-    check("daily has up/down buckets", "spy_up_days" in ms["daily"] and "spy_down_days" in ms["daily"])
+    check(
+        "daily has up/down buckets", "spy_up_days" in ms["daily"] and "spy_down_days" in ms["daily"]
+    )
 
 
 def test_hedge_fields_populate_when_on():
     res = _run(spy_hedge=True)
     check("hedged_summary populated", bool(res.hedged_summary), str(list(res.hedged_summary)))
     check("hedge label", res.hedged_summary.get("hedge") == "beta1_spy_short")
-    check("hedged_verdict has checks+go", "checks" in res.hedged_verdict and "go" in res.hedged_verdict)
+    check(
+        "hedged_verdict has checks+go",
+        "checks" in res.hedged_verdict and "go" in res.hedged_verdict,
+    )
     check("hedged equity curve present", len(res.stitched_equity_hedged) >= 2)
     check("hedged market_split present", "market_split" in res.hedged_summary)
 

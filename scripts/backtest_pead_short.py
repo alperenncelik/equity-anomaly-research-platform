@@ -55,7 +55,11 @@ def _fmt_num(x):
 
 
 def _fmt_dd(x):
-    return f"-{abs(x) * 100:.2f}%" if isinstance(x, (int, float)) and not isinstance(x, bool) else "n/a"
+    return (
+        f"-{abs(x) * 100:.2f}%"
+        if isinstance(x, (int, float)) and not isinstance(x, bool)
+        else "n/a"
+    )
 
 
 def _fmt_rate(x):
@@ -79,26 +83,38 @@ def print_report(store: dict) -> None:
     print("\n" + "=" * 100)
     print("PEAD SHORT-SIDE WALK-FORWARD — is the short drift a market-neutral edge?")
     print("=" * 100)
-    print("PRE-REGISTERED thresholds (fixed before the run): net Sharpe > 0.3 | PF > 1.05 | "
-          "%pos > 60 | maxDD ≤ 25%")
-    print("   AND must survive net of market → the SPY-hedged / market-neutral row is the headline.")
-    print(f"   Short-financing haircut assumed: {store['borrow_bps']:.0f} bps/yr on short notional "
-          "(conservative for liquid large-caps; hard-to-borrow >> this).")
+    print(
+        "PRE-REGISTERED thresholds (fixed before the run): net Sharpe > 0.3 | PF > 1.05 | "
+        "%pos > 60 | maxDD ≤ 25%"
+    )
+    print(
+        "   AND must survive net of market → the SPY-hedged / market-neutral row is the headline."
+    )
+    print(
+        f"   Short-financing haircut assumed: {store['borrow_bps']:.0f} bps/yr on short notional "
+        "(conservative for liquid large-caps; hard-to-borrow >> this)."
+    )
 
     for hold, cons in store["by_hold"].items():
         so = cons["short_only"]
         dn = cons["dollar_neutral"]
         print("-" * 100)
         print(f"HOLD {hold} TRADING DAYS")
-        print(f"  [1] SHORT-ONLY (+SPY hedge) — {so['n_short_trades']} short trades, {so['n_windows']} windows:")
+        print(
+            f"  [1] SHORT-ONLY (+SPY hedge) — {so['n_short_trades']} short trades, {so['n_windows']} windows:"
+        )
         print(_line("gross (market-exposed)", so["gross_of_borrow_market_exposed"]))
         print(_line("net of borrow (mkt-exp)", so["net_of_borrow_market_exposed"]))
         print(_line("MARKET-NEUTRAL (headline)", so["market_neutral"]))
         print(f"      → VERDICT: {_go(so['verdict'])}")
-        print(f"  [2] DOLLAR-NEUTRAL long/short — {dn['n_long_trades']} long / {dn['n_short_trades']} short:")
+        print(
+            f"  [2] DOLLAR-NEUTRAL long/short — {dn['n_long_trades']} long / {dn['n_short_trades']} short:"
+        )
         print(_line("gross of borrow", dn["gross_of_borrow"]))
         print(_line("net of borrow (headline)", dn["net_of_borrow"]))
-        print(f"      → VERDICT: {_go(dn['verdict'])}  (longs have negative market-adj drift → they DRAG)")
+        print(
+            f"      → VERDICT: {_go(dn['verdict'])}  (longs have negative market-adj drift → they DRAG)"
+        )
 
     print("-" * 100)
     print("CAVEATS (honest):")
@@ -136,7 +152,9 @@ def render_chart(store: dict, out_path: str) -> None:
     fig, (ax_eq, ax_dd) = plt.subplots(
         2, 1, figsize=(10, 6), sharex=True, gridspec_kw={"height_ratios": [3, 1]}
     )
-    ax_eq.plot(x, eq, color="#6a51a3", linewidth=1.5, label="short-only market-neutral (net borrow)")
+    ax_eq.plot(
+        x, eq, color="#6a51a3", linewidth=1.5, label="short-only market-neutral (net borrow)"
+    )
     ax_eq.set_ylabel("Equity ($)")
     s = so["market_neutral"]
     go_plain = "GO" if so["verdict"].get("go") else "NO-GO"
@@ -169,12 +187,18 @@ def main() -> None:
     ap.add_argument("--start", default="2022-01-01")
     ap.add_argument("--end", default="2026-06-30")
     ap.add_argument("--universe-file", default=DEFAULT_UNIVERSE_FILE)
-    ap.add_argument("--notional-pct", type=float, default=0.01, help="notional per event (× capital)")
+    ap.add_argument(
+        "--notional-pct", type=float, default=0.01, help="notional per event (× capital)"
+    )
     ap.add_argument("--hold-days", type=int, default=40, help="primary hold (trading days)")
     ap.add_argument("--also-hold", type=int, default=60, help="second hold to report")
     ap.add_argument("--surprise-threshold", type=float, default=0.0, help="min |EPS surprise|")
-    ap.add_argument("--short-borrow-bps", type=float, default=DEFAULT_BORROW_BPS,
-                    help="annualized borrow bps on short notional (disclosed assumption)")
+    ap.add_argument(
+        "--short-borrow-bps",
+        type=float,
+        default=DEFAULT_BORROW_BPS,
+        help="annualized borrow bps on short notional (disclosed assumption)",
+    )
     ap.add_argument("--max-dd", type=float, default=0.25, help="max-drawdown bound for the verdict")
     ap.add_argument("--benchmark", default="SPY")
     ap.add_argument("--json", default=None)
@@ -195,16 +219,24 @@ def main() -> None:
         return
     print(f"Fetching earnings: {len(tickers)} tickers, {args.start}→{args.end}…")
     rows_by_ticker, fstats = fetch_earnings(
-        client, tickers, args.start, args.end,
-        cache_dir=args.earnings_cache_dir, use_cache=not args.no_cache,
+        client,
+        tickers,
+        args.start,
+        args.end,
+        cache_dir=args.earnings_cache_dir,
+        use_cache=not args.no_cache,
     )
     events = build_events(rows_by_ticker, max_abs, args.start, args.end)
-    print(f"Earnings: {fstats['misses']} network, {fstats['hits']} cached | {len(events)} gated events")
+    print(
+        f"Earnings: {fstats['misses']} network, {fstats['hits']} cached | {len(events)} gated events"
+    )
     if not events:
         print("No gated events — nothing to analyze (missing = reported, not guessed).")
         return
 
-    md = wrap_if_enabled(get_market_data_service(), cache_dir=args.cache_dir, enabled=not args.no_cache)
+    md = wrap_if_enabled(
+        get_market_data_service(), cache_dir=args.cache_dir, enabled=not args.no_cache
+    )
     capital = float(settings.backtest_initial_capital)
 
     holds = [args.hold_days] + ([args.also_hold] if args.also_hold != args.hold_days else [])
@@ -212,13 +244,19 @@ def main() -> None:
     for hold in holds:
         print(f"Walk-forward (fixed hold {hold}, threshold {args.surprise_threshold})…")
         wf = PEADWalkForward(
-            events=events, settings=settings, cost_model=cost, market_data=md,
+            events=events,
+            settings=settings,
+            cost_model=cost,
+            market_data=md,
             benchmark=args.benchmark,
             grid=[{"hold_days": hold, "surprise_threshold": args.surprise_threshold}],
             notional_pct=args.notional_pct,
-            universe_source=os.path.basename(args.universe_file), universe_size=len(tickers),
+            universe_source=os.path.basename(args.universe_file),
+            universe_size=len(tickers),
         )
-        res = wf.run(args.start, args.end, train_days=252, test_days=126, step_days=126, max_dd=args.max_dd)
+        res = wf.run(
+            args.start, args.end, train_days=252, test_days=126, step_days=126, max_dd=args.max_dd
+        )
         cons = build_constructions(
             res, wf._spy_close, wf._spy_returns, capital, args.short_borrow_bps, args.max_dd
         )
@@ -228,9 +266,16 @@ def main() -> None:
     render_chart(store, args.out)
     if args.json:
         payload = {
-            "config": {"start": args.start, "end": args.end, "notional_pct": args.notional_pct,
-                       "holds": holds, "borrow_bps": args.short_borrow_bps, "max_dd": args.max_dd,
-                       "surprise_threshold": args.surprise_threshold, "universe_size": len(tickers)},
+            "config": {
+                "start": args.start,
+                "end": args.end,
+                "notional_pct": args.notional_pct,
+                "holds": holds,
+                "borrow_bps": args.short_borrow_bps,
+                "max_dd": args.max_dd,
+                "surprise_threshold": args.surprise_threshold,
+                "universe_size": len(tickers),
+            },
             "by_hold": {str(h): _json_safe(c) for h, c in store["by_hold"].items()},
         }
         with open(args.json, "w") as f:

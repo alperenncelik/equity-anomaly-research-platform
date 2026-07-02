@@ -162,7 +162,9 @@ async def job_premarket():
         snapshot = await GRAPH.aget_state(config)
         state = (snapshot.values if snapshot else None) or {}
         if not state:
-            await get_control_channel().notify("⚠️ 08:30 job: no checkpoint found — did 06:00 pipeline run?")
+            await get_control_channel().notify(
+                "⚠️ 08:30 job: no checkpoint found — did 06:00 pipeline run?"
+            )
             return
 
         # Defect B: only send the approval UI if the graph is genuinely paused at
@@ -172,7 +174,9 @@ async def job_premarket():
         if not snapshot.next:
             violations = (state.get("risk_check") or {}).get("violations") or []
             reasons = "; ".join(violations) if violations else "see logs"
-            await get_control_channel().notify(f"⚠️ Risk FAILED — no trades today. Reason(s): {reasons}")
+            await get_control_channel().notify(
+                f"⚠️ Risk FAILED — no trades today. Reason(s): {reasons}"
+            )
             log.warning("=== 08:30: risk aborted — approval UI suppressed ===")
             return
 

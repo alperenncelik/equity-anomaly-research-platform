@@ -139,11 +139,7 @@ class LowBetaBacktester:
         mkt = win[:, self._mkt_col]
         uni = win[:, self._uni_cols]
         vals = shrunk_betas(uni, mkt)
-        return {
-            tk: float(v)
-            for tk, v in zip(self._uni_tickers, vals)
-            if np.isfinite(v)
-        }
+        return {tk: float(v) for tk, v in zip(self._uni_tickers, vals) if np.isfinite(v)}
 
     def _weights_at(self, t: int) -> dict[str, float]:
         betas = self._betas_at(t)

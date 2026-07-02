@@ -536,12 +536,22 @@ def test_position_at_cap_passes_with_nonround_equity():
         LIMITS, net_exposure_limit=1.0, gross_exposure_limit=1.0, sector_net_exposure_limit=1.0
     )
     # (a1) the FLOORED cap size (what portfolio_agent now produces) passes cleanly.
-    floored = {"ticker": "AAPL", "weight": lim, "side": "long", "strategy": "pead",
-               "size_usd": floor_to_cents(cap_eq * lim)}
+    floored = {
+        "ticker": "AAPL",
+        "weight": lim,
+        "side": "long",
+        "strategy": "pead",
+        "size_usd": floor_to_cents(cap_eq * lim),
+    }
     r1 = evaluate_risk([floored], cap_eq, RISK_ON, limits=relaxed)
     # (a2) even the PRE-FIX round-half-up value (10.000005%) passes via the tolerance backstop.
-    rounded = {"ticker": "AAPL", "weight": lim, "side": "long", "strategy": "pead",
-               "size_usd": round(cap_eq * lim, 2)}
+    rounded = {
+        "ticker": "AAPL",
+        "weight": lim,
+        "side": "long",
+        "strategy": "pead",
+        "size_usd": round(cap_eq * lim, 2),
+    }
     r2 = evaluate_risk([rounded], cap_eq, RISK_ON, limits=relaxed)
     check(
         "position_at_cap_passes_nonround_equity",
@@ -556,8 +566,13 @@ def test_genuine_over_cap_still_flagged():
     relaxed = replace(
         LIMITS, net_exposure_limit=1.0, gross_exposure_limit=1.0, sector_net_exposure_limit=1.0
     )
-    over = {"ticker": "AAPL", "weight": 0.12, "side": "long", "strategy": "pead",
-            "size_usd": round(cap_eq * 0.12, 2)}  # 12% >> 10% cap
+    over = {
+        "ticker": "AAPL",
+        "weight": 0.12,
+        "side": "long",
+        "strategy": "pead",
+        "size_usd": round(cap_eq * 0.12, 2),
+    }  # 12% >> 10% cap
     r = evaluate_risk([over], cap_eq, RISK_ON, limits=relaxed)
     check(
         "genuine_over_cap_still_flagged",

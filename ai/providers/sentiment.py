@@ -14,6 +14,7 @@ No fabrication: a ticker whose sentiment can't be determined maps to None; if
 there are no tickers, the block is omitted entirely. Defensive — a failure for
 one ticker never raises into the registry.
 """
+
 from __future__ import annotations
 
 import logging
@@ -45,16 +46,18 @@ class SentimentFeatureProvider:
         md = ctx.get("market_data")
         if md is None:
             from connectors.market_data import get_market_data_service
+
             md = get_market_data_service()
 
         from ai.news_sentiment import score_news
+
         max_headlines = get_settings().sentiment_max_headlines
 
         block: dict[str, Optional[float]] = {}
         for ticker in tickers:
             try:
                 news = md.get_news(ticker, limit=max_headlines)
-                block[ticker] = score_news(news)   # float | None, never fabricated
+                block[ticker] = score_news(news)  # float | None, never fabricated
             except Exception as e:  # one bad ticker must not break the block
                 log.warning("[sentiment] %s scoring failed: %s", ticker, e)
                 block[ticker] = None

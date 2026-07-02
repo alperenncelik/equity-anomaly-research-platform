@@ -53,7 +53,9 @@ def flat_rate(bps: float) -> Callable[[dict], float]:
     return lambda _t: float(bps)
 
 
-def make_tiered_rate_fn(abs_surprises, pctiles=TIER_PCTILES, tier_bps=TIER_BPS) -> Callable[[dict], float]:
+def make_tiered_rate_fn(
+    abs_surprises, pctiles=TIER_PCTILES, tier_bps=TIER_BPS
+) -> Callable[[dict], float]:
     """A per-trade borrow-bps function: bucket a trade by |its surprise| against the
     percentile thresholds of the shorted population, return the tier's bps. STYLIZED,
     disclosed — not real borrow data."""

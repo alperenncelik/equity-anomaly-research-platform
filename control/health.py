@@ -21,8 +21,12 @@ from config.settings import get_settings
 log = logging.getLogger(__name__)
 
 _STATUS_EMOJI = {
-    "ok": "✅", "active": "✅", "halted": "🛑",
-    "stale": "⚠️", "unavailable": "❌", "unknown": "❔",
+    "ok": "✅",
+    "active": "✅",
+    "halted": "🛑",
+    "stale": "⚠️",
+    "unavailable": "❌",
+    "unknown": "❔",
 }
 # Statuses that make the overall report "degraded" (a deliberate halt does NOT).
 _BAD = ("unavailable", "stale")
@@ -119,7 +123,9 @@ def health_check(
         "broker": _probe_broker(broker),
         "redis": _probe_redis(store),
         "market_data": _probe_market_data(market_data),
-        "live_loop": _heartbeat_status(store, "live_risk_loop", now, s.health_live_loop_max_age_sec),
+        "live_loop": _heartbeat_status(
+            store, "live_risk_loop", now, s.health_live_loop_max_age_sec
+        ),
         "pipeline": _heartbeat_status(store, "pipeline", now, s.health_pipeline_max_age_sec),
         "control_switch": _probe_switch(switch),
     }

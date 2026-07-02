@@ -199,6 +199,7 @@ def _toggle_sentiment(enabled: bool, backend: str = "llm"):
     import os
 
     from config.settings import reload_settings
+
     if enabled:
         os.environ["FEATURE_SENTIMENT_ENABLED"] = "true"
     else:
@@ -211,6 +212,7 @@ def _restore_sentiment():
     import os
 
     from config.settings import reload_settings
+
     os.environ.pop("FEATURE_SENTIMENT_ENABLED", None)
     os.environ.pop("SENTIMENT_BACKEND", None)
     reload_settings()
@@ -218,40 +220,52 @@ def _restore_sentiment():
 
 def test_sentiment_available_gating():
     from ai.providers.sentiment import SentimentFeatureProvider
+
     p = SentimentFeatureProvider()
     try:
         _toggle_sentiment(False)
         off = p.available()
         _toggle_sentiment(True, backend="llm")
         on = p.available()
-        _toggle_sentiment(True, backend="finbert")   # backend not wired here
+        _toggle_sentiment(True, backend="finbert")  # backend not wired here
         finbert = p.available()
     finally:
         _restore_sentiment()
-    check("sentiment_available_gating", (not off) and on and (not finbert),
-          f"off={off} on={on} finbert={finbert}")
+    check(
+        "sentiment_available_gating",
+        (not off) and on and (not finbert),
+        f"off={off} on={on} finbert={finbert}",
+    )
 
 
 def test_sentiment_features_for_scores_tickers():
     import ai.news_sentiment as ns
     from ai.providers.sentiment import SentimentFeatureProvider
+
     saved = ns.score_news
-    ns.score_news = lambda news, **k: 0.5      # deterministic, no LLM
+    ns.score_news = lambda news, **k: 0.5  # deterministic, no LLM
     try:
         _toggle_sentiment(True)
         p = SentimentFeatureProvider()
-        block = p.features_for({"pead_signals": [{"ticker": "BB"}],
-                                "pairs_signals": [{"pair": ("GS", "MS")}],
-                                "market_data": _FakeMD()})
+        block = p.features_for(
+            {
+                "pead_signals": [{"ticker": "BB"}],
+                "pairs_signals": [{"pair": ("GS", "MS")}],
+                "market_data": _FakeMD(),
+            }
+        )
     finally:
         ns.score_news = saved
         _restore_sentiment()
-    ok = block == {"BB": 0.5, "GS": 0.5, "MS": 0.5} and all(type(v) is float for v in block.values())
+    ok = block == {"BB": 0.5, "GS": 0.5, "MS": 0.5} and all(
+        type(v) is float for v in block.values()
+    )
     check("sentiment_features_for_scores_tickers", ok, f"block={block}")
 
 
 def test_registry_includes_sentiment_when_enabled():
     import ai.news_sentiment as ns
+
     saved = ns.score_news
     ns.score_news = lambda news, **k: -0.3
     try:
@@ -268,6 +282,7 @@ def test_registry_includes_sentiment_when_enabled():
 
 def test_sentiment_no_tickers_returns_none():
     from ai.providers.sentiment import SentimentFeatureProvider
+
     try:
         _toggle_sentiment(True)
         out = SentimentFeatureProvider().features_for({"market_data": _FakeMD()})

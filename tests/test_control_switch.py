@@ -66,8 +66,12 @@ def test_halt_resume_roundtrip():
     assert isinstance(ret["changed_at"], str)  # native / JSON-safe
     assert sw.is_active() is False
     st = sw.get_state()
-    assert st == {"active": False, "reason": "looks wrong",
-                  "changed_at": ret["changed_at"], "available": True}
+    assert st == {
+        "active": False,
+        "reason": "looks wrong",
+        "changed_at": ret["changed_at"],
+        "available": True,
+    }
     json.dumps(st)
     sw.resume()
     assert sw.is_active() is True
@@ -137,7 +141,13 @@ def test_execute_node_active_proceeds(monkeypatch):
 
     state = {
         "portfolio_signals": [
-            {"ticker": "AAA", "weight": 0.05, "side": "long", "strategy": "pead", "size_usd": 5000.0}
+            {
+                "ticker": "AAA",
+                "weight": 0.05,
+                "side": "long",
+                "strategy": "pead",
+                "size_usd": 5000.0,
+            }
         ],
         "briefing": "x",
     }

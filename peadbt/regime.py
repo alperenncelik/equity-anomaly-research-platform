@@ -75,8 +75,16 @@ def bucket_report(returns, dates, max_dd: float = 0.25) -> dict:
     r = [float(x) for x in returns]
     n = len(r)
     if n == 0:
-        return {"n_days": 0, "mean_daily": None, "net_sharpe": None, "profit_factor": None,
-                "max_drawdown": None, "pct_positive_months": None, "n_months": 0, "verdict": None}
+        return {
+            "n_days": 0,
+            "mean_daily": None,
+            "net_sharpe": None,
+            "profit_factor": None,
+            "max_drawdown": None,
+            "pct_positive_months": None,
+            "n_months": 0,
+            "verdict": None,
+        }
     pm, nm = pct_positive_months(r, dates)
     summary = {
         "n_days": n,
@@ -135,10 +143,10 @@ def _spy_features(closes) -> dict:
     ma = statistics.fmean(c[-MA_WINDOW:]) if len(c) >= MA_WINDOW else None
     vol = None
     if len(c) >= VOL_WINDOW + 1:
-        win = c[-(VOL_WINDOW + 1):]
+        win = c[-(VOL_WINDOW + 1) :]
         rets = [win[i] / win[i - 1] - 1.0 for i in range(1, len(win)) if win[i - 1] > 0]
         if len(rets) > 1:
-            vol = statistics.pstdev(rets) * (M.TRADING_DAYS ** 0.5)
+            vol = statistics.pstdev(rets) * (M.TRADING_DAYS**0.5)
     peak_win = c[-DD_WINDOW:] if len(c) >= DD_WINDOW else c
     dd = close / max(peak_win) - 1.0 if peak_win and max(peak_win) > 0 else None
     return {"close": close, "ma": ma, "vol": vol, "dd": dd}
@@ -163,15 +171,18 @@ def spy_regime_labels(
     dd_lab: dict[str, Optional[str]] = {}
     for d, f in feats.items():
         trend[d] = (
-            None if f["ma"] is None or f["close"] is None
+            None
+            if f["ma"] is None or f["close"] is None
             else ("spy_above_200ma" if f["close"] >= f["ma"] else "spy_below_200ma")
         )
         vol_lab[d] = (
-            None if f["vol"] is None or vol_median is None
+            None
+            if f["vol"] is None or vol_median is None
             else ("high_vol" if f["vol"] >= vol_median else "low_vol")
         )
         dd_lab[d] = (
-            None if f["dd"] is None
+            None
+            if f["dd"] is None
             else ("spy_drawdown" if f["dd"] <= -dd_threshold else "spy_normal")
         )
     return {

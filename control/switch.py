@@ -87,8 +87,13 @@ class KillSwitch:
             raw = self._redis().get(self._key)
         except Exception as e:  # noqa: BLE001
             log.error("[control] get_state — control plane unreachable: %s", e)
-            return {"active": False, "reason": "", "changed_at": None,
-                    "available": False, "error": str(e)}
+            return {
+                "active": False,
+                "reason": "",
+                "changed_at": None,
+                "available": False,
+                "error": str(e),
+            }
         if raw is None:
             return {"active": True, "reason": "", "changed_at": None, "available": True}
         try:
@@ -110,8 +115,9 @@ class KillSwitch:
         except Exception as e:  # noqa: BLE001 — surface, never a false success
             log.error("[control] failed to persist switch state: %s", e)
             raise ControlUnavailable(str(e)) from e
-        log.warning("[control] kill switch → %s (reason=%r)",
-                    "ACTIVE" if active else "HALTED", reason)
+        log.warning(
+            "[control] kill switch → %s (reason=%r)", "ACTIVE" if active else "HALTED", reason
+        )
         return dict(doc)
 
     def halt(self, reason: str = "") -> dict:

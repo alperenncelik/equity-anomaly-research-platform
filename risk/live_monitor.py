@@ -101,7 +101,9 @@ async def _handle_position_stop(position, unrealized_pct: float) -> None:
         await get_control_channel().notify(msg)
     except Exception as e:
         log.error("[live_risk] Failed to close %s on stop: %s", symbol, e)
-        await get_control_channel().notify(f"⚠️ Stop-loss on {symbol} triggered but close FAILED: {e}")
+        await get_control_channel().notify(
+            f"⚠️ Stop-loss on {symbol} triggered but close FAILED: {e}"
+        )
 
 
 def reset_session() -> None:

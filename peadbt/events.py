@@ -107,8 +107,10 @@ def entry_index(report_date: date, before_market: bool, dates: list[date]) -> in
       * AfterMarket / unknown → first business day STRICTLY AFTER report_date.
     Returns None when no such day falls within `dates` (event un-enterable in range).
     """
-    idx = bisect.bisect_left(dates, report_date) if before_market else bisect.bisect_right(
-        dates, report_date
+    idx = (
+        bisect.bisect_left(dates, report_date)
+        if before_market
+        else bisect.bisect_right(dates, report_date)
     )
     return idx if idx < len(dates) else None
 

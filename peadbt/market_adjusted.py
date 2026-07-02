@@ -282,7 +282,9 @@ class MarketAdjustedAnalysis:
                         "direction": side,
                         "signed_raw": dir_ * sret,
                         "signed_madj": dir_ * (sret - mret),
-                        "signed_betaadj": (dir_ * (sret - beta * mret) if beta is not None else None),
+                        "signed_betaadj": (
+                            dir_ * (sret - beta * mret) if beta is not None else None
+                        ),
                     }
                 )
         return rows, skipped

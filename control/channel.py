@@ -257,6 +257,7 @@ def reset_control_channel() -> None:
 
 # ── sync bridge (for sync graph nodes) ────────────────────────────────────────
 
+
 def _run_coro(coro) -> None:
     """Run an async coroutine to completion from synchronous code (LangGraph nodes are
     plain sync functions). Works whether or not a loop is already running on this thread."""

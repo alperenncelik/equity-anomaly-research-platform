@@ -4,7 +4,11 @@
 pytest>=8.0
 pytest-cov>=5.0
 ruff>=0.6
-black>=24.0
+# Pinned EXACTLY: black's formatting output changes between releases, so an
+# unpinned range makes `make format` reformat the whole repo whenever a newer
+# black lands in the venv (churn unrelated to the actual change). Bump this pin
+# deliberately, in its own commit, and reformat the repo in that same commit.
+black==26.5.1
 pre-commit>=3.7
 
 # ── Dev-only charting (scripts/equity_chart.py) ──────────────────────────────

@@ -63,8 +63,15 @@ class _FakePrices:
 
 
 def _long_event(ticker: str, rd: date) -> EarningsEvent:
-    return EarningsEvent(ticker, rd, before_market=True, timing_known=True,
-                         actual_eps=1.10, consensus_eps=1.00, surprise=0.10)
+    return EarningsEvent(
+        ticker,
+        rd,
+        before_market=True,
+        timing_known=True,
+        actual_eps=1.10,
+        consensus_eps=1.00,
+        surprise=0.10,
+    )
 
 
 # ── (a) pure aggregators ──────────────────────────────────────────────────────
@@ -75,7 +82,9 @@ def test_bucket_by_spy_sign():
     spy = [0.01, -0.02, -0.01, 0.005]
     b = bucket_by_spy_sign(book, spy)
     check("up bucket mean", abs(b["spy_up_days"]["mean"] - 0.02) < 1e-12, str(b["spy_up_days"]))
-    check("down bucket mean", abs(b["spy_down_days"]["mean"] - 0.005) < 1e-12, str(b["spy_down_days"]))
+    check(
+        "down bucket mean", abs(b["spy_down_days"]["mean"] - 0.005) < 1e-12, str(b["spy_down_days"])
+    )
     check("up n", b["spy_up_days"]["n"] == 2)
     check("down n", b["spy_down_days"]["n"] == 2)
     check("all hit-rate", abs(b["all"]["hit_rate"] - 0.75) < 1e-12, str(b["all"]))
@@ -96,22 +105,66 @@ def test_monthly_split():
 
 def test_car_aggregate_none_excluded():
     rows = [
-        {"hold": 10, "direction": "long", "signed_raw": 0.05, "signed_madj": 0.03, "signed_betaadj": 0.02},
-        {"hold": 10, "direction": "long", "signed_raw": 0.07, "signed_madj": 0.05, "signed_betaadj": None},
-        {"hold": 10, "direction": "short", "signed_raw": -0.01, "signed_madj": 0.01, "signed_betaadj": 0.0},
+        {
+            "hold": 10,
+            "direction": "long",
+            "signed_raw": 0.05,
+            "signed_madj": 0.03,
+            "signed_betaadj": 0.02,
+        },
+        {
+            "hold": 10,
+            "direction": "long",
+            "signed_raw": 0.07,
+            "signed_madj": 0.05,
+            "signed_betaadj": None,
+        },
+        {
+            "hold": 10,
+            "direction": "short",
+            "signed_raw": -0.01,
+            "signed_madj": 0.01,
+            "signed_betaadj": 0.0,
+        },
     ]
     agg = car_aggregate(rows)
     long10 = agg["by_hold"][10]["long"]
     check("long n_events", long10["n_events"] == 2)
-    check("long mkt-adj mean", abs(long10["market_adj"]["mean"] - 0.04) < 1e-12, str(long10["market_adj"]))
+    check(
+        "long mkt-adj mean",
+        abs(long10["market_adj"]["mean"] - 0.04) < 1e-12,
+        str(long10["market_adj"]),
+    )
     check("beta-adj None excluded", long10["beta_adj"]["n"] == 1, str(long10["beta_adj"]))
     check("long %pos", long10["market_adj"]["pct_pos"] == 1.0)
     check("all group n", agg["by_hold"][10]["all"]["n_events"] == 3)
 
 
 def test_trailing_beta():
-    spy = [0.01, -0.02, 0.015, -0.01, 0.02, -0.005, 0.03, -0.015, 0.008, -0.02,
-           0.012, -0.018, 0.02, -0.01, 0.005, -0.02, 0.03, -0.006, 0.01, -0.02, 0.015, -0.01]
+    spy = [
+        0.01,
+        -0.02,
+        0.015,
+        -0.01,
+        0.02,
+        -0.005,
+        0.03,
+        -0.015,
+        0.008,
+        -0.02,
+        0.012,
+        -0.018,
+        0.02,
+        -0.01,
+        0.005,
+        -0.02,
+        0.03,
+        -0.006,
+        0.01,
+        -0.02,
+        0.015,
+        -0.01,
+    ]
     stock = [2.0 * x for x in spy]
     b = trailing_beta(stock, spy)
     check("beta ~ 2", b is not None and abs(b - 2.0) < 1e-9, str(b))
@@ -122,14 +175,14 @@ def test_trailing_beta():
 
 
 def _growth(base: float, rate: float, n: int) -> list[float]:
-    return [base * (rate ** i) for i in range(n)]
+    return [base * (rate**i) for i in range(n)]
 
 
 def test_pure_beta_has_zero_market_adjusted_car():
     dates = business_days("2023-01-02", "2023-04-30")
     n = len(dates)
     spy = _growth(100.0, 1.01, n)  # SPY compounds +1%/day
-    mkt = _growth(50.0, 1.01, n)   # stock grows at EXACTLY SPY's rate → pure beta
+    mkt = _growth(50.0, 1.01, n)  # stock grows at EXACTLY SPY's rate → pure beta
     md = _FakePrices(dates, {"SPY": spy, "MKT": mkt})
     a = MarketAdjustedAnalysis(md, [_long_event("MKT", dates[0])], dates, car_holds=(5, 10))
     res = a.run()
@@ -143,7 +196,7 @@ def test_pure_beta_has_zero_market_adjusted_car():
 def test_real_drift_survives_market_removal():
     dates = business_days("2023-01-02", "2023-04-30")
     n = len(dates)
-    spy = _growth(100.0, 1.01, n)   # +1%/day
+    spy = _growth(100.0, 1.01, n)  # +1%/day
     drift = _growth(50.0, 1.02, n)  # stock grows FASTER than SPY → real idiosyncratic drift
     md = _FakePrices(dates, {"SPY": spy, "DRIFT": drift})
     a = MarketAdjustedAnalysis(md, [_long_event("DRIFT", dates[0])], dates, car_holds=(5, 10))

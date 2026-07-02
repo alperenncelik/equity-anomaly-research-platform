@@ -93,7 +93,8 @@ def test_health_through_channel(monkeypatch):
     import control.health as health_mod
 
     monkeypatch.setattr(
-        health_mod, "health_check",
+        health_mod,
+        "health_check",
         lambda **kw: {"overall": "ok", "checked_at": "t", "components": {}},
     )
     ch = FakeControlChannel()
@@ -123,7 +124,10 @@ def test_why_through_channel(monkeypatch):
 
     monkeypatch.setattr(we, "build_why_report", lambda *a, **k: "WHY REPORT")
     state = {
-        "portfolio_signals": _signals(), "pairs_signals": [], "pead_signals": [], "macro_regime": {}
+        "portfolio_signals": _signals(),
+        "pairs_signals": [],
+        "pead_signals": [],
+        "macro_regime": {},
     }
     monkeypatch.setattr(
         pipeline, "get_graph", lambda: FakeGraph(FakeSnapshot(state, ("human_gate_node",)))
@@ -145,9 +149,17 @@ def test_why_no_brief_through_channel(monkeypatch):
 def test_approve_execute_roundtrip_through_channel(monkeypatch):
     import graph.pipeline as pipeline
 
-    g = FakeGraph(FakeSnapshot(
-        {"portfolio_signals": _signals(), "briefing": "b", "risk_check": {}, "macro_regime": {}},
-        ("human_gate_node",)))
+    g = FakeGraph(
+        FakeSnapshot(
+            {
+                "portfolio_signals": _signals(),
+                "briefing": "b",
+                "risk_check": {},
+                "macro_regime": {},
+            },
+            ("human_gate_node",),
+        )
+    )
     monkeypatch.setattr(pipeline, "get_graph", lambda: g)
     ch = FakeControlChannel()
 

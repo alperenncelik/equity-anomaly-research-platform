@@ -40,7 +40,11 @@ def check(name: str, ok: bool, detail: str = "") -> None:
 
 def test_percentile():
     check("median", abs(percentile([1, 2, 3, 4, 5], 50) - 3.0) < 1e-9)
-    check("p75 interp", abs(percentile([0, 1, 2, 3], 75) - 2.25) < 1e-9, str(percentile([0, 1, 2, 3], 75)))
+    check(
+        "p75 interp",
+        abs(percentile([0, 1, 2, 3], 75) - 2.25) < 1e-9,
+        str(percentile([0, 1, 2, 3], 75)),
+    )
     check("empty None", percentile([], 50) is None)
 
 
@@ -63,15 +67,33 @@ def test_tiered_rate_fn():
 def test_weighted_borrow_and_haircut():
     dates = ["d0", "d1", "d2"]
     trips = [
-        {"side": "short", "entry_date": "d0", "exit_date": "d2", "entry_notional": 100_000.0, "surprise": -0.2},
-        {"side": "short", "entry_date": "d0", "exit_date": "d2", "entry_notional": 50_000.0, "surprise": -0.02},
+        {
+            "side": "short",
+            "entry_date": "d0",
+            "exit_date": "d2",
+            "entry_notional": 100_000.0,
+            "surprise": -0.2,
+        },
+        {
+            "side": "short",
+            "entry_date": "d0",
+            "exit_date": "d2",
+            "entry_notional": 50_000.0,
+            "surprise": -0.02,
+        },
     ]
+
     # trade1 at 500 bps, trade2 at 100 bps
     def rate(t):
         return 500.0 if abs(t["surprise"]) >= 0.1 else 100.0
+
     b = weighted_borrow_series(dates, trips, rate)
     # daily = 100000*(500/1e4)/252 + 50000*(100/1e4)/252 = 19.841 + 1.984 = 21.825
-    check("weighted daily borrow", abs(b[0] - (100_000 * 0.05 / 252 + 50_000 * 0.01 / 252)) < 1e-6, str(b[0]))
+    check(
+        "weighted daily borrow",
+        abs(b[0] - (100_000 * 0.05 / 252 + 50_000 * 0.01 / 252)) < 1e-6,
+        str(b[0]),
+    )
     eq = [100_000.0, 100_000.0, 100_000.0]
     out = apply_daily_haircut(dates, eq, b)  # 2 steps of borrow[i-1]
     check("haircut subtracts 2 days", abs(out[-1] - (100_000.0 - 2 * b[0])) < 1e-6, str(out))
@@ -87,7 +109,11 @@ def test_crossing():
         {"bps": 200.0, "net_sharpe": 0.1},
     ]
     # 0.3 lies between bps 100 (0.5) and 200 (0.1): frac=(0.5-0.3)/(0.5-0.1)=0.5 → 150
-    check("breakeven interp", abs(_crossing(rows, "net_sharpe", 0.3) - 150.0) < 1e-9, str(_crossing(rows, "net_sharpe", 0.3)))
+    check(
+        "breakeven interp",
+        abs(_crossing(rows, "net_sharpe", 0.3) - 150.0) < 1e-9,
+        str(_crossing(rows, "net_sharpe", 0.3)),
+    )
     check("never crosses → None", _crossing(rows, "net_sharpe", 2.0) is None)
 
 
@@ -114,7 +140,15 @@ def _fake_res():
     book = [cap]
     for i in range(1, 4):
         book.append(book[-1] + exp * (spy[dates[i]] / spy[dates[i - 1]] - 1.0))  # pure beta
-    trips = [{"side": "short", "entry_date": "d0", "exit_date": "d3", "entry_notional": 10_000.0, "surprise": -0.2}]
+    trips = [
+        {
+            "side": "short",
+            "entry_date": "d0",
+            "exit_date": "d3",
+            "entry_notional": 10_000.0,
+            "surprise": -0.2,
+        }
+    ]
     return _Res([_Fold(dates, book, trips)]), spy, cap
 
 

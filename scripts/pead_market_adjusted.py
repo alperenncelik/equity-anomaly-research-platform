@@ -46,7 +46,9 @@ from peadbt.universe import DEFAULT_UNIVERSE_FILE, load_universe  # noqa: E402
 
 
 def _bps(x):
-    return f"{x * 1e4:+.2f} bps" if isinstance(x, (int, float)) and not isinstance(x, bool) else "n/a"
+    return (
+        f"{x * 1e4:+.2f} bps" if isinstance(x, (int, float)) and not isinstance(x, bool) else "n/a"
+    )
 
 
 def _pct(x):
@@ -105,7 +107,11 @@ def print_report(res: dict) -> None:
     )
     down_mean = daily["spy_down_days"].get("mean")
     if isinstance(down_mean, (int, float)):
-        verdict = "POSITIVE on SPY-down days → not pure beta" if down_mean > 0 else "NEGATIVE on SPY-down days → beta-like"
+        verdict = (
+            "POSITIVE on SPY-down days → not pure beta"
+            if down_mean > 0
+            else "NEGATIVE on SPY-down days → beta-like"
+        )
         print(f"   → book on SPY-down days: {_bps(down_mean)} ({verdict})")
 
     # ── Diagnostic 2: per-event CAR ──────────────────────────────────────────
@@ -153,13 +159,17 @@ def main() -> None:
     ap.add_argument("--end", default="2026-06-30", help="range end YYYY-MM-DD")
     ap.add_argument("--universe-file", default=DEFAULT_UNIVERSE_FILE, help="ticker list")
     ap.add_argument("--benchmark", default="SPY", help="market proxy ticker")
-    ap.add_argument("--book-hold", type=int, default=DEFAULT_BOOK_HOLD, help="hold for the daily book")
+    ap.add_argument(
+        "--book-hold", type=int, default=DEFAULT_BOOK_HOLD, help="hold for the daily book"
+    )
     ap.add_argument(
         "--holds",
         default=",".join(str(h) for h in DEFAULT_HOLDS),
         help="comma-separated hold horizons for the CAR table",
     )
-    ap.add_argument("--beta-window", type=int, default=DEFAULT_BETA_WINDOW, help="trailing beta window")
+    ap.add_argument(
+        "--beta-window", type=int, default=DEFAULT_BETA_WINDOW, help="trailing beta window"
+    )
     ap.add_argument(
         "--no-beta-adj",
         action="store_true",
@@ -171,7 +181,9 @@ def main() -> None:
     )
     ap.add_argument("--json", default=None, help="optional JSON output path")
     ap.add_argument("--cache-dir", default=DEFAULT_CACHE_DIR, help="on-disk PRICE cache dir")
-    ap.add_argument("--earnings-cache-dir", default=EARNINGS_CACHE_DIR, help="on-disk EARNINGS cache dir")
+    ap.add_argument(
+        "--earnings-cache-dir", default=EARNINGS_CACHE_DIR, help="on-disk EARNINGS cache dir"
+    )
     ap.add_argument("--no-cache", action="store_true", help="bypass both on-disk caches")
     args = ap.parse_args()
 
@@ -186,11 +198,17 @@ def main() -> None:
         return
     print(f"Fetching earnings: {len(tickers)} tickers, {args.start}→{args.end}…")
     rows_by_ticker, fstats = fetch_earnings(
-        client, tickers, args.start, args.end,
-        cache_dir=args.earnings_cache_dir, use_cache=not args.no_cache,
+        client,
+        tickers,
+        args.start,
+        args.end,
+        cache_dir=args.earnings_cache_dir,
+        use_cache=not args.no_cache,
     )
     events = build_events(rows_by_ticker, max_abs, args.start, args.end)
-    print(f"Earnings: {fstats['misses']} network, {fstats['hits']} cached | {len(events)} gated events")
+    print(
+        f"Earnings: {fstats['misses']} network, {fstats['hits']} cached | {len(events)} gated events"
+    )
     if not events:
         print("No gated events in range — nothing to analyze (missing = reported, not guessed).")
         return

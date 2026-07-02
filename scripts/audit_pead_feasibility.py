@@ -42,14 +42,34 @@ from connectors.eodhd_connector import EODHDClient  # noqa: E402
 
 # ~30 liquid names spread across GICS sectors (dev-only sample; symbols, not data).
 DEFAULT_TICKERS = [
-    "AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "META",  # Info Tech / Comm
-    "NFLX", "DIS",  # Communication Services
-    "JPM", "BAC", "GS", "V", "MA",  # Financials
-    "JNJ", "UNH", "PFE", "ABBV",  # Health Care
-    "XOM", "CVX",  # Energy
-    "WMT", "COST", "HD", "MCD",  # Consumer Disc./Staples retail
-    "PG", "KO",  # Consumer Staples
-    "CAT", "BA", "HON",  # Industrials
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",  # Info Tech / Comm
+    "NFLX",
+    "DIS",  # Communication Services
+    "JPM",
+    "BAC",
+    "GS",
+    "V",
+    "MA",  # Financials
+    "JNJ",
+    "UNH",
+    "PFE",
+    "ABBV",  # Health Care
+    "XOM",
+    "CVX",  # Energy
+    "WMT",
+    "COST",
+    "HD",
+    "MCD",  # Consumer Disc./Staples retail
+    "PG",
+    "KO",  # Consumer Staples
+    "CAT",
+    "BA",
+    "HON",  # Industrials
     "NEE",  # Utilities
     "LIN",  # Materials
     "AMT",  # Real Estate
@@ -132,8 +152,10 @@ def print_report(agg: dict, verdict: dict, max_abs: float) -> None:
     )
 
     print("-" * 78)
-    print(f"{'ticker':8}{'events':>7}{'cover':>8}{'usable':>8}{'place':>7}{'timing':>8}"
-          f"{'earliest':>13}{'dups':>6}")
+    print(
+        f"{'ticker':8}{'events':>7}{'cover':>8}{'usable':>8}{'place':>7}{'timing':>8}"
+        f"{'earliest':>13}{'dups':>6}"
+    )
     for t, s in agg["per_ticker"].items():
         print(
             f"{t:8}{s['n_events']:>7}{_pct(s['coverage']):>8}{_pct(s['usable_rate']):>8}"

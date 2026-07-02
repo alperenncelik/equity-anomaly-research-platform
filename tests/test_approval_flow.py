@@ -25,10 +25,17 @@ def _patch_execute_deps(monkeypatch):
 
     monkeypatch.setattr(comp, "pre_trade_check", lambda **kw: (True, "ok"))
     monkeypatch.setattr(
-        ob, "signals_to_orders",
+        ob,
+        "signals_to_orders",
         lambda sigs: [
-            {"ticker": s["ticker"], "side": "buy", "qty": 1, "order_type": "market",
-             "limit_price": None, "strategy_tag": s["strategy"]}
+            {
+                "ticker": s["ticker"],
+                "side": "buy",
+                "qty": 1,
+                "order_type": "market",
+                "limit_price": None,
+                "strategy_tag": s["strategy"],
+            }
             for s in sigs
         ],
     )
@@ -37,8 +44,10 @@ def _patch_execute_deps(monkeypatch):
     class FakeBroker:
         def submit_orders(self, orders):
             submitted.extend(o["ticker"] for o in orders)
-            return [{"ticker": o["ticker"], "filled": True, "order_id": "sim", "error": None}
-                    for o in orders]
+            return [
+                {"ticker": o["ticker"], "filled": True, "order_id": "sim", "error": None}
+                for o in orders
+            ]
 
     monkeypatch.setattr(brokers, "get_broker", lambda: FakeBroker())
     monkeypatch.setattr(tg, "send_execution_report_sync", lambda r: None)
@@ -58,11 +67,31 @@ def _state(selected=None):
         "capital_usd": 100_000.0,
         "briefing": "brief",
         "portfolio_signals": [
-            {"ticker": "AAA", "weight": 0.05, "side": "long", "strategy": "pead", "size_usd": 5000.0},
-            {"ticker": "BBB", "weight": 0.05, "side": "short", "strategy": "pead", "size_usd": 5000.0},
-            {"ticker": "CCC", "weight": 0.05, "side": "long", "strategy": "pead", "size_usd": 5000.0},
+            {
+                "ticker": "AAA",
+                "weight": 0.05,
+                "side": "long",
+                "strategy": "pead",
+                "size_usd": 5000.0,
+            },
+            {
+                "ticker": "BBB",
+                "weight": 0.05,
+                "side": "short",
+                "strategy": "pead",
+                "size_usd": 5000.0,
+            },
+            {
+                "ticker": "CCC",
+                "weight": 0.05,
+                "side": "long",
+                "strategy": "pead",
+                "size_usd": 5000.0,
+            },
         ],
-        "pairs_signals": [], "pead_signals": [], "macro_regime": {"regime": "neutral"},
+        "pairs_signals": [],
+        "pead_signals": [],
+        "macro_regime": {"regime": "neutral"},
     }
     if selected is not None:
         s["selected_tickers"] = selected
@@ -159,7 +188,12 @@ def _signals():
 
 
 def _paused_graph(selected=None):
-    values = {"portfolio_signals": _signals(), "briefing": "b", "risk_check": {}, "macro_regime": {}}
+    values = {
+        "portfolio_signals": _signals(),
+        "briefing": "b",
+        "risk_check": {},
+        "macro_regime": {},
+    }
     if selected is not None:
         values["selected_tickers"] = selected
     return FakeGraph(FakeSnapshot(values, ("human_gate_node",)))
@@ -211,7 +245,12 @@ def test_callback_cancel_no_resume(monkeypatch):
 
 def _closed_graph(selected=None):
     """A graph that ran to END (risk aborted) — snapshot.next is empty."""
-    values = {"portfolio_signals": _signals(), "briefing": "b", "risk_check": {}, "macro_regime": {}}
+    values = {
+        "portfolio_signals": _signals(),
+        "briefing": "b",
+        "risk_check": {},
+        "macro_regime": {},
+    }
     if selected is not None:
         values["selected_tickers"] = selected
     return FakeGraph(FakeSnapshot(values, ()))
@@ -238,10 +277,19 @@ def test_callback_exec_resume_error_alerts(monkeypatch):
     import control.alerts as al
     import graph.pipeline as pipeline
 
-    g = FakeGraph(FakeSnapshot(
-        {"portfolio_signals": _signals(), "selected_tickers": ["AAA"], "briefing": "b",
-         "risk_check": {}, "macro_regime": {}}, ("human_gate_node",)),
-        raise_on_stream=True)
+    g = FakeGraph(
+        FakeSnapshot(
+            {
+                "portfolio_signals": _signals(),
+                "selected_tickers": ["AAA"],
+                "briefing": "b",
+                "risk_check": {},
+                "macro_regime": {},
+            },
+            ("human_gate_node",),
+        ),
+        raise_on_stream=True,
+    )
     monkeypatch.setattr(pipeline, "get_graph", lambda: g)
 
     sent = []

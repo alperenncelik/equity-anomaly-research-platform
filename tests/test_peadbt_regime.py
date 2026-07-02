@@ -85,15 +85,27 @@ def test_spy_regime_labels():
 
     def asof(d, n):
         j = idx[d]
-        return series[max(0, j - n + 1): j + 1]
+        return series[max(0, j - n + 1) : j + 1]
 
     # label two representative dates: one deep in the calm rally, one deep in the fall
     up_date = dates[255]
     down_date = dates[315]
     out = spy_regime_labels([up_date, down_date], asof)
-    check("calm rally → above 200MA", out["trend"][up_date] == "spy_above_200ma", str(out["trend"][up_date]))
-    check("sharp fall → below 200MA", out["trend"][down_date] == "spy_below_200ma", str(out["trend"][down_date]))
-    check("fall → drawdown (>10% off peak)", out["drawdown"][down_date] == "spy_drawdown", str(out["drawdown"][down_date]))
+    check(
+        "calm rally → above 200MA",
+        out["trend"][up_date] == "spy_above_200ma",
+        str(out["trend"][up_date]),
+    )
+    check(
+        "sharp fall → below 200MA",
+        out["trend"][down_date] == "spy_below_200ma",
+        str(out["trend"][down_date]),
+    )
+    check(
+        "fall → drawdown (>10% off peak)",
+        out["drawdown"][down_date] == "spy_drawdown",
+        str(out["drawdown"][down_date]),
+    )
     check("calm → not drawdown", out["drawdown"][up_date] == "spy_normal")
     # the falling window is the higher-vol one
     check("fall → high vol", out["vol"][down_date] == "high_vol", str(out["vol"][down_date]))

@@ -52,7 +52,11 @@ def _fmt_num(x):
 
 
 def _fmt_dd(x):
-    return f"-{abs(x) * 100:.2f}%" if isinstance(x, (int, float)) and not isinstance(x, bool) else "n/a"
+    return (
+        f"-{abs(x) * 100:.2f}%"
+        if isinstance(x, (int, float)) and not isinstance(x, bool)
+        else "n/a"
+    )
 
 
 def _fmt_rate(x):
@@ -83,7 +87,11 @@ def print_report(res, objective: str) -> None:
         oosw = f"{f['oos_start']}→{f['oos_end']}"
         is_s = fr.is_metric
         oos_s = fr.oos.get("net_sharpe")
-        gap = (is_s - oos_s) if isinstance(is_s, (int, float)) and isinstance(oos_s, (int, float)) else None
+        gap = (
+            (is_s - oos_s)
+            if isinstance(is_s, (int, float)) and isinstance(oos_s, (int, float))
+            else None
+        )
         print(
             f"{f['index']:>4} {isw:>23} {oosw:>23} {_fmt_params(fr.best_params):>12} "
             f"{fr.n_oos_events:>5} {_fmt_num(is_s):>7} {_fmt_num(oos_s):>7} {_fmt_num(gap):>7} "
@@ -108,7 +116,9 @@ def print_report(res, objective: str) -> None:
         f"Sharpe  — gross {_fmt_num(s.get('gross_sharpe'))} | net {_fmt_num(s.get('net_sharpe'))} "
         f"| Sortino {_fmt_num(s.get('sortino'))}"
     )
-    print(f"Return  — gross {_fmt_pct(s.get('gross_return'))} | net {_fmt_pct(s.get('net_return'))}")
+    print(
+        f"Return  — gross {_fmt_pct(s.get('gross_return'))} | net {_fmt_pct(s.get('net_return'))}"
+    )
     print(
         f"Profit factor {_fmt_num(s.get('profit_factor'))} | Hit rate {_fmt_rate(s.get('hit_rate'))} "
         f"| Max DD (net) {_fmt_dd(s.get('max_drawdown'))}"
@@ -156,7 +166,9 @@ def print_report(res, objective: str) -> None:
 
 
 def _fmt_bps(x):
-    return f"{x * 1e4:+.2f} bps" if isinstance(x, (int, float)) and not isinstance(x, bool) else "n/a"
+    return (
+        f"{x * 1e4:+.2f} bps" if isinstance(x, (int, float)) and not isinstance(x, bool) else "n/a"
+    )
 
 
 def _print_market_split(res) -> None:
@@ -198,8 +210,12 @@ def _print_hedge(res) -> None:
     print("-" * 96)
     print("UNHEDGED vs SPY-HEDGED (Task 2 — does the GO survive net of market?):")
     print(f"  {'metric':<20}{'unhedged':>16}{'hedged (β1 SPY)':>18}")
-    print(f"  {'net Sharpe':<20}{_fmt_num(s.get('net_sharpe')):>16}{_fmt_num(h.get('net_sharpe')):>18}")
-    print(f"  {'net return':<20}{_fmt_pct(s.get('net_return')):>16}{_fmt_pct(h.get('net_return')):>18}")
+    print(
+        f"  {'net Sharpe':<20}{_fmt_num(s.get('net_sharpe')):>16}{_fmt_num(h.get('net_sharpe')):>18}"
+    )
+    print(
+        f"  {'net return':<20}{_fmt_pct(s.get('net_return')):>16}{_fmt_pct(h.get('net_return')):>18}"
+    )
     print(
         f"  {'profit factor':<20}{_fmt_num(s.get('profit_factor')) + ' (trade)':>16}"
         f"{_fmt_num(h.get('profit_factor')) + ' (daily)':>18}"
@@ -211,7 +227,9 @@ def _print_hedge(res) -> None:
         f"  {'%positive windows':<20}{_fmt_rate((s.get('pct_positive_windows') or 0) / 100):>16}"
         f"{_fmt_rate((h.get('pct_positive_windows') or 0) / 100):>18}"
     )
-    print(f"  {'max drawdown':<20}{_fmt_dd(s.get('max_drawdown')):>16}{_fmt_dd(h.get('max_drawdown')):>18}")
+    print(
+        f"  {'max drawdown':<20}{_fmt_dd(s.get('max_drawdown')):>16}{_fmt_dd(h.get('max_drawdown')):>18}"
+    )
     print(f"  {'beta vs SPY':<20}{_fmt_num(s.get('beta')):>16}{_fmt_num(h.get('beta')):>18}")
     print(
         f"  {'VERDICT':<20}{('GO ✅' if uv.get('go') else 'NO-GO ❌'):>16}"
@@ -226,7 +244,11 @@ def _print_verdict(verdict: dict, max_dd_bound: float) -> None:
     print("PRE-REGISTERED VERDICT (thresholds fixed before the run — no goalpost moving):")
     for c in verdict.get("checks") or []:
         actual = c.get("actual")
-        av = f"{actual:.3f}" if isinstance(actual, (int, float)) and not isinstance(actual, bool) else "n/a"
+        av = (
+            f"{actual:.3f}"
+            if isinstance(actual, (int, float)) and not isinstance(actual, bool)
+            else "n/a"
+        )
         mark = "PASS" if c.get("passed") else "FAIL"
         print(
             f"  [{mark}] {c['name']:<24} threshold {c['direction']} {c['threshold']:<6} | actual {av}"
@@ -285,12 +307,17 @@ def main() -> None:
     ap.add_argument("--test-days", type=int, default=126, help="OOS window (trading days)")
     ap.add_argument("--step-days", type=int, default=126, help="roll step (trading days)")
     ap.add_argument(
-        "--objective", default="net_sharpe", choices=sorted(OBJECTIVES), help="IS selection objective"
+        "--objective",
+        default="net_sharpe",
+        choices=sorted(OBJECTIVES),
+        help="IS selection objective",
     )
     ap.add_argument("--max-dd", type=float, default=0.25, help="max-drawdown bound for the verdict")
     ap.add_argument("--universe-file", default=DEFAULT_UNIVERSE_FILE, help="ticker list")
     ap.add_argument("--capital", type=float, default=None, help="initial capital (USD)")
-    ap.add_argument("--notional-pct", type=float, default=None, help="notional per event (× capital)")
+    ap.add_argument(
+        "--notional-pct", type=float, default=None, help="notional per event (× capital)"
+    )
     ap.add_argument("--max-positions", type=int, default=None, help="cap concurrent positions")
     ap.add_argument(
         "--max-gross-exposure",
@@ -311,7 +338,9 @@ def main() -> None:
     ap.add_argument("--out", default="backtest_pead_wf.png", help="chart PNG path")
     ap.add_argument("--json", default=None, help="optional JSON result path")
     ap.add_argument("--cache-dir", default=DEFAULT_CACHE_DIR, help="on-disk PRICE cache dir")
-    ap.add_argument("--earnings-cache-dir", default=EARNINGS_CACHE_DIR, help="on-disk EARNINGS cache dir")
+    ap.add_argument(
+        "--earnings-cache-dir", default=EARNINGS_CACHE_DIR, help="on-disk EARNINGS cache dir"
+    )
     ap.add_argument("--no-cache", action="store_true", help="bypass both on-disk caches")
     args = ap.parse_args()
 
@@ -336,8 +365,12 @@ def main() -> None:
         return
     print(f"Fetching earnings: {len(tickers)} tickers, {args.start}→{args.end}…")
     rows_by_ticker, fstats = fetch_earnings(
-        client, tickers, args.start, args.end,
-        cache_dir=args.earnings_cache_dir, use_cache=not args.no_cache,
+        client,
+        tickers,
+        args.start,
+        args.end,
+        cache_dir=args.earnings_cache_dir,
+        use_cache=not args.no_cache,
     )
     events = build_events(rows_by_ticker, max_abs, args.start, args.end)
     print(
@@ -370,8 +403,11 @@ def main() -> None:
     )
     print("Running walk-forward (first run fetches price histories, cached thereafter)…")
     res = wf.run(
-        args.start, args.end,
-        train_days=args.train_days, test_days=args.test_days, step_days=args.step_days,
+        args.start,
+        args.end,
+        train_days=args.train_days,
+        test_days=args.test_days,
+        step_days=args.step_days,
         max_dd=args.max_dd,
     )
 

@@ -105,9 +105,7 @@ class PolygonClient:
                     )
                     self._sleep(delay)
                     continue
-                log.error(
-                    "[polygon] %s failed after %d attempts: %s", ctx, self.max_retries + 1, e
-                )
+                log.error("[polygon] %s failed after %d attempts: %s", ctx, self.max_retries + 1, e)
                 raise RuntimeError(f"Polygon {ctx} failed after retries: {e}") from e
             except requests.exceptions.RequestException as e:
                 # Non-transient request error (bad URL, TooManyRedirects, …) — no retry.

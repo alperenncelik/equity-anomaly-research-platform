@@ -251,9 +251,7 @@ class LowBetaWalkForward:
                     },
                     oos_dates=list(oos.dates),
                     oos_net_return=list(oos.daily_net_return),
-                    oos_gross_return=[
-                        float(x) for x in M.daily_return(oos.equity_gross).tolist()
-                    ],
+                    oos_gross_return=[float(x) for x in M.daily_return(oos.equity_gross).tolist()],
                     oos_market_return=list(oos.market_return),
                 )
             )
@@ -304,9 +302,13 @@ class LowBetaWalkForward:
         from collections import Counter
 
         out.param_stability = {
-            k: {str(a): int(b) for a, b in sorted(Counter(
-                fr.best_params.get(k) for fr in out.folds
-            ).items(), key=lambda kv: str(kv[0]))}
+            k: {
+                str(a): int(b)
+                for a, b in sorted(
+                    Counter(fr.best_params.get(k) for fr in out.folds).items(),
+                    key=lambda kv: str(kv[0]),
+                )
+            }
             for k in ("beta_window", "n_buckets")
         }
 
@@ -348,9 +350,7 @@ class LowBetaWalkForward:
         s = date.fromisoformat(BEAR_LEG_START)
         e = date.fromisoformat(BEAR_LEG_END)
         leg = [
-            ret
-            for d, ret in zip(r.dates, r.daily_net_return)
-            if s <= date.fromisoformat(d) <= e
+            ret for d, ret in zip(r.dates, r.daily_net_return) if s <= date.fromisoformat(d) <= e
         ]
         bear_sharpe = M.sharpe(leg) if len(leg) >= 20 else None
         g = regime_gate(bear_sharpe)

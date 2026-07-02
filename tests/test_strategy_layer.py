@@ -437,17 +437,33 @@ def test_sizing_never_exceeds_single_position_cap():
     limit = cap_eq * SINGLE_POSITION_CAP  # exact 10% cap in dollars
 
     # (1) LLM returns a size AT the cap → parsed size must be ≤ the cap.
-    raw = json.dumps({"positions": [
-        {"ticker": "AAA", "weight": SINGLE_POSITION_CAP, "side": "long", "size_usd": limit},
-    ]})
+    raw = json.dumps(
+        {
+            "positions": [
+                {"ticker": "AAA", "weight": SINGLE_POSITION_CAP, "side": "long", "size_usd": limit},
+            ]
+        }
+    )
     parsed = _parse_positions(raw, cap_eq, gross_cap=1.20)
     # (2) equal-weight fallback at the cap.
     fb = _equal_weight_fallback(
-        [{"ticker": "BBB", "confidence": 0.9, "drift_direction": "long"}], cap_eq, gross_cap=1.20)
+        [{"ticker": "BBB", "confidence": 0.9, "drift_direction": "long"}], cap_eq, gross_cap=1.20
+    )
     # (3) pair legs at the cap.
     legs = _build_pair_positions(
-        [{"pair": ("GS", "MS"), "hedge_ratio": 1.0, "z_score": -2.0, "half_life": 5.0,
-          "side": "long", "confidence": 0.8}], cap_eq, gross_cap=1.20)
+        [
+            {
+                "pair": ("GS", "MS"),
+                "hedge_ratio": 1.0,
+                "z_score": -2.0,
+                "half_life": 5.0,
+                "side": "long",
+                "confidence": 0.8,
+            }
+        ],
+        cap_eq,
+        gross_cap=1.20,
+    )
 
     all_pos = parsed + fb + legs
     ok = bool(all_pos) and all(p["size_usd"] <= limit for p in all_pos)  # STRICT ≤, no epsilon

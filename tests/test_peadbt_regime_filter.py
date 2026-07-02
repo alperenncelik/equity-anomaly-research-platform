@@ -44,7 +44,7 @@ def test_spy_below_ma_state():
 
     def asof(d, n):
         j = idx[d]
-        return series[max(0, j - n + 1): j + 1]
+        return series[max(0, j - n + 1) : j + 1]
 
     st = spy_below_ma_state(dates, asof, ma_window=10)
     check("early → None (short history)", st["D003"] is None, str(st["D003"]))
@@ -126,7 +126,11 @@ def test_summarize():
     rets = [0.01, -0.02, 0.03]
     s = summarize(rets, dates)
     check("n_days", s["n_days"] == 3)
-    check("total return compounded", abs(s["total_return"] - ((1.01 * 0.98 * 1.03) - 1)) < 1e-9, str(s["total_return"]))
+    check(
+        "total return compounded",
+        abs(s["total_return"] - ((1.01 * 0.98 * 1.03) - 1)) < 1e-9,
+        str(s["total_return"]),
+    )
     check("mean daily", abs(s["mean_daily"] - (0.02 / 3)) < 1e-9)
     check("empty → None", summarize([], [])["net_sharpe"] is None)
 

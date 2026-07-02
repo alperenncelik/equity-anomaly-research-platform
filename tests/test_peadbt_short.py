@@ -39,9 +39,24 @@ def check(name: str, ok: bool, detail: str = "") -> None:
 
 def test_gross_side_notional():
     trips = [
-        {"side": "short", "entry_date": "2023-01-02", "exit_date": "2023-01-04", "entry_notional": 1000.0},
-        {"side": "short", "entry_date": "2023-01-03", "exit_date": "2023-01-05", "entry_notional": 500.0},
-        {"side": "long", "entry_date": "2023-01-03", "exit_date": "2023-01-05", "entry_notional": 999.0},
+        {
+            "side": "short",
+            "entry_date": "2023-01-02",
+            "exit_date": "2023-01-04",
+            "entry_notional": 1000.0,
+        },
+        {
+            "side": "short",
+            "entry_date": "2023-01-03",
+            "exit_date": "2023-01-05",
+            "entry_notional": 500.0,
+        },
+        {
+            "side": "long",
+            "entry_date": "2023-01-03",
+            "exit_date": "2023-01-05",
+            "entry_notional": 999.0,
+        },
     ]
     dates = ["2023-01-02", "2023-01-03", "2023-01-04", "2023-01-05", "2023-01-06"]
     g = gross_side_notional(dates, trips, "short")
@@ -137,7 +152,11 @@ def test_build_short_only_hedge_and_borrow():
     check("hedge flattens the beta", abs(mn["final_equity"] - cap) < 1e-6, str(mn["final_equity"]))
     # add borrow → headline drops below flat
     out_b = build_short_only(res, spy_close, spy_returns, cap, borrow_bps=500.0, max_dd=0.25)
-    check("borrow lowers headline", out_b["market_neutral"]["final_equity"] < cap, str(out_b["market_neutral"]["final_equity"]))
+    check(
+        "borrow lowers headline",
+        out_b["market_neutral"]["final_equity"] < cap,
+        str(out_b["market_neutral"]["final_equity"]),
+    )
     check("verdict present", "go" in out["verdict"])
 
 

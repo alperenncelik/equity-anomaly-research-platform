@@ -67,7 +67,11 @@ def _num(x):
 
 
 def _dd(x):
-    return f"-{abs(x) * 100:.1f}%" if isinstance(x, (int, float)) and not isinstance(x, bool) else "n/a"
+    return (
+        f"-{abs(x) * 100:.1f}%"
+        if isinstance(x, (int, float)) and not isinstance(x, bool)
+        else "n/a"
+    )
 
 
 def _rate(x):
@@ -87,14 +91,22 @@ def _bucket_line(label, b):
 def print_report(store: dict) -> None:
     c = store["config"]
     print("\n" + "=" * 104)
-    print("PEAD SHORT-SIDE REGIME ROBUSTNESS — does the market-neutral alpha hold outside the bull?")
+    print(
+        "PEAD SHORT-SIDE REGIME ROBUSTNESS — does the market-neutral alpha hold outside the bull?"
+    )
     print("=" * 104)
-    print("DIAGNOSTIC (not a gate). Bars per bucket = sanity check only; small samples → do not over-read.")
-    print(f"Full-period IN-SAMPLE book: short-only + SPY hedge, hold {c['hold']}, notional {c['notional_pct']}, "
-          f"{c['borrow_bps']:.0f} bps borrow | {c['n_short_events']} short events, {c['n_days']} days")
-    print(f"Overall (all days): Sharpe {_num(store['overall']['net_sharpe'])} | "
-          f"mean {_bps(store['overall']['mean_daily'])} bps/d | PF {_num(store['overall']['profit_factor'])} | "
-          f"maxDD {_dd(store['overall']['max_drawdown'])}")
+    print(
+        "DIAGNOSTIC (not a gate). Bars per bucket = sanity check only; small samples → do not over-read."
+    )
+    print(
+        f"Full-period IN-SAMPLE book: short-only + SPY hedge, hold {c['hold']}, notional {c['notional_pct']}, "
+        f"{c['borrow_bps']:.0f} bps borrow | {c['n_short_events']} short events, {c['n_days']} days"
+    )
+    print(
+        f"Overall (all days): Sharpe {_num(store['overall']['net_sharpe'])} | "
+        f"mean {_bps(store['overall']['mean_daily'])} bps/d | PF {_num(store['overall']['profit_factor'])} | "
+        f"maxDD {_dd(store['overall']['max_drawdown'])}"
+    )
 
     fam = store["families"]
     print("-" * 104)
@@ -108,8 +120,10 @@ def print_report(store: dict) -> None:
         if lab in fam["trend"]:
             print(_bucket_line(lab, fam["trend"][lab]))
     print("-" * 104)
-    print(f"[3a] REALIZED-VOL proxy (NO VIX feed — trailing {c['vol_window']}d SPY vol, median split "
-          f"@ {_rate(store['vol_median'])} ann):")
+    print(
+        f"[3a] REALIZED-VOL proxy (NO VIX feed — trailing {c['vol_window']}d SPY vol, median split "
+        f"@ {_rate(store['vol_median'])} ann):"
+    )
     for lab in ("high_vol", "low_vol", "unknown"):
         if lab in fam["vol"]:
             print(_bucket_line(lab, fam["vol"][lab]))
@@ -152,8 +166,12 @@ def main() -> None:
         return
     print(f"Fetching earnings: {len(tickers)} tickers, {args.start}→{args.end}…")
     rows_by_ticker, _ = fetch_earnings(
-        client, tickers, args.start, args.end,
-        cache_dir=args.earnings_cache_dir, use_cache=not args.no_cache,
+        client,
+        tickers,
+        args.start,
+        args.end,
+        cache_dir=args.earnings_cache_dir,
+        use_cache=not args.no_cache,
     )
     events = build_events(rows_by_ticker, max_abs, args.start, args.end)
     shorts = [e for e in events if e.surprise < 0.0]
@@ -162,14 +180,24 @@ def main() -> None:
         return
     print(f"Short (negative-surprise) events: {len(shorts)}")
 
-    md = wrap_if_enabled(get_market_data_service(), cache_dir=args.cache_dir, enabled=not args.no_cache)
+    md = wrap_if_enabled(
+        get_market_data_service(), cache_dir=args.cache_dir, enabled=not args.no_cache
+    )
 
     # Full-period IN-SAMPLE short book (fixed pre-declared params → not overfit).
     print("Running full-period short book (hold 40) + SPY hedge…")
     bt = PEADBacktester(
-        market_data=md, settings=settings, events=shorts, cost_model=cost, benchmark="SPY",
-        surprise_threshold=0.0, hold_days=args.hold_days, notional_pct=args.notional_pct,
-        capital=capital, universe_source=os.path.basename(args.universe_file), universe_size=len(tickers),
+        market_data=md,
+        settings=settings,
+        events=shorts,
+        cost_model=cost,
+        benchmark="SPY",
+        surprise_threshold=0.0,
+        hold_days=args.hold_days,
+        notional_pct=args.notional_pct,
+        capital=capital,
+        universe_source=os.path.basename(args.universe_file),
+        universe_size=len(tickers),
     )
     res = bt.run(args.start, args.end)
     dates = res.dates
@@ -178,18 +206,20 @@ def main() -> None:
         cl = md.get_closes_asof("SPY", d, 5)
         return float(cl[-1]) if cl else None
 
-    exp = net_exposure_series(dates, res.round_trips)          # net short (≤0)
+    exp = net_exposure_series(dates, res.round_trips)  # net short (≤0)
     spy_closes = [spy_close(d) for d in dates]
     hedged = hedged_equity(dates, res.equity_net, exp, spy_closes, capital)  # + long SPY
     gshort = gross_side_notional(dates, res.round_trips, "short")
-    mn = apply_borrow_haircut(dates, hedged, gshort, args.borrow_bps)        # net borrow
+    mn = apply_borrow_haircut(dates, hedged, gshort, args.borrow_bps)  # net borrow
 
     returns = list(M.daily_return(mn))
     rdates = dates[1:]  # each return's date (len matches)
 
     # ── regime labels ─────────────────────────────────────────────────────────
     cal = calendar_labels(rdates)
-    spy = spy_regime_labels(rdates, lambda d, n: md.get_closes_asof("SPY", d, n), lookback=SPY_LOOKBACK)
+    spy = spy_regime_labels(
+        rdates, lambda d, n: md.get_closes_asof("SPY", d, n), lookback=SPY_LOOKBACK
+    )
 
     overall = bucket_report(returns, rdates, args.max_dd)
     families = {
@@ -211,28 +241,46 @@ def main() -> None:
     dd_ok, dd_m, dd_s = pos("drawdown", "spy_drawdown")
     all_stress_pos = bear_ok and below_ok and hv_ok and dd_ok
     read = [
-        (f"2022 BEAR leg: mean {_bps(bear_m)} bps/d (Sharpe {_num(bear_s)}) — "
-         f"{'POSITIVE' if bear_ok else 'NOT positive'} through the bear."),
-        (f"SPY BELOW 200-MA: mean {_bps(below_m)} bps/d (Sharpe {_num(below_s)}) — "
-         f"{'positive' if below_ok else 'negative'} when the trend is down."),
-        (f"HIGH-VOL months: mean {_bps(hv_m)} bps/d (Sharpe {_num(hv_s)}); "
-         f"SPY-DRAWDOWN days: mean {_bps(dd_m)} bps/d (Sharpe {_num(dd_s)})."),
-        ("READ: " + ("all bear/stress buckets POSITIVE → strong evidence of regime-AGNOSTIC "
-                     "idiosyncratic alpha (not just bull-revealed)."
-                     if all_stress_pos else
-                     "the edge is NOT uniformly positive across stress buckets → flag; it may lean "
-                     "on calmer/bull conditions. Read the buckets above.")),
+        (
+            f"2022 BEAR leg: mean {_bps(bear_m)} bps/d (Sharpe {_num(bear_s)}) — "
+            f"{'POSITIVE' if bear_ok else 'NOT positive'} through the bear."
+        ),
+        (
+            f"SPY BELOW 200-MA: mean {_bps(below_m)} bps/d (Sharpe {_num(below_s)}) — "
+            f"{'positive' if below_ok else 'negative'} when the trend is down."
+        ),
+        (
+            f"HIGH-VOL months: mean {_bps(hv_m)} bps/d (Sharpe {_num(hv_s)}); "
+            f"SPY-DRAWDOWN days: mean {_bps(dd_m)} bps/d (Sharpe {_num(dd_s)})."
+        ),
+        (
+            "READ: "
+            + (
+                "all bear/stress buckets POSITIVE → strong evidence of regime-AGNOSTIC "
+                "idiosyncratic alpha (not just bull-revealed)."
+                if all_stress_pos
+                else "the edge is NOT uniformly positive across stress buckets → flag; it may lean "
+                "on calmer/bull conditions. Read the buckets above."
+            )
+        ),
         "Full-period IN-SAMPLE (fixed pre-declared params, not overfit); the §4 WF OOS starts "
         "2022-12-21 so it structurally cannot cover the 2022 bear. Sub-samples are small — "
         "diagnostic, not a re-verdict. Vol is a REALIZED proxy (no VIX feed).",
     ]
 
     store = {
-        "config": {"start": args.start, "end": args.end, "hold": args.hold_days,
-                   "notional_pct": args.notional_pct, "borrow_bps": args.borrow_bps,
-                   "n_short_events": len(shorts), "n_days": len(returns), "vol_window": 21,
-                   "book": "full-period IN-SAMPLE short-only + SPY hedge (not the WF OOS — "
-                           "OOS starts 2022-12-21 and cannot cover the 2022 bear)"},
+        "config": {
+            "start": args.start,
+            "end": args.end,
+            "hold": args.hold_days,
+            "notional_pct": args.notional_pct,
+            "borrow_bps": args.borrow_bps,
+            "n_short_events": len(shorts),
+            "n_days": len(returns),
+            "vol_window": 21,
+            "book": "full-period IN-SAMPLE short-only + SPY hedge (not the WF OOS — "
+            "OOS starts 2022-12-21 and cannot cover the 2022 bear)",
+        },
         "overall": overall,
         "vol_median": spy["vol_median"],
         "families": families,

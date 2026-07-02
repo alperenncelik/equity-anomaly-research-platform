@@ -119,8 +119,15 @@ def summarize(returns, dates) -> dict:
     r = [float(x) for x in returns]
     n = len(r)
     if n == 0:
-        return {"n_days": 0, "net_sharpe": None, "profit_factor": None, "max_drawdown": None,
-                "pct_positive_months": None, "total_return": None, "mean_daily": None}
+        return {
+            "n_days": 0,
+            "net_sharpe": None,
+            "profit_factor": None,
+            "max_drawdown": None,
+            "pct_positive_months": None,
+            "total_return": None,
+            "mean_daily": None,
+        }
     pm, _ = pct_positive_months(r, dates)
     return {
         "n_days": n,

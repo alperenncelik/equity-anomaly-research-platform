@@ -95,11 +95,17 @@ def _hb(seconds_ago):
 
 def test_health_all_ok_shape_and_json_safe():
     store = FakeStore({"live_risk_loop": _hb(30), "pipeline": _hb(3600)})
-    rep = health_check(broker=FakeBroker(), market_data=FakeMD(), store=store,
-                       switch=_active_switch(), now=NOW)
+    rep = health_check(
+        broker=FakeBroker(), market_data=FakeMD(), store=store, switch=_active_switch(), now=NOW
+    )
     assert rep["overall"] == "ok"
     assert set(rep["components"]) == {
-        "broker", "redis", "market_data", "live_loop", "pipeline", "control_switch"
+        "broker",
+        "redis",
+        "market_data",
+        "live_loop",
+        "pipeline",
+        "control_switch",
     }
     assert rep["components"]["broker"] == {"status": "ok", "equity_usd": 100_597.55}
     assert rep["components"]["live_loop"]["status"] == "ok"
@@ -113,8 +119,13 @@ def test_health_all_ok_shape_and_json_safe():
 
 def test_health_unavailable_broker_no_fabrication():
     store = FakeStore({"live_risk_loop": _hb(30)})
-    rep = health_check(broker=FakeBroker(boom=True), market_data=FakeMD(), store=store,
-                       switch=_active_switch(), now=NOW)
+    rep = health_check(
+        broker=FakeBroker(boom=True),
+        market_data=FakeMD(),
+        store=store,
+        switch=_active_switch(),
+        now=NOW,
+    )
     b = rep["components"]["broker"]
     assert b["status"] == "unavailable" and "broker down" in b["error"]
     assert "equity_usd" not in b  # never a fabricated number
@@ -123,8 +134,13 @@ def test_health_unavailable_broker_no_fabrication():
 
 
 def test_health_store_and_heartbeats_unavailable():
-    rep = health_check(broker=FakeBroker(), market_data=FakeMD(), store=FailingStore(),
-                       switch=_active_switch(), now=NOW)
+    rep = health_check(
+        broker=FakeBroker(),
+        market_data=FakeMD(),
+        store=FailingStore(),
+        switch=_active_switch(),
+        now=NOW,
+    )
     assert rep["components"]["redis"]["status"] == "unavailable"
     assert rep["components"]["live_loop"]["status"] == "unavailable"
     assert rep["components"]["pipeline"]["status"] == "unavailable"
@@ -137,8 +153,9 @@ def test_health_store_and_heartbeats_unavailable():
 def test_health_detects_stalled_live_loop():
     # live-loop heartbeat older than the 180s threshold → stale → degraded.
     store = FakeStore({"live_risk_loop": _hb(999), "pipeline": _hb(3600)})
-    rep = health_check(broker=FakeBroker(), market_data=FakeMD(), store=store,
-                       switch=_active_switch(), now=NOW)
+    rep = health_check(
+        broker=FakeBroker(), market_data=FakeMD(), store=store, switch=_active_switch(), now=NOW
+    )
     assert rep["components"]["live_loop"]["status"] == "stale"
     assert rep["components"]["live_loop"]["age_sec"] == 999.0
     assert rep["overall"] == "degraded"
@@ -146,8 +163,9 @@ def test_health_detects_stalled_live_loop():
 
 def test_health_heartbeat_unknown_when_never_recorded():
     store = FakeStore({})  # no ticks written yet
-    rep = health_check(broker=FakeBroker(), market_data=FakeMD(), store=store,
-                       switch=_active_switch(), now=NOW)
+    rep = health_check(
+        broker=FakeBroker(), market_data=FakeMD(), store=store, switch=_active_switch(), now=NOW
+    )
     assert rep["components"]["live_loop"] == {"status": "unknown", "last": None}
     # unknown is not "bad" → overall stays ok (nothing is broken, just no run yet)
     assert rep["overall"] == "ok"
@@ -164,9 +182,13 @@ def test_health_reflects_halted_switch():
 
 
 def test_health_switch_unavailable_is_degraded():
-    rep = health_check(broker=FakeBroker(), market_data=FakeMD(),
-                       store=FakeStore({"live_risk_loop": _hb(30), "pipeline": _hb(3600)}),
-                       switch=KillSwitch(client=FailingRedis(), key="t"), now=NOW)
+    rep = health_check(
+        broker=FakeBroker(),
+        market_data=FakeMD(),
+        store=FakeStore({"live_risk_loop": _hb(30), "pipeline": _hb(3600)}),
+        switch=KillSwitch(client=FailingRedis(), key="t"),
+        now=NOW,
+    )
     assert rep["components"]["control_switch"]["status"] == "unavailable"
     assert rep["overall"] == "degraded"
 

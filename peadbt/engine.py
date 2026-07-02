@@ -118,12 +118,13 @@ class PEADBacktester:
             settings.pead_surprise_threshold if surprise_threshold is None else surprise_threshold
         )
         self.hold_days = settings.pead_max_hold_days if hold_days is None else int(hold_days)
-        self.capital = float(
-            settings.backtest_initial_capital if capital is None else capital
+        self.capital = float(settings.backtest_initial_capital if capital is None else capital)
+        self.notional = (
+            float(
+                (settings.backtest_position_notional_pct if notional_pct is None else notional_pct)
+            )
+            * self.capital
         )
-        self.notional = float(
-            (settings.backtest_position_notional_pct if notional_pct is None else notional_pct)
-        ) * self.capital
         self.max_positions = max_positions  # None = uncapped (base-edge default)
         # Total marked GROSS exposure cap as a multiple of capital (None = uncapped).
         # A new entry that would breach it is sized down to the remaining headroom
@@ -142,7 +143,13 @@ class PEADBacktester:
         return px if np.isfinite(px) and px > 0 else None
 
     def _open(
-        self, ev: EarningsEvent, side: str, index: int, d, price: float, notional: float | None = None
+        self,
+        ev: EarningsEvent,
+        side: str,
+        index: int,
+        d,
+        price: float,
+        notional: float | None = None,
     ) -> _OpenPosition:
         q = (self.notional if notional is None else notional) / price
         entry_cost = self.cost.fill_cost(q * price, q)
@@ -216,9 +223,7 @@ class PEADBacktester:
         skip_gross_cap = 0
         max_concurrent = 0
         gross_exposure_sum = 0.0
-        cap_dollars = (
-            self.max_gross_exposure * self.capital if self.max_gross_exposure else None
-        )
+        cap_dollars = self.max_gross_exposure * self.capital if self.max_gross_exposure else None
 
         for i, d in enumerate(dates):
             is_last = i == len(dates) - 1
@@ -230,7 +235,11 @@ class PEADBacktester:
                 if px is not None:
                     pos.last_price = px  # else keep last mark (never close on uncertainty)
                 held = i - pos.entry_index
-                reason = "end_of_backtest" if is_last else ("max_hold" if held >= self.hold_days else None)
+                reason = (
+                    "end_of_backtest"
+                    if is_last
+                    else ("max_hold" if held >= self.hold_days else None)
+                )
                 if reason:
                     trip = self._close(pos, d, reason, held)
                     realized_gross += trip["gross_pnl"]

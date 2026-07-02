@@ -287,9 +287,9 @@ def aggregate_ticker(ticker: str, events: list[EventAudit]) -> dict:
         "early_start_ok": bool(usable_dates and usable_dates[0] <= EARLY_START_BY),
         "duplicate_report_dates": dup_dates,
         # realized-surprise std — a SUE *proxy* (NOT forward analyst dispersion).
-        "surprise_std_proxy": round(statistics.pstdev(surprises), 6)
-        if len(surprises) > 1
-        else None,
+        "surprise_std_proxy": (
+            round(statistics.pstdev(surprises), 6) if len(surprises) > 1 else None
+        ),
         "surprise": _surprise_distribution(surprises),
     }
 
@@ -394,9 +394,7 @@ def evaluate_verdict(agg: dict) -> dict:
         and _at_least(s.get("usable_rate"), USABLE_MIN)
         and _at_most(s.get("placeholder_rate"), PLACEHOLDER_MAX)
     )
-    starts = [
-        s["earliest_usable"] for s in per.values() if s.get("earliest_usable")
-    ]
+    starts = [s["earliest_usable"] for s in per.values() if s.get("earliest_usable")]
     rec_period = {
         "start": max(starts) if starts else None,  # latest first-event = common start
         "note": "start = latest per-ticker first usable event (common backtestable window)",

@@ -44,9 +44,7 @@ def _panel_from_returns(returns: np.ndarray, tickers: list[str], p0: float = 100
         prices[t, :] = prices[t - 1, :] * (1.0 + returns[t, :])
     rets = np.full_like(prices, np.nan)
     rets[1:, :] = prices[1:, :] / prices[:-1, :] - 1.0
-    return Panel(
-        dates=_bdays(T), tickers=list(tickers), prices=prices, returns=rets, dropped=[]
-    )
+    return Panel(dates=_bdays(T), tickers=list(tickers), prices=prices, returns=rets, dropped=[])
 
 
 def _alpha_beta_panel(

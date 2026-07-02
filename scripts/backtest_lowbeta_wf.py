@@ -90,7 +90,9 @@ def print_report(res) -> None:
         f"{res.embargo_days}d / test {res.test_days}d / step {res.step_days}d"
     )
     print("=" * 92)
-    print(f"{'fold':>4} {'OOS window':>25} {'best':>12} {'IS':>7} {'OOSs':>7} {'OOSret':>9} {'β':>6}")
+    print(
+        f"{'fold':>4} {'OOS window':>25} {'best':>12} {'IS':>7} {'OOSs':>7} {'OOSret':>9} {'β':>6}"
+    )
     print("-" * 92)
     for fr in res.folds:
         f = fr.fold
@@ -150,8 +152,10 @@ def main() -> int:
 
     sectors = load_sectors(md, tickers, args.sector_file, DEFAULT_SECTOR_CACHE)
     n_missing = sum(1 for tk in tickers if tk != MARKET_TICKER and not sectors.get(tk))
-    print(f"universe: {len(tickers) - 1} names + {MARKET_TICKER}; sector missing for "
-          f"{n_missing} (EXCLUDED, not guessed)")
+    print(
+        f"universe: {len(tickers) - 1} names + {MARKET_TICKER}; sector missing for "
+        f"{n_missing} (EXCLUDED, not guessed)"
+    )
 
     # panel needs beta history before the first fold; 252 covers the largest window
     panel = build_panel(md, tickers, args.start, args.end, lookback_days=252 + 30)

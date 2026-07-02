@@ -120,12 +120,27 @@ def test_surprise_and_gates_mirror_strategy():
 def test_out_of_range_and_bad_date_excluded():
     rows = {
         "AAA": [
-            {"ticker": "AAA", "report_date": "2019-01-01", "timing": "AfterMarket",
-             "actual_eps": 1.1, "consensus_eps": 1.0},  # before range
-            {"ticker": "AAA", "report_date": "not-a-date", "timing": "AfterMarket",
-             "actual_eps": 1.1, "consensus_eps": 1.0},  # unparseable
-            {"ticker": "AAA", "report_date": "2023-05-01", "timing": "AfterMarket",
-             "actual_eps": 1.1, "consensus_eps": 1.0},  # in range → kept
+            {
+                "ticker": "AAA",
+                "report_date": "2019-01-01",
+                "timing": "AfterMarket",
+                "actual_eps": 1.1,
+                "consensus_eps": 1.0,
+            },  # before range
+            {
+                "ticker": "AAA",
+                "report_date": "not-a-date",
+                "timing": "AfterMarket",
+                "actual_eps": 1.1,
+                "consensus_eps": 1.0,
+            },  # unparseable
+            {
+                "ticker": "AAA",
+                "report_date": "2023-05-01",
+                "timing": "AfterMarket",
+                "actual_eps": 1.1,
+                "consensus_eps": 1.0,
+            },  # in range → kept
         ]
     }
     events = build_events(rows, MAX_ABS, "2022-01-01", "2024-12-31")
@@ -172,12 +187,23 @@ def _run_single(surprise_event: EarningsEvent, prices: dict[date, float], start,
 
 def test_long_profits_on_updrift_costs_reduce_net():
     # AMC beat on 01-03 → entry at 01-04 close (100). Drift up; hold 2 days → exit 01-06 (110).
-    ev = EarningsEvent("AAA", date(2023, 1, 3), before_market=False, timing_known=True,
-                       actual_eps=1.10, consensus_eps=1.00, surprise=0.10)
+    ev = EarningsEvent(
+        "AAA",
+        date(2023, 1, 3),
+        before_market=False,
+        timing_known=True,
+        actual_eps=1.10,
+        consensus_eps=1.00,
+        surprise=0.10,
+    )
     prices = {
-        date(2023, 1, 2): 100.0, date(2023, 1, 3): 100.0, date(2023, 1, 4): 100.0,
-        date(2023, 1, 5): 105.0, date(2023, 1, 6): 110.0,
-        date(2023, 1, 9): 110.0, date(2023, 1, 10): 110.0,
+        date(2023, 1, 2): 100.0,
+        date(2023, 1, 3): 100.0,
+        date(2023, 1, 4): 100.0,
+        date(2023, 1, 5): 105.0,
+        date(2023, 1, 6): 110.0,
+        date(2023, 1, 9): 110.0,
+        date(2023, 1, 10): 110.0,
     }
     res, _ = _run_single(ev, prices, "2023-01-02", "2023-01-10", hold=2)
     check("one round-trip", len(res.round_trips) == 1, f"{len(res.round_trips)}")
@@ -195,12 +221,23 @@ def test_long_profits_on_updrift_costs_reduce_net():
 
 
 def test_short_profits_on_downdrift():
-    ev = EarningsEvent("BBB", date(2023, 1, 3), before_market=False, timing_known=True,
-                       actual_eps=0.90, consensus_eps=1.00, surprise=-0.10)
+    ev = EarningsEvent(
+        "BBB",
+        date(2023, 1, 3),
+        before_market=False,
+        timing_known=True,
+        actual_eps=0.90,
+        consensus_eps=1.00,
+        surprise=-0.10,
+    )
     prices = {
-        date(2023, 1, 2): 100.0, date(2023, 1, 3): 100.0, date(2023, 1, 4): 100.0,
-        date(2023, 1, 5): 95.0, date(2023, 1, 6): 90.0,
-        date(2023, 1, 9): 90.0, date(2023, 1, 10): 90.0,
+        date(2023, 1, 2): 100.0,
+        date(2023, 1, 3): 100.0,
+        date(2023, 1, 4): 100.0,
+        date(2023, 1, 5): 95.0,
+        date(2023, 1, 6): 90.0,
+        date(2023, 1, 9): 90.0,
+        date(2023, 1, 10): 90.0,
     }
     res, _ = _run_single(ev, prices, "2023-01-02", "2023-01-10", hold=2)
     rt = res.round_trips[0]
@@ -217,13 +254,24 @@ def test_gross_exposure_cap_sizes_down_and_skips():
     #   BBB sized to remaining headroom ($5k) → book gross exactly at the $15k cap;
     #   CCC has no headroom left → SKIPPED (counted, not fabricated).
     def ev(tk):
-        return EarningsEvent(tk, date(2023, 1, 3), before_market=False, timing_known=True,
-                             actual_eps=1.10, consensus_eps=1.00, surprise=0.10)
+        return EarningsEvent(
+            tk,
+            date(2023, 1, 3),
+            before_market=False,
+            timing_known=True,
+            actual_eps=1.10,
+            consensus_eps=1.00,
+            surprise=0.10,
+        )
 
     flat = {
-        date(2023, 1, 2): 100.0, date(2023, 1, 3): 100.0, date(2023, 1, 4): 100.0,
-        date(2023, 1, 5): 100.0, date(2023, 1, 6): 100.0,
-        date(2023, 1, 9): 100.0, date(2023, 1, 10): 100.0,
+        date(2023, 1, 2): 100.0,
+        date(2023, 1, 3): 100.0,
+        date(2023, 1, 4): 100.0,
+        date(2023, 1, 5): 100.0,
+        date(2023, 1, 6): 100.0,
+        date(2023, 1, 9): 100.0,
+        date(2023, 1, 10): 100.0,
     }
     start, end = "2023-01-02", "2023-01-10"
     dates = business_days(start, end)
@@ -239,13 +287,22 @@ def test_gross_exposure_cap_sizes_down_and_skips():
     )
     res = bt.run(start, end)
     trips = {t["ticker"]: t for t in res.round_trips}
-    check("AAA full notional 10k", abs(trips["AAA"]["entry_notional"] - 10_000.0) < 1e-6,
-          str(trips.get("AAA", {}).get("entry_notional")))
-    check("BBB sized to headroom 5k", abs(trips["BBB"]["entry_notional"] - 5_000.0) < 1e-6,
-          str(trips.get("BBB", {}).get("entry_notional")))
+    check(
+        "AAA full notional 10k",
+        abs(trips["AAA"]["entry_notional"] - 10_000.0) < 1e-6,
+        str(trips.get("AAA", {}).get("entry_notional")),
+    )
+    check(
+        "BBB sized to headroom 5k",
+        abs(trips["BBB"]["entry_notional"] - 5_000.0) < 1e-6,
+        str(trips.get("BBB", {}).get("entry_notional")),
+    )
     check("CCC skipped (no headroom)", "CCC" not in trips, str(list(trips)))
-    check("one gross-cap skip", res.summary["skipped"]["gross_cap_full"] == 1,
-          str(res.summary["skipped"]["gross_cap_full"]))
+    check(
+        "one gross-cap skip",
+        res.summary["skipped"]["gross_cap_full"] == 1,
+        str(res.summary["skipped"]["gross_cap_full"]),
+    )
     tot = trips["AAA"]["entry_notional"] + trips["BBB"]["entry_notional"]
     check("book gross == cap 15k", abs(tot - 15_000.0) < 1e-6, str(tot))
 
@@ -254,13 +311,24 @@ def test_uncapped_default_opens_full_notional():
     # Same two simultaneous events but NO cap → both open at full $10k (regression:
     # default behavior unchanged; entry_notional == notional_pct × capital).
     def ev(tk):
-        return EarningsEvent(tk, date(2023, 1, 3), before_market=False, timing_known=True,
-                             actual_eps=1.10, consensus_eps=1.00, surprise=0.10)
+        return EarningsEvent(
+            tk,
+            date(2023, 1, 3),
+            before_market=False,
+            timing_known=True,
+            actual_eps=1.10,
+            consensus_eps=1.00,
+            surprise=0.10,
+        )
 
     flat = {
-        date(2023, 1, 2): 100.0, date(2023, 1, 3): 100.0, date(2023, 1, 4): 100.0,
-        date(2023, 1, 5): 100.0, date(2023, 1, 6): 100.0,
-        date(2023, 1, 9): 100.0, date(2023, 1, 10): 100.0,
+        date(2023, 1, 2): 100.0,
+        date(2023, 1, 3): 100.0,
+        date(2023, 1, 4): 100.0,
+        date(2023, 1, 5): 100.0,
+        date(2023, 1, 6): 100.0,
+        date(2023, 1, 9): 100.0,
+        date(2023, 1, 10): 100.0,
     }
     start, end = "2023-01-02", "2023-01-10"
     dates = business_days(start, end)
@@ -276,10 +344,16 @@ def test_uncapped_default_opens_full_notional():
     res = bt.run(start, end)
     check("both legs opened", len(res.round_trips) == 2, str(len(res.round_trips)))
     for t in res.round_trips:
-        check(f"{t['ticker']} full 10k", abs(t["entry_notional"] - 10_000.0) < 1e-6,
-              str(t["entry_notional"]))
-    check("no gross-cap skips", res.summary["skipped"]["gross_cap_full"] == 0,
-          str(res.summary["skipped"]["gross_cap_full"]))
+        check(
+            f"{t['ticker']} full 10k",
+            abs(t["entry_notional"] - 10_000.0) < 1e-6,
+            str(t["entry_notional"]),
+        )
+    check(
+        "no gross-cap skips",
+        res.summary["skipped"]["gross_cap_full"] == 0,
+        str(res.summary["skipped"]["gross_cap_full"]),
+    )
 
 
 # ── (e) end-of-backtest flush ─────────────────────────────────────────────────
@@ -287,11 +361,21 @@ def test_uncapped_default_opens_full_notional():
 
 def test_open_position_flushed_on_last_day():
     # hold=10 but the window ends before the horizon → forced end_of_backtest flush.
-    ev = EarningsEvent("AAA", date(2023, 1, 3), before_market=False, timing_known=True,
-                       actual_eps=1.10, consensus_eps=1.00, surprise=0.10)
+    ev = EarningsEvent(
+        "AAA",
+        date(2023, 1, 3),
+        before_market=False,
+        timing_known=True,
+        actual_eps=1.10,
+        consensus_eps=1.00,
+        surprise=0.10,
+    )
     prices = {
-        date(2023, 1, 2): 100.0, date(2023, 1, 3): 100.0, date(2023, 1, 4): 100.0,
-        date(2023, 1, 5): 103.0, date(2023, 1, 6): 107.0,
+        date(2023, 1, 2): 100.0,
+        date(2023, 1, 3): 100.0,
+        date(2023, 1, 4): 100.0,
+        date(2023, 1, 5): 103.0,
+        date(2023, 1, 6): 107.0,
     }
     res, _ = _run_single(ev, prices, "2023-01-02", "2023-01-06", hold=10)
     check("flushed exactly one trip", len(res.round_trips) == 1, str(len(res.round_trips)))
@@ -304,19 +388,36 @@ def test_open_position_flushed_on_last_day():
 
 
 def test_no_lookahead_future_prices_dont_change_the_past():
-    ev = EarningsEvent("AAA", date(2023, 1, 3), before_market=False, timing_known=True,
-                       actual_eps=1.10, consensus_eps=1.00, surprise=0.10)
+    ev = EarningsEvent(
+        "AAA",
+        date(2023, 1, 3),
+        before_market=False,
+        timing_known=True,
+        actual_eps=1.10,
+        consensus_eps=1.00,
+        surprise=0.10,
+    )
     # Position enters 01-04, exits 01-06 (max_hold, hold=2) — fully closed by 01-06.
     common = {
-        date(2023, 1, 2): 100.0, date(2023, 1, 3): 100.0, date(2023, 1, 4): 100.0,
-        date(2023, 1, 5): 105.0, date(2023, 1, 6): 110.0, date(2023, 1, 9): 110.0,
+        date(2023, 1, 2): 100.0,
+        date(2023, 1, 3): 100.0,
+        date(2023, 1, 4): 100.0,
+        date(2023, 1, 5): 105.0,
+        date(2023, 1, 6): 110.0,
+        date(2023, 1, 9): 110.0,
     }
     # SHORT run ends 01-09.
     prices_short = dict(common)
     dates_short = business_days("2023-01-02", "2023-01-09")
     md_s = _FakePrices({"AAA": prices_short, "SPY": _flat_spy(dates_short)})
-    res_s = PEADBacktester(md_s, _settings(hold_days=2), [ev], cost_model=CostModel(0, 0, 5, 0),
-                           hold_days=2, universe_size=1).run("2023-01-02", "2023-01-09")
+    res_s = PEADBacktester(
+        md_s,
+        _settings(hold_days=2),
+        [ev],
+        cost_model=CostModel(0, 0, 5, 0),
+        hold_days=2,
+        universe_size=1,
+    ).run("2023-01-02", "2023-01-09")
 
     # LONG run extends to 01-13 with WILDLY different FUTURE prices (post-close).
     prices_long = dict(common)
@@ -324,8 +425,14 @@ def test_no_lookahead_future_prices_dont_change_the_past():
         prices_long[d] = 999.0  # future noise that must NOT leak into the past
     dates_long = business_days("2023-01-02", "2023-01-13")
     md_l = _FakePrices({"AAA": prices_long, "SPY": _flat_spy(dates_long)})
-    res_l = PEADBacktester(md_l, _settings(hold_days=2), [ev], cost_model=CostModel(0, 0, 5, 0),
-                           hold_days=2, universe_size=1).run("2023-01-02", "2023-01-13")
+    res_l = PEADBacktester(
+        md_l,
+        _settings(hold_days=2),
+        [ev],
+        cost_model=CostModel(0, 0, 5, 0),
+        hold_days=2,
+        universe_size=1,
+    ).run("2023-01-02", "2023-01-13")
 
     n = len(res_s.equity_net)
     check(
@@ -339,8 +446,8 @@ def test_no_lookahead_future_prices_dont_change_the_past():
     a, b = res_l.round_trips[0], res_s.round_trips[0]
     check(
         "closed trip identical",
-        (a["entry_date"], a["exit_date"], a["gross_pnl"], a["pnl"]) ==
-        (b["entry_date"], b["exit_date"], b["gross_pnl"], b["pnl"]),
+        (a["entry_date"], a["exit_date"], a["gross_pnl"], a["pnl"])
+        == (b["entry_date"], b["exit_date"], b["gross_pnl"], b["pnl"]),
         f"{a} vs {b}",
     )
 
@@ -350,12 +457,25 @@ def test_no_lookahead_future_prices_dont_change_the_past():
 
 def test_threshold_suppresses_small_surprises():
     # |surprise| 0.02 with threshold 0.03 → no signal, no trade.
-    ev = EarningsEvent("AAA", date(2023, 1, 3), before_market=False, timing_known=True,
-                       actual_eps=1.02, consensus_eps=1.00, surprise=0.02)
+    ev = EarningsEvent(
+        "AAA",
+        date(2023, 1, 3),
+        before_market=False,
+        timing_known=True,
+        actual_eps=1.02,
+        consensus_eps=1.00,
+        surprise=0.02,
+    )
     dates = business_days("2023-01-02", "2023-01-10")
     md = _FakePrices({"AAA": {d: 100.0 for d in dates}, "SPY": _flat_spy(dates)})
-    bt = PEADBacktester(md, _settings(hold_days=2, threshold=0.03), [ev],
-                        cost_model=CostModel(0, 0, 5, 0), hold_days=2, universe_size=1)
+    bt = PEADBacktester(
+        md,
+        _settings(hold_days=2, threshold=0.03),
+        [ev],
+        cost_model=CostModel(0, 0, 5, 0),
+        hold_days=2,
+        universe_size=1,
+    )
     res = bt.run("2023-01-02", "2023-01-10")
     check("no trades below threshold", len(res.round_trips) == 0, str(len(res.round_trips)))
     check("counted as below_threshold", res.summary["skipped"]["below_threshold"] == 1)

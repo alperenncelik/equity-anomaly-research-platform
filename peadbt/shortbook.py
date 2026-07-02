@@ -120,9 +120,15 @@ def _seg_summary(
     daily-PF / %positive windows / beta). Reuses analytics + the WF stitch."""
     dates, eq = _stitch(capital, segments)
     blank = {
-        "net_sharpe": None, "sortino": None, "net_return": None, "max_drawdown": None,
-        "profit_factor": None, "pct_positive_windows": None, "n_oos_days": len(dates),
-        "final_equity": None, "beta": None,
+        "net_sharpe": None,
+        "sortino": None,
+        "net_return": None,
+        "max_drawdown": None,
+        "profit_factor": None,
+        "pct_positive_windows": None,
+        "n_oos_days": len(dates),
+        "final_equity": None,
+        "beta": None,
     }
     if len(eq) < 2:
         return blank, dates, eq
@@ -205,7 +211,9 @@ def build_dollar_neutral(res, spy_returns_fn, capital, borrow_bps, max_dd):
         sg = gross_side_notional(dates, fr.short_round_trips, "short")
         n_long += len(fr.long_round_trips)
         n_short += len(fr.short_round_trips)
-        dn = dollar_neutral_equity(dates, fr.long_equity_net, lg, fr.short_equity_net, sg, capital, 0.0)
+        dn = dollar_neutral_equity(
+            dates, fr.long_equity_net, lg, fr.short_equity_net, sg, capital, 0.0
+        )
         dn_b = dollar_neutral_equity(
             dates, fr.long_equity_net, lg, fr.short_equity_net, sg, capital, borrow_bps
         )
@@ -228,10 +236,14 @@ def build_dollar_neutral(res, spy_returns_fn, capital, borrow_bps, max_dd):
     }
 
 
-def build_constructions(res, spy_close_fn, spy_returns_fn, capital, borrow_bps, max_dd=DEFAULT_MAX_DD):
+def build_constructions(
+    res, spy_close_fn, spy_returns_fn, capital, borrow_bps, max_dd=DEFAULT_MAX_DD
+):
     """Both constructions from one completed WF result."""
     return {
         "borrow_bps": float(borrow_bps),
-        "short_only": build_short_only(res, spy_close_fn, spy_returns_fn, capital, borrow_bps, max_dd),
+        "short_only": build_short_only(
+            res, spy_close_fn, spy_returns_fn, capital, borrow_bps, max_dd
+        ),
         "dollar_neutral": build_dollar_neutral(res, spy_returns_fn, capital, borrow_bps, max_dd),
     }

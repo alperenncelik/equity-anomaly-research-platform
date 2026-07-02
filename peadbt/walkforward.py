@@ -124,7 +124,11 @@ def evaluate_verdict(stats: dict, max_dd: float = DEFAULT_MAX_DD) -> dict:
 
     add("OOS net Sharpe", stats.get("net_sharpe"), *THRESHOLDS["net_sharpe"])
     add("OOS profit factor", stats.get("profit_factor"), *THRESHOLDS["profit_factor"])
-    add("Positive OOS windows %", stats.get("pct_positive_windows"), *THRESHOLDS["pct_positive_windows"])
+    add(
+        "Positive OOS windows %",
+        stats.get("pct_positive_windows"),
+        *THRESHOLDS["pct_positive_windows"],
+    )
     add("Max drawdown (net)", stats.get("max_drawdown"), "<=", max_dd)
 
     return {"checks": checks, "go": all(c["passed"] for c in checks)}
@@ -410,7 +414,11 @@ class PEADWalkForward:
         for order, combo in enumerate(self.grid):
             res = self._run(is_events, combo, fold.is_start_idx, fold.is_end_idx)
             metric = self.objective(res.summary)
-            sortable = metric if isinstance(metric, (int, float)) and not isinstance(metric, bool) else float("-inf")
+            sortable = (
+                metric
+                if isinstance(metric, (int, float)) and not isinstance(metric, bool)
+                else float("-inf")
+            )
             cand = (sortable, -order, combo, metric)
             if best is None or cand[:2] > best[:2]:
                 best = cand
@@ -515,7 +523,9 @@ class PEADWalkForward:
             return
 
         # combined stitched net + gross equity
-        dates_n, eq_n = _stitch(self.capital, [(fr.oos_dates, fr.oos_equity_net) for fr in out.folds])
+        dates_n, eq_n = _stitch(
+            self.capital, [(fr.oos_dates, fr.oos_equity_net) for fr in out.folds]
+        )
         _dg, eq_g = _stitch(self.capital, [(fr.oos_dates, fr.oos_equity_gross) for fr in out.folds])
         trips = [t for fr in out.folds for t in fr.oos_round_trips]
         ret_n = M.daily_return(eq_n)
@@ -549,8 +559,12 @@ class PEADWalkForward:
         stitched.update(self._benchmark_block(list(ret_n), dates_n, len(eq_n)))
 
         # long-only / short-only / combined decomposition (Sharpe + profit factor)
-        long_dates, long_eq = _stitch(self.capital, [(fr.long_dates, fr.long_equity_net) for fr in out.folds])
-        short_dates, short_eq = _stitch(self.capital, [(fr.short_dates, fr.short_equity_net) for fr in out.folds])
+        long_dates, long_eq = _stitch(
+            self.capital, [(fr.long_dates, fr.long_equity_net) for fr in out.folds]
+        )
+        short_dates, short_eq = _stitch(
+            self.capital, [(fr.short_dates, fr.short_equity_net) for fr in out.folds]
+        )
         long_trips = [t for fr in out.folds for t in fr.long_round_trips]
         short_trips = [t for fr in out.folds for t in fr.short_round_trips]
         out.decomposition = {
@@ -659,9 +673,14 @@ class PEADWalkForward:
         if not n_days:
             return {"avg_daily_turnover": None, "annualized_turnover": None}
         avg = 2.0 * n_trades * self.notional_pct / n_days
-        return {"avg_daily_turnover": float(avg), "annualized_turnover": float(avg * M.TRADING_DAYS)}
+        return {
+            "avg_daily_turnover": float(avg),
+            "annualized_turnover": float(avg * M.TRADING_DAYS),
+        }
 
-    def _market_split(self, book_rets: list[float], spy_rets: list[float], dates: list[str]) -> dict:
+    def _market_split(
+        self, book_rets: list[float], spy_rets: list[float], dates: list[str]
+    ) -> dict:
         """Aligned beta + SPY up/down-day and up/down-month split of a daily-return
         series. Reuses the Job-3 pure aggregators. `dates` has one more entry than the
         returns (the stitched capital-seed date); dates[1:] labels each return."""

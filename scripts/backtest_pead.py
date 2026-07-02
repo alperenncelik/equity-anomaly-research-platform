@@ -50,7 +50,11 @@ def _fmt_num(x):
 
 
 def _fmt_dd(x):
-    return f"-{abs(x) * 100:.2f}%" if isinstance(x, (int, float)) and not isinstance(x, bool) else "n/a"
+    return (
+        f"-{abs(x) * 100:.2f}%"
+        if isinstance(x, (int, float)) and not isinstance(x, bool)
+        else "n/a"
+    )
 
 
 def _fmt_rate(x):
@@ -170,9 +174,14 @@ def main() -> None:
         help="min |EPS surprise| to trade (default settings.pead_surprise_threshold=0.0)",
     )
     ap.add_argument("--hold-days", type=int, default=None, help="holding horizon (trading days)")
-    ap.add_argument("--notional-pct", type=float, default=None, help="notional per event (× capital)")
     ap.add_argument(
-        "--max-positions", type=int, default=None, help="cap concurrent positions (default uncapped)"
+        "--notional-pct", type=float, default=None, help="notional per event (× capital)"
+    )
+    ap.add_argument(
+        "--max-positions",
+        type=int,
+        default=None,
+        help="cap concurrent positions (default uncapped)",
     )
     ap.add_argument("--slippage-bps", type=float, default=None)
     ap.add_argument("--commission-bps", type=float, default=None)
