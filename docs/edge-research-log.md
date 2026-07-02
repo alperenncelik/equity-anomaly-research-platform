@@ -773,3 +773,64 @@ NO-GO (sec. 8) | **residual momentum H2 -> NO-GO (sec. 9): positive but sub-bar 
 residual book, leaving the idiosyncratic-drift thesis unsupported.** Program total: six
 families tested, zero validated all-weather edges; next decision is data capability, not
 another closes-only hypothesis._
+
+---
+
+## Methods addendum 2026-07: dividend treatment
+
+**Status: ADDITIVE disclosure appended after the fact. It does NOT edit or
+re-run any section 1-9 verdict; it records a pricing-convention caveat that
+applies uniformly to all of them, and fixes the convention going forward.**
+
+Context: the EOD price entitlement purchased in July 2026 revealed that EODHD's
+default `adjusted_close` is TOTAL-RETURN (splits + dividends) while Polygon's
+`adjusted=true` -- the price source for every backtest in sections 1-9 -- is
+SPLIT-ONLY (splits only, dividends NOT added back). The EODHD-vs-Polygon trust
+gate confirmed the convention exactly: the total_return run diverged on 40/45
+names by the cumulated dividend, and the like-for-like split_only run matched
+every dividend payer to 0.000000
+(`results/eodhd_vs_polygon_validation_splitonly.json`).
+
+**(a) What every section 1-9 result actually used.** All prior results are on
+SPLIT-ONLY prices: reported returns EXCLUDE dividends. A dividend payer's ex-div
+price drop is booked as a negative price return with no offsetting dividend
+credit. This is a uniform property of the whole program, disclosed here
+retroactively; it is not a defect specific to any one section.
+
+**(b) Direction of the bias.** LONG a dividend payer: return UNDERSTATED by its
+dividend yield (the price return is booked, the dividend is not received).
+SHORT a dividend payer: return OVERSTATED -- the book takes the ex-div price
+drop as a gain but is never charged the dividend the short actually owes the
+lender (undercharged). In a DOLLAR-NEUTRAL book the two effects partially net;
+the residual bias is the dividend-yield SPREAD between the long and short legs,
+not the gross yield.
+
+**(c) The section-4 short-PEAD GO specifically.** That book is short
+negative-surprise names and long SPY as the hedge. Split-only pricing FLATTERS
+it on both legs: the short leg is not charged its names' dividends (overstated),
+and the long-SPY hedge does not receive SPY's ~1.5pct dividend (understated) --
+net, the book keeps the short names' dividends and forgoes SPY's, so the
+omitted-dividend tailwind is roughly yield(short names) - yield(SPY).
+Beaten-down (negative-surprise) names often carry an above-market yield, so the
+section-4 GO -- the program's only survivor net of market -- may be somewhat
+FLATTERED by omitted dividend accounting. This is a DISCLOSURE, not a
+recomputation: the section-4 verdict stands as recorded, with this added
+caveat. Magnitude is not estimated here (that book used no dividend feed), but a
+~1-3pct/yr leg-yield spread over 2022-2026 is the plausible order.
+
+**(d) Convention ruling going forward.**
+- REPLICATIONS of an existing section 1-9 hypothesis on a longer EODHD window
+  stay SPLIT-ONLY, so the ONLY variable versus the original is the window;
+  total-return is reported as a PRE-DECLARED SECONDARY column, never selected on.
+- ALL FUTURE NEW hypotheses register TOTAL-RETURN as the PRIMARY convention (it
+  is what an investor actually earns, and it charges the short its dividends),
+  with split-only as a secondary cross-check.
+- The `BACKTEST_PRICE_ADJUSTMENT` setting (split_only | total_return, default
+  split_only) makes the convention an explicit, cache-namespaced switch so the
+  two can never be silently mixed within a run.
+
+> **Evidence:** `results/eodhd_vs_polygon_validation.json` (total_return, FAIL
+> by dividend) and `results/eodhd_vs_polygon_validation_splitonly.json`
+> (split_only: dividend payers match to 0.000000; the residual flags are a
+> Polygon 2023-05-30 bad print and the DHR Veralto-spinoff convention, both
+> recorded under known_anomalies, third-reference confirmed).

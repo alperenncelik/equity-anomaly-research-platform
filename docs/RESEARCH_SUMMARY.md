@@ -68,3 +68,9 @@ is a **data-capability decision, not another closes-only hypothesis.**
 *Caveats that qualify every "GO": single bull regime with one in-sample bear (2022, n≈259
 days); EPS-surprise only (no revenue in the feed); survivorship in the 455-name list; small
 short sample (~1.5k events); deployable capacity unmeasured (no volume/ADV feed).*
+
+*Pricing convention: all sections 1-9 use SPLIT-ONLY prices (Polygon adjusted=true), so
+returns EXCLUDE dividends -- long legs understated, shorts undercharged, partly netting in
+dollar-neutral books; this may somewhat flatter the section-4 short-PEAD GO (short names'
+yield vs SPY). Disclosure, not a recomputation -- see the 2026-07 dividend-treatment methods
+addendum in the research log.*
