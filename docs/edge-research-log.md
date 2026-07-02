@@ -630,9 +630,146 @@ pre-registered hypothesis, not a patch. Per the July 2026 memo ranking, the next
 is **H2 (sector- and market-residualized idiosyncratic momentum)**, to be run against the
 same registered 2022-01-01 window and the same common gates.
 
-_Final program summary: Pairs -> NO EDGE | Stat-arb -> NO-GO | PEAD long -> bull beta
+_Program summary (pre-sec. 9): Pairs -> NO EDGE | Stat-arb -> NO-GO | PEAD long -> bull beta
 (NO-GO net of market) | PEAD short (market-neutral) -> GO only in the bull-window OOS,
 borrow-robust (sec. 5) but bull-conditional (sec. 6), salvage rejected (sec. 7) | **BAB H1 ->
 NO-GO (sec. 8): all five bars fail, the ex-ante beta hedge leaked -0.28 short-market, and no
 gross alpha was visible underneath.** Still no validated all-weather edge; next up is the
 pre-registered H2 (residual momentum) on the same registered window._
+
+---
+
+## 9. Idiosyncratic (residual) momentum, H2 (sector-neutral, dollar-neutral) -> **NO-GO**
+
+**Hypothesis** (pre-registered in `docs/hypothesis-proposals-2026-07.md` H2; thresholds
+committed in `resmom/params.py` BEFORE any run). Investors underreact to firm-specific
+information; momentum on market- and sector-residualized returns keeps the underreaction
+drift while stripping the factor exposure that causes raw-momentum crashes
+(Blitz-Huij-Martens 2011; Grundy-Martin 2001; Gutierrez-Pirinsky 2007). Signal: 252d OLS
+of each name on SPY + an ex-self equal-weight same-sector index; score = sum of formation-
+window residuals / their std. Formation 12-2 (skip the most recent month) or 6-1; within
+each sector LONG the top bucket / SHORT the bottom; equal-weight, DOLLAR-NEUTRAL legs
+(deliberately no beta scaling this time), gross 2.0, per-name cap 2%, rebalance 21d,
+shorts charged 50 bps. Window: the registered 2022-01-01 start
+(`results/polygon_history_probe.json`), unchanged.
+
+**A structural bias caught BEFORE registration (the sec. 8 lesson applied).** The naive
+"sum the OLS residuals" construction is mechanically broken here: with an intercept
+subtracted, full-window residuals sum to ~0, and because the 12-2 formation block spans
+231 of the 252 regression days, the score collapses to MINUS the skipped month -- a
+short-term reversal signal (the family sec. 2 already killed), silently wearing a momentum
+label. The registered construction therefore follows Blitz-Huij-Martens exactly: betas are
+fit WITH an intercept, but the residual KEEPS the alpha (e = r - b_mkt*mkt - b_sec*sec).
+Declared in `resmom/params.py` and `resmom/signal.py` before the first run, with a
+known-answer test pinning it.
+
+**Pre-registered thresholds** (`resmom/params.py`, verbatim): stitched-OOS net
+Sharpe > 0.3, PF > 1.05, %positive windows > 60, maxDD <= 15%, aligned |beta| < 0.15,
+PLUS the momentum-crash tripwire: worst single OOS calendar month > -8%. Stress columns
+(300 bps borrow, 10 bps slippage) reported alongside; regime gate on the full-period
+PRIMARY combo (12-2, quintile) book, same bounds as H1. Construction-bias diagnostics
+(REPORTED, never selected on): (a) the same OOS blocks on RAW momentum; (b) the per-fold
+aligned-beta table with a constant-sign flag.
+
+**Result** (7 OOS folds, 882 stitched OOS days, 2022-12-28 -> 2026-05-14; fold 7 skipped:
+OOS block extends past the data end -- skipped, not fabricated):
+
+| fold | OOS window | best (IS) | IS Sharpe | OOS Sharpe | OOS ret | aligned beta |
+|---|---|---|---|---|---|---|
+| 0 | 2022-12-28 -> 2023-06-21 | 12-2/b5 | 1.53 | -1.30 | -10.21% | -0.50 |
+| 1 | 2023-06-22 -> 2023-12-14 | 6-1/b3 | 0.20 | +0.46 | +1.72% | +0.05 |
+| 2 | 2023-12-15 -> 2024-06-07 | 6-1/b3 | 0.04 | -0.69 | -3.32% | -0.16 |
+| 3 | 2024-06-10 -> 2024-12-02 | 12-2/b5 | 0.64 | +0.36 | +1.71% | -0.07 |
+| 4 | 2024-12-03 -> 2025-05-27 | 12-2/b3 | 0.40 | +0.91 | +4.19% | -0.06 |
+| 5 | 2025-05-28 -> 2025-11-19 | 12-2/b5 | 0.80 | +0.68 | +4.63% | -0.40 |
+| 6 | 2025-11-20 -> 2026-05-14 | 6-1/b5 | 0.64 | +1.46 | +10.68% | +0.35 |
+
+| pre-registered check | actual | bar | pass? |
+|---|---|---|---|
+| OOS net Sharpe | **0.23** | > 0.3 | FAIL |
+| OOS profit factor | **1.03** | > 1.05 | FAIL |
+| %positive OOS windows | 71.4% (5/7) | > 60 | pass |
+| max drawdown (net) | **-17.4%** | <= 15% | FAIL |
+| aligned beta vs SPY | -0.13 | abs < 0.15 | pass |
+| worst OOS month (crash tripwire) | -5.61% | > -8% | pass |
+
+Stitched OOS net return +7.59%, Sortino 0.31. Stress columns (same per-fold combos, never
+re-selected): 300 bps borrow -> net Sharpe **0.03**; 10 bps slippage -> **0.17** (the thin
+edge has no cost headroom). Param stability: formation 12-2 picked 4x / 6-1 picked 3x,
+quintile 4x / tercile 3x -- no stable IS preference, and fold 0 is a textbook IS->OOS
+collapse (IS 1.53 -> OOS -1.30).
+
+Regime gate (full-period book, PRIMARY combo 12-2/b5, nothing fitted): 2022 bear-leg
+(2022-01-03 -> 2022-10-14, n=205 days) net Sharpe **+0.92** -> gate label "all-weather";
+full-period net Sharpe 0.64, full-period aligned beta -0.12. Unlike H1 this is NOT a
+short-beta leak in disguise (see diagnostic (b)) -- the full-period, fixed-parameter book
+was genuinely profitable, including in the bear. The gate is an additional bar, not a
+substitute: the OOS verdict is what counts, and it fails.
+
+Construction-bias diagnostics (pre-declared, reported, never selected on):
+- **(a) RAW momentum control: raw slightly BEATS residual** -- same OOS blocks, same
+  12-2/b5 book on raw returns: net Sharpe 0.26 vs the residual book's 0.23 (return +9.58%
+  vs +7.59%). Per the pre-declared reading, this is a thesis kill in itself: if
+  residualization does not beat raw, the claimed mechanism ("the alpha lives in the
+  residual") is unsupported in this sample -- even had the bars passed, the GO would have
+  been suspect. (Both books fail the bars; the raw book also has the worse crash month,
+  -7.31% vs -5.61%, which is the one thing residualization visibly improved.)
+- **(b) Per-fold aligned beta: mixed signs (-0.50, +0.05, -0.16, -0.07, -0.06, -0.40,
+  +0.35), constant-sign flag False.** No H1-style one-directional leak; the two large
+  negative-beta folds (0 and 5) are transient loadings, not a construction bias.
+
+> **Source:** `results/resmom_walkforward.json` (window registration:
+> `results/polygon_history_probe.json`) |
+> **Reproduce:** `python scripts/backtest_resmom_wf.py --start 2022-01-01 --end 2026-06-30 --json resmom_wf.json`
+
+**Read -- why it failed (the memo's own predicted failure mode, statistical power, plus a
+thesis miss):**
+- **The point estimate is positive but everywhere below the bars.** +7.6% over 882 OOS
+  days, 5/7 positive windows, Sharpe 0.23, PF 1.03: "indistinguishable from zero," which
+  the H2 memo itself pre-named as the most likely outcome and which program discipline
+  scores as NO-GO. No cost headroom: 300 bps borrow flattens it to 0.03.
+- **The drawdown bar failed on the pre-named episode.** Fold 0 (OOS starting 2022-12-28)
+  lost -10.2% with beta -0.50: the Jan-2023 loser/junk rally the memo explicitly flagged
+  ("one sharp reversal episode (Jan-2023-style loser rally sits inside the OOS) can
+  dominate the verdict"). The stitched maxDD of -17.4% vs the 15% bound traces to that
+  single episode plus fold 2.
+- **The residualization thesis did not earn its keep.** The raw control matching/beating
+  the residual book says whatever weak momentum exists in this universe/period is NOT
+  specifically idiosyncratic -- the sector/market stripping mostly removed signal along
+  with exposure (it did soften the crash month, its one visible benefit).
+- **What is genuinely encouraging (and insufficient).** The full-period fixed-parameter
+  book was positive in the 2022 bear (+0.92) with mixed-sign fold betas -- the all-weather
+  MECHANISM claim was not refuted the way H1's was. The failure is size, not sign: the
+  edge, if any, is too thin for the bars and for costs.
+
+**Verdict: NO-GO.** Three of six pre-registered bars fail; per the pre-committed stopping
+rule in `resmom/params.py`, the pre-declared stress and diagnostic tables are reported
+above and the verdict stands -- no sweeps, no new windows, no re-runs, no formation-window
+tuning.
+
+**Caveats.** Single 2022 bear; ~4.5y is severely power-limited for a monthly-horizon
+factor (the memo's stated primary failure mode -- a true Sharpe-0.5 process would fail
+these bars often by luck alone; this result cannot distinguish "no edge" from "edge too
+small to prove here"); sector snapshot not point-in-time; survivorship in the 455-name
+list; no real borrow feed.
+
+**Where this leaves the program.** Both July-2026 committee hypotheses are now honestly
+dead on this stack: H1 (BAB) failed on construction leak + absent alpha, H2 (residual
+momentum) failed on effect size + a thesis-diagnostic miss. That completes the committee's
+stated purpose for the pair ("even two NO-GOs meaningfully narrow where any edge on this
+stack could still live"): in liquid US large caps, 2022-2026, with closes + a sector
+snapshot, neither a constraint-based risk premium nor a residualized behavioral drift
+clears deployable bars net of costs. The remaining directions all need something the
+platform does not have today: more history (a second bear), point-in-time fundamentals,
+or intraday/volume data (`get_bars_asof` is still the highest-value additive
+infrastructure). The honest next step is a data-capability decision, not another
+hypothesis on the same closes.
+
+_Final program summary: Pairs -> NO EDGE | Stat-arb -> NO-GO | PEAD long -> bull beta
+(NO-GO net of market) | PEAD short (market-neutral) -> GO only in the bull-window OOS,
+borrow-robust (sec. 5) but bull-conditional (sec. 6), salvage rejected (sec. 7) | BAB H1 ->
+NO-GO (sec. 8) | **residual momentum H2 -> NO-GO (sec. 9): positive but sub-bar (Sharpe
+0.23, PF 1.03, maxDD 17.4%), no cost headroom, and the raw-momentum control matched the
+residual book, leaving the idiosyncratic-drift thesis unsupported.** Program total: six
+families tested, zero validated all-weather edges; next decision is data capability, not
+another closes-only hypothesis._
