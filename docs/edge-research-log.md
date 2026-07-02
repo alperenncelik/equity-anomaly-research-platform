@@ -834,3 +834,14 @@ caveat. Magnitude is not estimated here (that book used no dividend feed), but a
 > (split_only: dividend payers match to 0.000000; the residual flags are a
 > Polygon 2023-05-30 bad print and the DHR Veralto-spinoff convention, both
 > recorded under known_anomalies, third-reference confirmed).
+
+**(e) Spinoff treatment (added 2026-07-03, ruling R2).** EODHD's `/splits`
+back-adjustment treats spinoffs as split-like events (the distributed entity's
+value is removed from the parent's adjusted price); this convention is ADOPTED
+as economically correct, no per-name exclusions. Disclosure, uniform and NOT
+recomputed: prior Polygon-priced results (sections 1-9) embed phantom spinoff
+losses on affected names -- under Polygon split-only a spinoff distribution
+shows as an uncompensated price drop booked as a loss with no offsetting
+distribution credit (e.g. DHR->Veralto 2023-10-02: Polygon -13.85% vs EODHD
+-2.82% on the ex-date). None are enumerated retroactively; this is a disclosure
+only, and the sections 1-9 verdicts stand as recorded.

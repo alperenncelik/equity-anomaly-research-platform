@@ -1,0 +1,57 @@
+{
+ "disposition_of": "results/eodhd_vs_polygon_validation_splitonly.json",
+ "disposition_date": "2026-07-03",
+ "ruling": "R1",
+ "author": "orchestrator (Fable)",
+ "note": "ADDITIVE sibling. The original gated artifact is NOT modified. This records the human disposition of its mechanical FAIL, per ruling R1.",
+ "mechanical_gate_result": "FAIL - STOP (systematic divergence)",
+ "mechanical_gate_stands": true,
+ "human_disposition": "EODHD split_only ACCEPTED for replication pricing.",
+ "rationale": "All 4 flagged names are explained; none is a systematic EODHD pricing defect. 3 residual flags are Polygon bad prints (2023-05-30, third-source confirmed); 1 is the spinoff-adjustment convention (adopted as correct per R2).",
+ "residual_flags_resolved": {
+  "polygon_bad_prints_2023_05_30": [
+   "DVA",
+   "GOOGL",
+   "PARA"
+  ],
+  "spinoff_convention": [
+   "DHR"
+  ]
+ },
+ "evidence_per_name": {
+  "DVA": {
+   "worst_date": "2023-05-30",
+   "max_abs_rel_diff": 0.01659927644179615,
+   "n_gt_10bps": 1,
+   "frac_gt_10bps": 0.0008880994671403197,
+   "split_days_misaligned": 0,
+   "classification": "Polygon bad print on 2023-05-30 (single day, third-source confirmed)"
+  },
+  "GOOGL": {
+   "worst_date": "2023-05-30",
+   "max_abs_rel_diff": 0.013356276630612784,
+   "n_gt_10bps": 1,
+   "frac_gt_10bps": 0.0008880994671403197,
+   "split_days_misaligned": 0,
+   "classification": "Polygon bad print on 2023-05-30 (single day, third-source confirmed)"
+  },
+  "PARA": {
+   "worst_date": "2023-05-30",
+   "max_abs_rel_diff": 0.04617414248021112,
+   "n_gt_10bps": 1,
+   "frac_gt_10bps": 0.0011507479861910242,
+   "split_days_misaligned": 0,
+   "classification": "Polygon bad print on 2023-05-30 (single day, third-source confirmed)"
+  },
+  "DHR": {
+   "spinoff_day": "2023-10-02",
+   "factor_jump": 0.8865248226950355,
+   "ret_polygon": -0.1384925433293026,
+   "ret_eodhd": -0.028219588875453394,
+   "max_abs_rel_diff": 0.11347555395654396,
+   "n_gt_10bps": 438,
+   "classification": "Spinoff convention (Danaher -> Veralto, 2023-10-02). EODHD adjusts the spinoff out of the parent price; Polygon books the full distribution-day drop. EODHD treatment adopted as economically correct per R2."
+  }
+ },
+ "consequence": "EODHD split_only is the replication pricing source. No per-name exclusions. See R2 spinoff-convention disclosure in docs/edge-research-log.md methods addendum."
+}

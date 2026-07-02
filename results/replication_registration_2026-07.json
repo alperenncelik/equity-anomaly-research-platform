@@ -1,0 +1,132 @@
+{
+ "registration": "replication_2026-07",
+ "registered_at": "2026-07-03",
+ "author": "orchestrator (Fable)",
+ "status": "PRE-REGISTERED. Committed BEFORE any replication run. Bars are the originals' pre-registered bars, unchanged. No threshold moves.",
+ "rulings_applied": {
+  "R1": "EODHD split_only ACCEPTED for replication pricing; mechanical FAIL stands, disposition in results/eodhd_vs_polygon_validation_splitonly_disposition.json.",
+  "R2": "EODHD /splits spinoff convention ADOPTED as economically correct; disclosure added to docs/edge-research-log.md methods addendum (e). No per-name exclusions.",
+  "R3": "Replication family is CLOSED: H2 residual momentum and PEAD-short only.",
+  "R4": "PRIMARY verdict window 2015-01-01..2021-12-31 (strictly unseen). Full-window 2015-01-01..2026-06-30 stitched is SECONDARY diagnostic only. Same pre-registered bars, unchanged. CLI --start/--end override the params default window; this is a ruling, not a threshold move."
+ },
+ "price_source": {
+  "provider": "eodhd",
+  "adjustment": "split_only",
+  "selection": "BACKTEST_PRICE_SOURCE=eodhd BACKTEST_PRICE_ADJUSTMENT=split_only (cache tag eodhd_split_only)",
+  "trust_gate": "results/eodhd_vs_polygon_validation_splitonly.json (mechanical FAIL) + _disposition.json (R1 accept)"
+ },
+ "windows": {
+  "primary": {
+   "start": "2015-01-01",
+   "end": "2021-12-31",
+   "role": "PRIMARY verdict window (strictly unseen data; originals were run 2022-01-01..2026-06-30)"
+  },
+  "secondary_diagnostic": {
+   "start": "2015-01-01",
+   "end": "2026-06-30",
+   "role": "SECONDARY diagnostic only (full-window stitched). NEVER upgrades a primary failure."
+  }
+ },
+ "strategies": {
+  "pead_short": {
+   "name": "PEAD-short (market-neutral negative-surprise short book, SPY-hedged)",
+   "entrypoint": "scripts/backtest_pead_short.py",
+   "universe_file": "data/statarb_universe.txt",
+   "n_universe_names": 457,
+   "earnings_source": "eodhd earnings history (audited to 2014; results/eodhd_earnings_depth_audit.json)",
+   "pre_registered_bars": {
+    "source": "peadbt/walkforward.py THRESHOLDS + DEFAULT_MAX_DD (unchanged)",
+    "net_sharpe": "> 0.3",
+    "profit_factor": "> 1.05",
+    "pct_positive_windows": "> 60.0",
+    "max_drawdown": "<= 0.25 (magnitude)",
+    "grid": "hold_days in {10,20,40,60} x surprise_threshold in {0.0,0.05}; IS picks by net Sharpe, OOS judges",
+    "headline_construction": "MARKET-NEUTRAL (short negative-surprise names + long SPY hedge)",
+    "fixed_knobs": "notional_pct 0.01, hold_days 40 (also-hold 60 reported), surprise_threshold 0.0, benchmark SPY, borrow 50 bps headline"
+   },
+   "walk_forward_geometry": {
+    "train_days": 252,
+    "test_days": 126,
+    "step_days": 126,
+    "embargo_days": "n/a (event-driven generate_folds has no separate embargo constant)"
+   }
+  },
+  "resmom_h2": {
+   "name": "H2 idiosyncratic (residual) momentum, sector- and market-neutral, dollar-neutral",
+   "entrypoint": "scripts/backtest_resmom_wf.py",
+   "universe_file": "data/statarb_universe.txt",
+   "n_universe_names": 457,
+   "pre_registered_bars": {
+    "source": "resmom/params.py (unchanged)",
+    "net_sharpe": "> 0.3",
+    "profit_factor": "> 1.05",
+    "pct_positive_windows": "> 60.0",
+    "max_drawdown": "<= 0.15 (magnitude)",
+    "aligned_beta_vs_spy": "abs < 0.15",
+    "worst_oos_month_crash_tripwire": "> -0.08 (strictly above)",
+    "grid": "formation (12-2),(6-1) x n_buckets (5,3); PRIMARY_COMBO 12-2/quintile; IS picks by net Sharpe, OOS judges",
+    "residual_convention": "e = r - b_mkt*mkt - b_sec*sec, OLS with intercept, intercept NOT subtracted (Blitz-Huij-Martens)",
+    "fixed_knobs": "RESID_WINDOW 252, MONTH_DAYS 21, MIN_OBS_FRAC 0.8, dollar-neutral gross 2.0, per-name cap 0.02, rebalance 21, MIN_SECTOR_NAMES 5, borrow 50 bps headline"
+   },
+   "walk_forward_geometry": {
+    "train_days": 252,
+    "test_days": 126,
+    "step_days": 126,
+    "embargo_days": 5
+   },
+   "pre_declared_diagnostics": {
+    "raw_vs_residual": "same OOS blocks on RAW (non-residualized) momentum with PRIMARY_COMBO; if raw beats residual the idiosyncratic thesis is unsupported. REPORTED, never selected on.",
+    "per_fold_aligned_beta": "per-fold aligned beta table; constant-sign flag = a one-directional leak (the H1 signature). REPORTED, never selected on."
+   }
+  }
+ },
+ "walk_forward_geometry_program_standard": {
+  "train_days": 252,
+  "embargo_days": 5,
+  "test_days": 126,
+  "step_days": 126,
+  "note": "Program-standard geometry. resmom enforces embargo 5 via resmom/params.EMBARGO_DAYS. peadbt is event-driven (generate_folds train252/test126/step126) with no separate embargo constant."
+ },
+ "regime_gate_definitions_primary_window": {
+  "note": "The pre-registered params regime gate (2022 bear leg) is OUT OF RANGE for 2015-2021. These R4 gates replace it FOR THE PRIMARY WINDOW ONLY, computed by the additive pre-registered analyzer analytics/regime_buckets.py from each run's stitched OOS series (stitched_dates + stitched_equity_net). No params/threshold/topology changes.",
+  "analyzer": "analytics/regime_buckets.py (driver scripts/regime_buckets.py); reuses peadbt.regime bucket_report/regime_report/spy_regime_labels (MA_WINDOW 200).",
+  "gate_a_all_weather": {
+   "definition": "SPY-below-200dMA-days bucket net Sharpe >= 0.0 -> 'all-weather' label",
+   "point_in_time": "SPY 200-day MA computed point-in-time via spy_regime_labels; a date lacking history is 'unknown' and reported, never guessed."
+  },
+  "gate_b_calendar_legs": {
+   "leg_2018q4": "2018-10-01..2018-12-24 (inclusive); reported",
+   "leg_2020crash": "2020-02-19..2020-03-23 (inclusive); LOW-N: reported but NEVER used as the sole basis for any conclusion",
+   "reported": "net Sharpe / mean daily / max drawdown per leg (sanity, small samples -- do not over-read)"
+  }
+ },
+ "in_window_spinoffs_2015_2021": {
+  "source": "EODHD /splits endpoint, best effort (results/eodhd_universe_spinoffs_2015_2021.json)",
+  "method": "ratio-only heuristic: spinoff-like = 0.5 < ratio(new/old) < 1.0; every raw event recorded for review.",
+  "spinoff_like_names": [
+   "CHTR",
+   "DLR",
+   "JCI",
+   "VTR"
+  ],
+  "detail": {
+   "CHTR": "2016-05-18 ratio 0.904",
+   "DLR": "2015-01-14 ratio 0.995",
+   "JCI": "2016-09-06 ratio 0.955 (Adient spinoff)",
+   "VTR": "2015-08-18 ratio 0.8757 (Care Capital Properties spinoff)"
+  },
+  "coverage": "454/457 names fetched OK; 1 fetch error (BF.B, EODHD symbol-format) excluded, never guessed; 2 names had no /splits payload.",
+  "treatment": "EODHD split_only adjusts spinoffs out of the parent price (R2, adopted correct). No per-name exclusions."
+ },
+ "disclosures": {
+  "survivorship": "Universe is the CURRENT-name S&P membership (data/statarb_universe.txt). Bias grows toward 2015 (older, delisted names absent). Direction differs by book: LONG results inflated (survivors did well); the SHORT universe is MISSING ITS WORST NAMES (the ones that later delisted/were removed), so short opportunity is understated.",
+  "gics_2018_snapshot": "The sector map is TODAY's GICS snapshot, not point-in-time. It predates the 2018 Communication Services reshuffle, so sector membership for 2015-2018 is anachronistic (affects the sector-neutral resmom book in particular).",
+  "dividends": "Split-only pricing excludes dividends (methods addendum a-d). Replications stay split-only so the only variable vs the original is the window.",
+  "spinoffs": "See methods addendum (e), R2: prior Polygon-priced results embed phantom spinoff losses; disclosure only, not recomputed."
+ },
+ "stopping_rule": {
+  "runs": "ONE run per strategy per window (primary, then secondary). No sweeps, no re-runs, no window moves, no threshold moves.",
+  "on_fail": "Report the pre-declared stress/diagnostic tables (borrow 300 bps, slippage 10 bps stress columns; resmom raw-vs-residual + per-fold beta) and STOP. The verdict stands.",
+  "primary_over_secondary": "The PRIMARY-window verdict governs. A secondary-diagnostic improvement NEVER upgrades a primary failure. The low-n 2020 crash leg is never the sole basis for any conclusion."
+ }
+}
