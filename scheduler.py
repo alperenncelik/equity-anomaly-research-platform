@@ -46,6 +46,8 @@ from apscheduler.triggers.cron import CronTrigger
 
 from connectors.brokers import get_broker
 from connectors.telegram_connector import send_briefing_with_approval, send_message
+from control.alerts import notify_alert
+from control.store import record_heartbeat
 from control.switch import is_active
 from graph.pipeline import get_graph
 from graph.state import HedgeFundState
@@ -129,9 +131,10 @@ async def job_morning_pipeline():
             node = list(event.keys())[0] if event else "?"
             log.info("  completed: %s", node)
         log.info("=== Pipeline paused at human_gate — waiting for approval ===")
+        record_heartbeat("pipeline")  # freshness signal for /health (successful run)
     except Exception as e:
         log.error("Pipeline error at 06:00: %s", e, exc_info=True)
-        await send_message(f"⚠️ Morning pipeline ERROR: {e}")
+        await notify_alert(f"⚠️ Morning pipeline ERROR: {e}")
 
 
 # ── Job: 08:30 — Send Telegram briefing + approval buttons ───────────────────
@@ -259,6 +262,7 @@ async def _run_position_exits() -> None:
         get_journal().update_outcomes(broker)
     except Exception as e:
         log.error("Position exit cycle error: %s", e, exc_info=True)
+        await notify_alert(f"⚠️ Position exit cycle ERROR: {e}")
 
 
 # ── Live risk monitor — runs every 60s during market hours ───────────────────
@@ -275,6 +279,7 @@ async def _run_risk_and_exits() -> None:
         await run_live_risk_check()
     except Exception as e:
         log.error("Live risk check error: %s", e, exc_info=True)
+        await notify_alert(f"⚠️ Live risk check ERROR: {e}")
     # Profit/holding exits — separate try so a failure here can't affect the risk
     # check (and vice-versa).
     await _run_position_exits()
@@ -287,12 +292,20 @@ async def live_risk_loop():
     every minute during US market hours (13:30–20:00 UTC).
     """
     while True:
-        now = datetime.utcnow()
-        market_open = now.replace(hour=13, minute=30, second=0, microsecond=0)
-        market_close = now.replace(hour=20, minute=0, second=0, microsecond=0)
+        try:
+            # Liveness: written every tick (even off-hours) so /health can detect a
+            # wedged/stalled loop via heartbeat staleness. Best-effort (never raises).
+            record_heartbeat("live_risk_loop")
 
-        if market_open <= now <= market_close and now.weekday() < 5:  # Mon–Fri
-            await _run_risk_and_exits()
+            now = datetime.utcnow()
+            market_open = now.replace(hour=13, minute=30, second=0, microsecond=0)
+            market_close = now.replace(hour=20, minute=0, second=0, microsecond=0)
+
+            if market_open <= now <= market_close and now.weekday() < 5:  # Mon–Fri
+                await _run_risk_and_exits()
+        except Exception as e:  # a bad tick must not kill the loop — alert and continue
+            log.error("Live risk loop iteration error: %s", e, exc_info=True)
+            await notify_alert(f"⚠️ Live risk loop ERROR: {e}")
 
         await asyncio.sleep(60)
 

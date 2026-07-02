@@ -46,3 +46,14 @@ def _default_active_kill_switch():
         yield
     finally:
         _cs._SWITCH = prev
+
+
+@pytest.fixture(autouse=True)
+def _reset_alerts():
+    """Alerts route via a module-global sender + de-dupe memory; reset both after each
+    test so an injected fake sender never leaks into another test."""
+    yield
+    import control.alerts as _al
+
+    _al.set_alert_sender(None)
+    _al.reset_alert_dedupe()

@@ -5,6 +5,9 @@ future UI) to deactivate/re-activate the bot. It only stops NEW automated activi
 open orders and positions are never touched. See control/switch.py.
 """
 
+from control.alerts import notify_alert, set_alert_sender
+from control.health import format_health_report, health_check
+from control.store import ControlStore, get_store, record_heartbeat
 from control.switch import (
     ControlUnavailable,
     KillSwitch,
@@ -16,6 +19,7 @@ from control.switch import (
 )
 
 __all__ = [
+    # kill switch
     "ControlUnavailable",
     "KillSwitch",
     "get_switch",
@@ -23,4 +27,13 @@ __all__ = [
     "halt",
     "resume",
     "get_state",
+    # control store (heartbeats)
+    "ControlStore",
+    "get_store",
+    "record_heartbeat",
+    # alerts + health
+    "notify_alert",
+    "set_alert_sender",
+    "health_check",
+    "format_health_report",
 ]

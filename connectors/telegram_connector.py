@@ -211,10 +211,18 @@ async def handle_approval_callback(update: Update, context: ContextTypes.DEFAULT
     await query.edit_message_text(text=f"{query.message.text}\n\n{status_msg}", parse_mode=None)
 
     if approved:
-        # Resume graph from checkpoint — runs human_gate_node → execute_node
-        async for event in GRAPH.astream(None, config=config):
-            node = list(event.keys())[0] if event else "?"
-            log.info("[telegram] resumed: %s", node)
+        # Resume graph from checkpoint — runs human_gate_node → execute_node.
+        # This is an automated path with no operator watching: a failure here must
+        # raise an alert (not just log) so the trader knows execution did not complete.
+        try:
+            async for event in GRAPH.astream(None, config=config):
+                node = list(event.keys())[0] if event else "?"
+                log.info("[telegram] resumed: %s", node)
+        except Exception as e:
+            log.error("[telegram] resume/execute failed: %s", e, exc_info=True)
+            from control.alerts import notify_alert
+
+            await notify_alert(f"⚠️ Order execution FAILED after approval: {e}")
 
 
 # ── /why command — per-position rationale for today's brief ──────────────────
@@ -372,6 +380,29 @@ async def handle_resume_command(update: Update, context: ContextTypes.DEFAULT_TY
             pass
 
 
+async def handle_health_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    /health — structured system health: broker, Redis, market data, live-loop liveness,
+    last pipeline run, and kill-switch state. Probes run off the event loop (to_thread) so
+    a slow/blocking check can't hang the bot. Read-only; never crashes the bot.
+    """
+    if not _authorized(update):
+        return  # silently ignore non-owner chats
+    chat = update.effective_chat
+    try:
+        from control.health import format_health_report, health_check
+
+        report = await asyncio.to_thread(health_check)  # blocking probes off the loop
+        for piece in _chunk(format_health_report(report)):
+            await chat.send_message(piece, parse_mode=None)
+    except Exception as e:  # the command must NEVER crash or hang the bot
+        log.error("[telegram] /health failed: %s", e, exc_info=True)
+        try:
+            await chat.send_message("⚠️ /health temporarily unavailable.")
+        except Exception:
+            pass
+
+
 # ── Bot application setup ─────────────────────────────────────────────────────
 
 
@@ -384,5 +415,6 @@ def build_bot_app() -> Application:
     app.add_handler(CommandHandler("status", handle_status_command))
     app.add_handler(CommandHandler("halt", handle_halt_command))
     app.add_handler(CommandHandler("resume", handle_resume_command))
+    app.add_handler(CommandHandler("health", handle_health_command))
     app.add_handler(CallbackQueryHandler(handle_approval_callback))
     return app
