@@ -292,6 +292,16 @@ async def handle_approval_callback(update: Update, context: ContextTypes.DEFAULT
 
     # ── Execute selected ──────────────────────────────────────────────────────
     if action == "exec":
+        # Defect B: if the run is already closed (risk fail/abort → graph ran to END,
+        # snapshot.next empty), do NOT resume — that would claim execution while doing
+        # nothing. Tell the trader plainly instead.
+        if not snapshot.next:
+            await query.edit_message_text(
+                text=f"{query.message.text}\n\n"
+                "⚠️ This run is already closed (risk fail/abort) — nothing to execute.",
+                parse_mode=None,
+            )
+            return
         sel_list = [t for t in valid if t in selected]
         await GRAPH.aupdate_state(
             config,
@@ -489,6 +499,19 @@ async def handle_health_command(update: Update, context: ContextTypes.DEFAULT_TY
 # ── Bot application setup ─────────────────────────────────────────────────────
 
 
+async def _on_bot_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Bot-level catch-all: any unhandled handler exception is logged AND alerted, so a
+    failure in a command/callback is never silently swallowed."""
+    err = getattr(context, "error", None)
+    log.error("[telegram] unhandled bot error: %s", err, exc_info=err)
+    try:
+        from control.alerts import notify_alert
+
+        await notify_alert(f"⚠️ Telegram bot error: {err}")
+    except Exception:  # the error handler itself must never raise
+        pass
+
+
 def build_bot_app() -> Application:
     """Build the telegram bot application. Call once in scheduler.py."""
     if not BOT_TOKEN:
@@ -500,4 +523,5 @@ def build_bot_app() -> Application:
     app.add_handler(CommandHandler("resume", handle_resume_command))
     app.add_handler(CommandHandler("health", handle_health_command))
     app.add_handler(CallbackQueryHandler(handle_approval_callback))
+    app.add_error_handler(_on_bot_error)
     return app

@@ -130,8 +130,15 @@ async def job_morning_pipeline():
         async for event in GRAPH.astream(initial_state, config=config):
             node = list(event.keys())[0] if event else "?"
             log.info("  completed: %s", node)
-        log.info("=== Pipeline paused at human_gate — waiting for approval ===")
-        record_heartbeat("pipeline")  # freshness signal for /health (successful run)
+        # Only genuinely paused at human_gate if the graph is interrupted there
+        # (snapshot.next non-empty). If risk aborted, the graph ran to END — say so
+        # instead of the misleading "paused at human_gate" (Defect B).
+        snapshot = await GRAPH.aget_state(config)
+        if snapshot.next:
+            log.info("=== Pipeline paused at human_gate — waiting for approval ===")
+        else:
+            log.warning("=== Aborted at risk gate — no approval will be requested ===")
+        record_heartbeat("pipeline")  # freshness signal for /health (run completed)
     except Exception as e:
         log.error("Pipeline error at 06:00: %s", e, exc_info=True)
         await notify_alert(f"⚠️ Morning pipeline ERROR: {e}")
@@ -152,9 +159,21 @@ async def job_premarket():
     config = {"configurable": {"thread_id": _thread_id()}}
 
     try:
-        state = (await GRAPH.aget_state(config)).values
+        snapshot = await GRAPH.aget_state(config)
+        state = (snapshot.values if snapshot else None) or {}
         if not state:
             await send_message("⚠️ 08:30 job: no checkpoint found — did 06:00 pipeline run?")
+            return
+
+        # Defect B: only send the approval UI if the graph is genuinely paused at
+        # human_gate (snapshot.next non-empty). If risk aborted, the graph ran to END —
+        # sending buttons would resume a finished graph and execute nothing. Instead,
+        # report the risk failure clearly.
+        if not snapshot.next:
+            violations = (state.get("risk_check") or {}).get("violations") or []
+            reasons = "; ".join(violations) if violations else "see logs"
+            await send_message(f"⚠️ Risk FAILED — no trades today. Reason(s): {reasons}")
+            log.warning("=== 08:30: risk aborted — approval UI suppressed ===")
             return
 
         await send_briefing_with_approval(

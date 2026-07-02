@@ -204,3 +204,103 @@ def test_callback_cancel_no_resume(monkeypatch):
     asyncio.run(tg.handle_approval_callback(FakeUpdate(FakeQuery("cancel:run-x")), None))
     assert g.streamed is False  # cancel never resumes
     assert g.updates[-1]["approved"] is False
+
+
+# ── PART 2: Defect B — abort/error safety ─────────────────────────────────────
+
+
+def _closed_graph(selected=None):
+    """A graph that ran to END (risk aborted) — snapshot.next is empty."""
+    values = {"portfolio_signals": _signals(), "briefing": "b", "risk_check": {}, "macro_regime": {}}
+    if selected is not None:
+        values["selected_tickers"] = selected
+    return FakeGraph(FakeSnapshot(values, ()))
+
+
+def test_callback_exec_on_closed_run_does_not_execute(monkeypatch):
+    # Approving a finished graph must NOT claim execution or resume (the Defect B bug).
+    import connectors.telegram_connector as tg
+    import graph.pipeline as pipeline
+
+    g = _closed_graph(selected=["AAA"])
+    monkeypatch.setattr(pipeline, "get_graph", lambda: g)
+
+    q = FakeQuery("exec:run-x")
+    asyncio.run(tg.handle_approval_callback(FakeUpdate(q), None))
+    assert g.streamed is False  # NOT resumed
+    assert any("already closed" in e for e in q.edits)
+    assert not any(u.get("approved") is True for u in g.updates)  # no execution claimed
+
+
+def test_callback_exec_resume_error_alerts(monkeypatch):
+    # A failure during resume/execute must alert (never be swallowed).
+    import connectors.telegram_connector as tg
+    import control.alerts as al
+    import graph.pipeline as pipeline
+
+    g = FakeGraph(FakeSnapshot(
+        {"portfolio_signals": _signals(), "selected_tickers": ["AAA"], "briefing": "b",
+         "risk_check": {}, "macro_regime": {}}, ("human_gate_node",)),
+        raise_on_stream=True)
+    monkeypatch.setattr(pipeline, "get_graph", lambda: g)
+
+    sent = []
+
+    async def fake_sender(text):
+        sent.append(text)
+
+    al.set_alert_sender(fake_sender)
+    asyncio.run(tg.handle_approval_callback(FakeUpdate(FakeQuery("exec:run-x")), None))
+    assert g.streamed is True  # attempted the resume
+    assert any("Execution error" in t for t in sent)
+
+
+def test_job_premarket_risk_fail_sends_warning_not_ui(monkeypatch):
+    # Risk aborted → premarket must send the risk-fail warning, NOT the approval UI.
+    import scheduler
+
+    snap = FakeSnapshot({"risk_check": {"violations": ["Gross 160% exceeds limit 150%"]}}, ())
+    monkeypatch.setattr(scheduler, "GRAPH", FakeGraph(snap))
+
+    sent = []
+    ui_calls = {"n": 0}
+
+    async def fake_send(text):
+        sent.append(text)
+
+    async def fake_ui(**kw):
+        ui_calls["n"] += 1
+
+    monkeypatch.setattr(scheduler, "send_message", fake_send)
+    monkeypatch.setattr(scheduler, "send_briefing_with_approval", fake_ui)
+
+    asyncio.run(scheduler.job_premarket())
+    assert any("Risk FAILED" in t and "Gross 160%" in t for t in sent)
+    assert ui_calls["n"] == 0  # approval UI suppressed
+
+
+def test_job_premarket_paused_sends_ui(monkeypatch):
+    # Genuinely paused at human_gate → send the approval UI, no risk-fail warning.
+    import scheduler
+
+    snap = FakeSnapshot(
+        {"briefing": "b", "risk_check": {}, "portfolio_signals": _signals(), "macro_regime": {}},
+        ("human_gate_node",),
+    )
+    monkeypatch.setattr(scheduler, "GRAPH", FakeGraph(snap))
+
+    sent = []
+    ui_calls = {"n": 0}
+
+    async def fake_send(text):
+        sent.append(text)
+
+    async def fake_ui(**kw):
+        ui_calls["n"] += 1
+
+    monkeypatch.setattr(scheduler, "send_message", fake_send)
+    monkeypatch.setattr(scheduler, "send_briefing_with_approval", fake_ui)
+
+    asyncio.run(scheduler.job_premarket())
+    assert ui_calls["n"] == 1
+    assert not any("Risk FAILED" in t for t in sent)
