@@ -77,7 +77,9 @@ def main() -> None:
     print(f"Arm {args.arm}: {len(candidates)} candidate names", file=sys.stderr)
 
     client = EODHDClient()
-    rows, fstats = fetch_earnings(client, candidates, args.start, args.end, use_cache=True)
+    # Fetch earnings once for the FULL data span (both windows reuse the same cache key);
+    # build_events filters to the run's window.
+    rows, fstats = fetch_earnings(client, candidates, "2015-01-01", "2026-06-30", use_cache=True)
     events_all = build_events(rows, settings.pead_max_abs_surprise, args.start, args.end)
     # PIT gate: keep an event iff its name is a member effective for the event's report date.
     events = [e for e in events_all if arm.is_member(e.ticker, str(e.report_date)[:10])]
