@@ -23,12 +23,13 @@ NaN. Everything is native float64 (converted to python floats at the summary edg
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 import numpy as np
 
 from backtest.engine import business_days
+from statarb.panel_validation import validate_columns
 
 log = logging.getLogger(__name__)
 
@@ -56,6 +57,7 @@ class Panel:
     prices: np.ndarray  # (T, N)
     returns: np.ndarray  # (T, N), row 0 = NaN
     dropped: list[str]  # requested tickers with no usable history (reported)
+    excluded_invalid: list[dict] = field(default_factory=list)  # names failing panel validation
 
     @property
     def n_dates(self) -> int:
@@ -117,25 +119,20 @@ def build_panel(
         c = series[tk][-max_len:]  # trailing (right-aligned); ends at `end`
         prices[max_len - len(c) :, j] = c
 
-    # CORRECTNESS (2026-07-03): a corrupt total-return adjusted_close is a data underflow, not
-    # a tradeable price. Two forms, both treated as MISSING (NaN), consistent with "missing =
-    # NaN, never fabricated": (i) non-positive (rounds to 0.0000 -> +inf return); (ii) a print
-    # wildly off the name's OWN median -- e.g. KBL alternates ~0.001 vs a ~217 median, and
-    # sizing at 0.001 would buy ~1e9 shares and blow up on the next mark. Guard bounds are
-    # data-integrity (a print < 1% or > 100x a name's median is not a real equity price), NOT a
-    # strategy knob; a no-op for split-only raw closes, so sections 1-12 are unchanged. This
-    # sanitizes DATA, not signals (the strategy still uses rows <= t only), so it is not
-    # look-ahead.
-    prices[prices <= 0.0] = np.nan
-    with np.errstate(invalid="ignore"):
-        med = np.nanmedian(prices, axis=0)
-    for j in range(prices.shape[1]):
-        m = med[j]
-        if np.isfinite(m) and m > 0.0:
-            colbad = np.isfinite(prices[:, j]) & (
-                (prices[:, j] < 0.01 * m) | (prices[:, j] > 100.0 * m)
-            )
-            prices[colbad, j] = np.nan
+    # DATA-INTEGRITY VALIDATION (statarb/panel_validation.py): a name whose price series fails a
+    # physical-bounds check (non-positive, off-median underflow/spike, or a beyond-split jump --
+    # e.g. a total-return adjusted_close corrupting to ~0.001) is EXCLUDED for this window and
+    # REPORTED, never silently repaired. No-op for clean split-only raw closes (sections 1-12
+    # unchanged); it inspects DATA, not signals, so it is not look-ahead.
+    keep_idx, excluded_invalid = validate_columns(prices, kept)
+    if excluded_invalid:
+        log.warning(
+            "[statarb] %d name(s) EXCLUDED by panel validation: %s",
+            len(excluded_invalid),
+            ", ".join(v["ticker"] for v in excluded_invalid[:12]),
+        )
+    kept = [kept[i] for i in keep_idx]
+    prices = prices[:, keep_idx]
 
     # simple daily returns; NaN wherever either endpoint is missing (row 0 = NaN)
     returns = np.full_like(prices, np.nan)
@@ -145,10 +142,18 @@ def build_panel(
     if dropped:
         log.warning("[statarb] %d ticker(s) had no history and were dropped", len(dropped))
     log.info(
-        "[statarb] panel: %d dates × %d tickers (fetched <=%s, lookback %d)",
+        "[statarb] panel: %d dates × %d tickers (fetched <=%s, lookback %d, %d excluded-invalid)",
         max_len,
         len(kept),
         end.isoformat(),
         lookback_days,
+        len(excluded_invalid),
     )
-    return Panel(dates=dates, tickers=kept, prices=prices, returns=returns, dropped=dropped)
+    return Panel(
+        dates=dates,
+        tickers=kept,
+        prices=prices,
+        returns=returns,
+        dropped=dropped,
+        excluded_invalid=excluded_invalid,
+    )
