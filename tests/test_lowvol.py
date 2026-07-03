@@ -14,7 +14,7 @@ from lowvol.engine import LowVolBacktester
 from lowvol.portfolio import target_weights
 from lowvol.signal import realized_vol_scores
 from lowvol.walkforward import beta_sign_constant, evaluate_verdict, worst_calendar_month
-from statarb.data_panel import Panel
+from statarb.data_panel import Panel, build_panel
 
 
 def _panel(returns_by_ticker: dict, n: int) -> Panel:
@@ -148,6 +148,20 @@ def test_evaluate_verdict_pass_and_fail():
     assert evaluate_verdict(bad)["go"] is False
     assert evaluate_verdict({**good, "aligned_beta": None})["go"] is False  # None fails
     assert len(evaluate_verdict(good)["checks"]) == 5  # no momentum tripwire
+
+
+def test_build_panel_nonpositive_price_is_nan():
+    # a total-return adjusted_close underflowing to 0 must become NaN, not a +inf return
+    class FakeMD:
+        def get_closes_asof(self, tk, end, n):
+            return {"AAA": [10.0, 0.0, 12.0, 13.0, 14.0, 15.0], "BBB": [5.0] * 6}[tk]
+
+    p = build_panel(
+        FakeMD(), ["AAA", "BBB"], "2020-01-06", "2020-01-10", lookback_days=1, buffer_days=0
+    )
+    j = p.tickers.index("AAA")
+    assert np.isnan(p.prices[:, j]).any()  # the 0 became NaN
+    assert not np.isinf(p.returns).any()  # no +inf from a zero denominator anywhere
 
 
 def test_helpers():

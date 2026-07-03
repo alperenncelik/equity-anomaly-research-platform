@@ -117,6 +117,13 @@ def build_panel(
         c = series[tk][-max_len:]  # trailing (right-aligned); ends at `end`
         prices[max_len - len(c) :, j] = c
 
+    # CORRECTNESS (2026-07-03): a non-positive price is a data underflow, not a tradeable
+    # price -- e.g. a total-return adjusted_close rounding to 0.0000 for a heavily-adjusted
+    # penny name, which would otherwise yield a +inf daily return. Treat as MISSING (NaN),
+    # consistent with "missing = NaN, never fabricated". No-op for split-only raw closes
+    # (always > 0), so prior section 1-12 results are unchanged.
+    prices[prices <= 0.0] = np.nan
+
     # simple daily returns; NaN wherever either endpoint is missing (row 0 = NaN)
     returns = np.full_like(prices, np.nan)
     with np.errstate(divide="ignore", invalid="ignore"):
