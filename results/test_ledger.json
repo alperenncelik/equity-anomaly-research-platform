@@ -1,0 +1,31 @@
+{
+ "program_rule": {
+  "name": "Deflated Sharpe Ratio (DSR) anti-p-hacking rule",
+  "reference": "Bailey & Lopez de Prado (2014), The Deflated Sharpe Ratio",
+  "implementation": "stats/deflated_sharpe.py",
+  "rule": "Every future pre-registered verdict MUST report the DSR computed against this ledger's trial count AT REGISTRATION TIME -- using the strategy's OOS returns (per-observation Sharpe, skewness, kurtosis, T = number of OOS observations) and N = trial count. A GO additionally requires DSR >= 0.95.",
+  "dsr_go_threshold": 0.95,
+  "increment_timing": "The ledger increments at REGISTRATION of a pre-registered family test, NOT at result time. This blocks the dodge of registering many variants and reporting only the winners.",
+  "trial_count_semantics": "A newly registered family counts ITSELF: on registration the ledger increments, and that family's DSR uses the post-increment total as N (so registering the Kth family means N=K).",
+  "sharpe_std_guidance": "sharpe_std (cross-trial Sharpe dispersion) may be estimated from the observed_oos_sharpe_annual values below, de-annualized to per-observation (divide by sqrt(periods_per_year)); when uncertain use a conservative (larger) estimate. Never fabricate.",
+  "de_annualize_note": "stats/deflated_sharpe.py takes PER-OBSERVATION Sharpe: sr_per_obs = sr_annual / sqrt(periods_per_year)."
+ },
+ "initialized_at": "2026-07-03",
+ "initialized_from": "docs/edge-research-log.md sections 1-11",
+ "counting_note": "Sections 5-7 are robustness sub-analyses of the section-4 book (borrow/capacity stress, regime robustness, regime-filter salvage), NOT separate pre-registered families -- they do not increment the count. Sections 10-11 are separately-registered replications and DO count.",
+ "n_completed_family_tests": 8,
+ "next_registration_trial_count": 9,
+ "entries": [
+  {"section": 1, "name": "Pairs trading (z-score reversion)", "verdict": "NO EDGE", "counts_as_family_test": true, "observed_oos_sharpe_annual": -0.87},
+  {"section": 2, "name": "Stat-arb (PCA residual reversal)", "verdict": "NO-GO", "counts_as_family_test": true, "observed_oos_sharpe_annual": -0.99},
+  {"section": 3, "name": "PEAD long (diversified WF)", "verdict": "NO-GO net of market", "counts_as_family_test": true, "observed_oos_sharpe_annual": -0.56},
+  {"section": 4, "name": "PEAD short (market-neutral)", "verdict": "GO but bull-conditional", "counts_as_family_test": true, "observed_oos_sharpe_annual": 1.32},
+  {"section": 5, "name": "Borrow & capacity stress (of section 4)", "verdict": "sub-analysis", "counts_as_family_test": false},
+  {"section": 6, "name": "Regime robustness (of section 4)", "verdict": "sub-analysis (RED FLAG)", "counts_as_family_test": false},
+  {"section": 7, "name": "Regime filter salvage (of section 4)", "verdict": "sub-analysis (rejected)", "counts_as_family_test": false},
+  {"section": 8, "name": "Betting-Against-Beta H1", "verdict": "NO-GO", "counts_as_family_test": true, "observed_oos_sharpe_annual": -0.59},
+  {"section": 9, "name": "Residual momentum H2", "verdict": "NO-GO", "counts_as_family_test": true, "observed_oos_sharpe_annual": 0.23},
+  {"section": 10, "name": "PEAD-short replication (EODHD 2015-2021 unseen)", "verdict": "NO-GO", "counts_as_family_test": true, "observed_oos_sharpe_annual": -0.05},
+  {"section": 11, "name": "Residual momentum H2 replication (EODHD 2015-2021 unseen)", "verdict": "NO-GO", "counts_as_family_test": true, "observed_oos_sharpe_annual": -0.27}
+ ]
+}
