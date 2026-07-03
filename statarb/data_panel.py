@@ -58,6 +58,9 @@ class Panel:
     returns: np.ndarray  # (T, N), row 0 = NaN
     dropped: list[str]  # requested tickers with no usable history (reported)
     excluded_invalid: list[dict] = field(default_factory=list)  # names failing panel validation
+    extreme_but_consistent: list[dict] = field(
+        default_factory=list
+    )  # off-median but raw-corroborated (kept)
 
     @property
     def n_dates(self) -> int:
@@ -120,16 +123,36 @@ def build_panel(
         prices[max_len - len(c) :, j] = c
 
     # DATA-INTEGRITY VALIDATION (statarb/panel_validation.py): a name whose price series fails a
-    # physical-bounds check (non-positive, off-median underflow/spike, or a beyond-split jump --
-    # e.g. a total-return adjusted_close corrupting to ~0.001) is EXCLUDED for this window and
-    # REPORTED, never silently repaired. No-op for clean split-only raw closes (sections 1-12
-    # unchanged); it inspects DATA, not signals, so it is not look-ahead.
-    keep_idx, excluded_invalid = validate_columns(prices, kept)
-    if excluded_invalid:
+    # physical-bounds check (non-positive, beyond-split jump, or an off-median extreme that the
+    # RAW close does NOT corroborate) is EXCLUDED and REPORTED, never silently repaired. Two-pass:
+    # pass 1 flags off-median CANDIDATES; we then fetch their RAW close (get_bars_asof `close`) so
+    # pass 2 can apply the cross-consistency rule (a raw-consistent extreme is KEPT as
+    # extreme_but_consistent, e.g. AMC; a corrupt adjustment is excluded, e.g. ACOR). No-op for
+    # clean split-only closes (sections 1-12 unchanged); it inspects DATA, not signals.
+    _, cand_excl, _ = validate_columns(prices, kept)
+    offmed = [e["ticker"] for e in cand_excl if e["reason"].startswith("off-median")]
+    raw_prices = None
+    if offmed and hasattr(market_data, "get_bars_asof"):
+        raw_prices = np.full((max_len, len(kept)), np.nan, dtype=float)
+        col_of = {tk: i for i, tk in enumerate(kept)}
+        for tk in offmed:
+            try:
+                bars = market_data.get_bars_asof(tk, end, fetch_len)
+            except Exception:
+                bars = []
+            c = [b.get("close") for b in bars][-max_len:]
+            if c:
+                arr = np.array(
+                    [x if isinstance(x, (int, float)) else np.nan for x in c], dtype=float
+                )
+                raw_prices[max_len - len(arr) :, col_of[tk]] = arr
+    keep_idx, excluded_invalid, extreme_but_consistent = validate_columns(prices, kept, raw_prices)
+    if excluded_invalid or extreme_but_consistent:
         log.warning(
-            "[statarb] %d name(s) EXCLUDED by panel validation: %s",
+            "[statarb] validation: %d EXCLUDED (%s), %d extreme_but_consistent",
             len(excluded_invalid),
             ", ".join(v["ticker"] for v in excluded_invalid[:12]),
+            len(extreme_but_consistent),
         )
     kept = [kept[i] for i in keep_idx]
     prices = prices[:, keep_idx]
@@ -156,4 +179,5 @@ def build_panel(
         returns=returns,
         dropped=dropped,
         excluded_invalid=excluded_invalid,
+        extreme_but_consistent=extreme_but_consistent,
     )

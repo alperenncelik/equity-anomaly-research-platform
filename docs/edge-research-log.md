@@ -1112,5 +1112,13 @@ the corrupt names entirely and yields net Sharpe **-0.90** (sibling artifact
 the committed `lowvol_wf.json` is left untouched as the as-recorded family-test #10 result, and
 the sibling documents the post-layer reproduction.
 
-> **Sibling:** `results/lowvol_wf_post_validation_layer.json` (net Sharpe -0.90, beta -0.50,
-> NO-GO) | **Reproduce (post-layer):** same command with `--json results/lowvol_wf_post_validation_layer.json`
+The layer was then FROZEN with a raw cross-consistency refinement (`statarb/panel_validation.py`,
+for C2): an off-median extreme is excluded only if the RAW close is inconsistent on those dates
+(non-positive, off its own raw median, or an absurd adj/raw factor); a raw-corroborated extreme
+is KEPT as `extreme_but_consistent`. On the C1 universe the frozen layer excludes 194 names (was
+212) and keeps 18 (e.g. AMC, EXPR, FTR, GEVO -- genuinely low real prices), and C1 still
+reproduces to net Sharpe -0.90 (NO-GO, beta -0.50) -- the finding is stable across the whole
+data-quality treatment.
+
+> **Sibling:** `results/lowvol_wf_post_validation_layer.json` (frozen layer; net Sharpe -0.90,
+> beta -0.50, NO-GO) | **Reproduce (post-layer):** same command with `--json results/lowvol_wf_post_validation_layer.json`
