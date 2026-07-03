@@ -1122,3 +1122,67 @@ data-quality treatment.
 
 > **Sibling:** `results/lowvol_wf_post_validation_layer.json` (frozen layer; net Sharpe -0.90,
 > beta -0.50, NO-GO) | **Reproduce (post-layer):** same command with `--json results/lowvol_wf_post_validation_layer.json`
+
+---
+
+## 14. C2 small/mid-cap PEAD (tier2/3) under a realistic ADV cost model -> **NO-GO -- the drift is real GROSS but does not survive costs (Chordia et al. confirmed)**
+
+**What this is.** Program family test #11 (2nd committee memo C2, `peadmc/params.py`; DSR N=11).
+The first adversarial cost test the platform can pose now that volume data exists: NOT "is there
+PEAD drift" (there is) but **"does any construction survive a realistic, ADV-participation
+-capped cost model in the illiquid tail where the drift is strongest?"** Honest counter-cite and
+crux: Chordia, Goyal, Sadka, Sadka & Shivakumar (2009) -- PEAD is concentrated in the most
+illiquid names and is largely eliminated by realistic costs. Episode-keyed PIT tier2/3 (6,258
+names -> 83,863 PIT-gated events), TOTAL-RETURN, WF 252/embargo5/126/126, entry-date attribution.
+HEADLINE = hedged-long (long positive-surprise + beta-1 SPY short); the ADV model
+(`half_spread{t1 5,t2 15,t3 40 bps} + k*sqrt(participation)`, p_max 10% of trailing-21d ADV$) is
+what the bars judge NET of. Grid hold{40,60} x threshold{0,0.05}.
+
+**Two data-integrity corrections (both recorded).** (i) The event engine marks per-event, so it
+BYPASSES build_panel -- the frozen validation layer (sec. 13) was not applied and the first run's
+magnitudes were corrupted by the total-return underflow glitch (~6.5% of tier2/3 names, e.g.
+ACOR/ABTC/AHP). Fixed by validating each traded name's total-return series vs its raw close and
+EXCLUDING 376 corrupt-price names (`results/peadmc_excluded_names.json`). (ii) The original
+registration omitted a gross cap (mirroring peadbt's uncapped default); on ~80k events that gave
+~8x unintended leverage (~820 concurrent 1% positions), so magnitudes were a leverage artifact.
+Director-approved AMENDMENT: `MAX_GROSS_EXPOSURE = 1.0` (fully invested; was uncapped/None),
+first-come headroom sizing. Neither moves a verdict bar; the NO-GO holds under every version
+(pre-fix `results/peadmc_wf_pre_validation_glitched.json`, uncapped
+`results/peadmc_wf_pre_grosscap.json`, final `results/peadmc_wf.json`).
+
+**Result (clean; hedged-long headline, NET of the ADV model).**
+
+| stitched-OOS bar | actual | bar | pass? |
+|---|---|---|---|
+| OOS net Sharpe | **0.14** | > 0.3 | FAIL |
+| OOS profit factor | **1.01** | > 1.05 | FAIL |
+| %positive OOS windows | 38.1% (8/21) | > 60 | FAIL |
+| max drawdown (net) | **-41.4%** | <= 15% | FAIL |
+| aligned beta vs SPY | **-0.01** | abs < 0.15 | PASS (hedge works) |
+| DSR (N=11) | **0.00** | >= 0.95 | FAIL |
+
+**GROSS-of-cost alongside: Sharpe 0.30, +41.4%. GROSS-TO-NET GAP: Sharpe 0.16 / return
+-30.9% -- THE FINDING.** 2x-cost stress net Sharpe **-0.01** (dies). Participation cap **0/5,448
+fills bind (0%)** -- at $100k the 10%-ADV cap never binds, so COSTS not capacity are the killer at
+this size (capacity would bind at scale, disclosed). Regime: SPY-below-200dMA **+0.26
+(all-weather PASS)**; legs Q4-2018 -1.40, 2020-crash -1.29 (LOW-N), 2022 bear +1.08. Secondaries
+(reported, never headline): dollar-neutral Sharpe 0.28, short-hedged Sharpe 0.00 (borrow
+UNMODELLED). Coverage: 0.50-0.78 events per listed name-quarter per year.
+
+**Read.** The tier2/3 PEAD drift is GENUINE gross-of-cost (Sharpe 0.30, +41%, and the hedge is
+clean at beta -0.01) -- but the realistic ADV cost model roughly HALVES it to net Sharpe 0.14 /
++10%, below the 0.3 bar, with only 38% of OOS windows positive; doubling costs turns it negative.
+This is exactly the Chordia et al. prediction, now measured on our data: **the drift is real but
+not capturable after realistic costs -- the gross-to-net gap IS the answer.** The all-weather
+regime gate passes, but the net edge is sub-bar, so it is not deployable.
+
+**Verdict: NO-GO.** Four of five bars fail plus DSR; per the pre-committed stopping rule the
+pre-declared stress/secondary/coverage tables are reported and the verdict stands -- no sweeps.
+C2 answers its adversarial question cleanly: **no tier2/3 PEAD construction survives the ADV cost
+model.** Program state: 11 completed family tests, zero all-weather deployable survivors.
+
+> **Source:** `results/peadmc_wf.json` (final), `results/peadmc_wf_pre_grosscap.json`,
+> `results/peadmc_wf_pre_validation_glitched.json` | **Registration:**
+> `docs/hypothesis-proposals-2026-07b.md`, `peadmc/params.py`, `results/test_ledger.json`
+> (family test #11, MAX_GROSS_EXPOSURE amendment recorded) |
+> **Reproduce:** `BACKTEST_PRICE_SOURCE=eodhd BACKTEST_PRICE_ADJUSTMENT=total_return venv/bin/python scripts/run_prefetched.py scripts/backtest_peadmc_wf.py --start 2015-01-01 --end 2026-06-30 --json results/peadmc_wf.json`
