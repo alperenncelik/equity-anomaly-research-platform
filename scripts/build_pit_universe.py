@@ -25,6 +25,7 @@ import json
 import os
 import statistics
 import sys
+import time
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -144,6 +145,10 @@ def filtered_codes() -> dict:
         meta = json.load(fh)
     out = {}
     for code, row in meta.items():
+        # Exclude EODHD superseded/reused-ticker duplicates ("*_old"): they carry
+        # phantom/mis-dated data (e.g. COMP_old = Compass ranked #1 in 2015, pre-IPO).
+        if str(code).endswith("_old"):
+            continue
         if include_symbol(row):
             out[code] = {"delisted": bool(row.get("delisted")), "has_isin": bool(row.get("Isin"))}
     return out
@@ -161,16 +166,26 @@ def fetch_pername(code: str, start: str, end: str) -> int:
     path = _pername_path(code)
     if os.path.exists(path):
         return 0
-    try:
-        rows = _get(f"{BASE}/eod/{code}.US", {"from": start, "to": end, "order": "a"})
-    except requests.HTTPError as e:
-        code_st = getattr(e.response, "status_code", None)
-        if code_st in (402, 429):
-            raise QuotaExceeded(f"{code}: HTTP {code_st}") from e
-        if code_st == 404:
-            rows = []
-        else:
+    rows = None
+    for attempt in range(4):  # tolerate transient DNS/connection blips; 402/429 still stops
+        try:
+            rows = _get(f"{BASE}/eod/{code}.US", {"from": start, "to": end, "order": "a"})
+            break
+        except requests.HTTPError as e:
+            code_st = getattr(e.response, "status_code", None)
+            if code_st in (402, 429):
+                raise QuotaExceeded(f"{code}: HTTP {code_st}") from e
+            if code_st == 404:
+                rows = []
+                break
             raise
+        except (requests.ConnectionError, requests.Timeout):
+            if attempt == 3:
+                # persistent transient failure on ONE name: skip (uncached -> a re-run
+                # retries it) rather than crash the whole build. Reported, never guessed.
+                print(f"  SKIP {code}: transient network error after retries", file=sys.stderr)
+                return 0
+            time.sleep(1.0 * (attempt + 1))
     compact = [
         [r["date"], float(r["close"]), float(r["volume"])]
         for r in (rows if isinstance(rows, list) else [])
@@ -267,7 +282,9 @@ def run_pername(args) -> None:
         "status": "BUILT",
         "method": "per-name /eod; dollar volume = raw close x raw volume; trailing "
         f"{DV_WINDOW}-market-day window (recency-enforced); ruling-A USD-clean filter "
-        "(common + major US exchange) + no-ISIN price-sanity guard",
+        "(common + major US exchange) + no-ISIN price-sanity guard + '_old' ticker exclusion",
+        "known_residual": "a few US-listed foreign ADRs (SBER/HSBA/KDC/DCM) surface in some "
+        "top-10s; foreign-ADR inclusion is a pending research-scope ruling.",
         "registration": "results/pit_universe_build_registration_2026-07.json",
         "built_window": [start, args.end],
         "n_universe_codes": len(codes),

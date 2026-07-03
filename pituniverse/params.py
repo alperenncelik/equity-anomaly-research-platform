@@ -54,6 +54,12 @@ INCLUDE_TYPES = ("common stock",)  # symbol-list Type values kept (case-insensit
 # would drop ~11k legit delisted NASDAQ/NYSE names (no EODHD ISIN) and REINTRODUCE
 # survivorship bias -- rejected. The filter is therefore EXCHANGE-based (survivorship-safe),
 # with a narrow build-time price guard for residual no-ISIN mis-scaled names.
+# EODHD superseded/reused-ticker duplicates ("*_old") are ALSO excluded (data integrity):
+# they carry phantom/mis-dated data (e.g. COMP_old = Compass ranked #1 in 2015, years before
+# its 2021 IPO). Applied in scripts/build_pit_universe.filtered_codes.
+# KNOWN RESIDUAL (pending a research-scope ruling): a few US-listed FOREIGN ADRs (SBER Russia,
+# HSBA UK, KDC Canada, DCM) still surface in some top-10s -- they are US-listed but not
+# US-primary; whether such ADRs (incl. legit BABA/JD) belong in the universe is deferred.
 MAJOR_US_EXCHANGES = ("NASDAQ", "NYSE", "NYSE MKT", "AMEX", "BATS", "NYSE ARCA")
 # Build-time guard: a name-quarter whose trailing-window MEDIAN CLOSE exceeds this AND that
 # has NO ISIN is treated as a foreign-currency-scale data error and dropped. ISIN-bearing
