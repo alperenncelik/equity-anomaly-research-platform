@@ -845,3 +845,130 @@ shows as an uncompensated price drop booked as a loss with no offsetting
 distribution credit (e.g. DHR->Veralto 2023-10-02: Polygon -13.85% vs EODHD
 -2.82% on the ex-date). None are enumerated retroactively; this is a disclosure
 only, and the sections 1-9 verdicts stand as recorded.
+
+---
+
+## 10. PEAD-short REPLICATION on EODHD split_only, 2015-2021 unseen (2026-07-03) -> **NO-GO**
+
+**What this is.** A pre-registered replication (`results/replication_registration_2026-07.json`,
+committed BEFORE any run) of the section-4 market-neutral short-PEAD book on EODHD
+split_only pricing (trust gate `..._splitonly.json` FAIL disposed under ruling R1;
+split_only adopted, spinoff convention R2). Same pre-registered bars, unchanged
+(`peadbt/walkforward.py`: net Sharpe > 0.3, PF > 1.05, %pos > 60, maxDD <= 25%; headline
+= SPY-hedged MARKET-NEUTRAL; hold 40 primary, hold 60 reported; borrow 50 bps; 455-name
+current universe; WF train 252 / test 126 / step 126). The ONLY variable vs section 4 is
+the WINDOW. **PRIMARY = 2015-01-01..2021-12-31 (strictly unseen -- section 4 was run
+2022-2026); SECONDARY = 2015-01-01..2026-06-30 (diagnostic only, R4).** Earnings audited
+to 2014 (`results/eodhd_earnings_depth_audit.json`). One run per window, stopping rule in
+force.
+
+**Fetch note (integrity).** peadbt marks each open position every day
+(`get_closes_asof(ticker, day, 5)`), which needs ~1e6 distinct point-in-time pulls
+(~2.16M split_only API calls) -- infeasible under the daily API cap. Prices were served
+by an ADDITIVE full-history warmer (`connectors/eodhd_local_history.py`): one full EOD +
+/splits fetch per name (~910 calls), then every as-of slice reproduced LOCALLY through
+the provider's own point-in-time split math. Verified byte-identical to live fetching
+across NVDA/AAPL 4:1 splits, VTR/JCI spinoffs and SPY; each regime run self-checks that
+the reconstructed market-neutral Sharpe equals the run's saved value (matched to 1e-12).
+No prices were changed; only where the raw bars come from.
+
+**Result (headline = market-neutral, hold 40; hold 60 = also-reported diagnostic).**
+
+| window | hold | market-neutral net Sharpe | PF | %pos | maxDD | beta | verdict |
+|---|---|---|---|---|---|---|---|
+| **PRIMARY 2015-2021** | 40 | **-0.05** | 0.98 | 41.7% | -14.2% | 0.05 | **NO-GO** |
+| PRIMARY 2015-2021 | 60 | 0.20 | 1.04 | 66.7% | -14.5% | 0.06 | NO-GO |
+| SECONDARY 2015-2026 | 40 | 0.30 | 1.06 | 52.4% | -16.8% | 0.07 | NO-GO |
+| SECONDARY 2015-2026 | 60 | **0.41** | 1.08 | 76.2% | -15.4% | 0.09 | **GO** (diagnostic only) |
+
+Dollar-neutral long/short is NO-GO in every cell (the long leg's negative market-adjusted
+drift drags: primary hold-40 -0.08, secondary hold-40 -0.04). 1769 short trades (primary)
+/ 3294 (secondary); a few names with no pre-listing history (DOW, FOXA, HWM, IR; BF.B /
+BRK.B absent on EODHD `.B`) were excluded, reported not guessed.
+
+**Regime buckets (R4; FRONT AND CENTER -- market-neutral hold-40 stitched OOS,
+`analytics/regime_buckets.py`).**
+
+| window | SPY<200dMA net Sharpe (n) | all-weather gate | 2018Q4 leg (n=61) | 2020 crash leg (n=24, LOW-N) |
+|---|---|---|---|---|
+| PRIMARY | **-0.15** (n=210) | **NOT all-weather** | -1.38 | +2.12 |
+| SECONDARY | **-0.49** (n=515); SPY>200dMA **+0.58** | **NOT all-weather** | -1.38 | +2.12 |
+
+**Read.** On strictly unseen 2015-2021 data the market-neutral short book is a NO-GO on
+the headline hold (Sharpe -0.05, below every bar). The secondary full-window hold-60 cell
+prints a GO (0.41) -- but per R4 a SECONDARY diagnostic never upgrades a PRIMARY failure,
+and it is a non-headline hold. Decisively, the R4 regime gate FAILS in both windows: the
+book is NEGATIVE on SPY-below-200dMA days (-0.15 primary, -0.49 secondary) and positive
+only in up-trends (SPY>200dMA +0.58 secondary). That is exactly the section-6 RED FLAG
+reproduced on a second, longer, unseen sample: **bull-conditional, not regime-robust.**
+The lone positive regime cell is the LOW-N 2020 crash leg (+2.12, n=24), which R4
+pre-committed to never treat as a sole basis -- and it must not be here.
+
+**Verdict: NO-GO.** Primary headline fails the bars; the all-weather regime gate fails in
+both windows. Per the stopping rule the pre-declared tables above are reported and the
+verdict stands -- no sweeps, no re-runs. This does not edit the section-4 verdict; it
+tests the same book on unseen data and finds the bull-conditionality confirmed.
+
+> **Source:** `results/pead_short_primary_2015_2021.json`,
+> `results/pead_short_secondary_2015_2026.json`,
+> `results/regime_buckets_pead_short_{primary,secondary}.json` |
+> **Registration:** `results/replication_registration_2026-07.json` |
+> **Reproduce:** `BACKTEST_PRICE_SOURCE=eodhd venv/bin/python scripts/run_prefetched.py scripts/backtest_pead_short.py --start 2015-01-01 --end 2021-12-31 --universe-file data/statarb_universe.txt --json results/pead_short_primary_2015_2021.json`
+
+---
+
+## 11. Residual momentum H2 REPLICATION on EODHD split_only, 2015-2021 unseen (2026-07-03) -> **NO-GO**
+
+**What this is.** Pre-registered replication of the section-9 H2 book (sector- and
+market-residualized momentum, dollar-neutral) on EODHD split_only, same windows and same
+unchanged bars (`resmom/params.py`: net Sharpe > 0.3, PF > 1.05, %pos > 60, maxDD <= 15%,
+aligned |beta| < 0.15, worst OOS month > -8%; PRIMARY_COMBO 12-2/quintile; borrow 50 bps,
+300 bps stress; slippage 10 bps stress; sector map = today's GICS snapshot, disclosed).
+The only variable vs section 9 is the window. Same prices/warmer/integrity checks as
+section 10.
+
+**Result (stitched OOS).**
+
+| window | net Sharpe | PF | %pos | maxDD | aligned beta | worst month | raw-vs-residual | verdict |
+|---|---|---|---|---|---|---|---|---|
+| **PRIMARY 2015-2021** | **-0.27** | 0.94 | 50.0% | -32.1% | -0.11 (pass) | -10.5% (fail) | **raw BEATS residual** (-0.20 vs -0.27) | **NO-GO** |
+| SECONDARY 2015-2026 | -0.10 | 0.97 | 42.9% | -38.8% | -0.14 (pass) | -16.1% (fail) | residual >= raw (-0.10 vs -0.16) | NO-GO |
+
+Only aligned-beta passes; 5 of 6 bars fail in each window. Stress: primary 300 bps borrow
+-> -0.45, 10 bps slippage -> -0.33; secondary -> -0.30 / -0.16. The pre-registered 2022
+bear-leg regime gate is not-evaluable in the primary window (no 2022 days) and prints
+-0.94 -> NO-GO in the secondary. Per-fold aligned beta is mixed-sign in both (constant-sign
+flag False -- no H1-style one-directional leak).
+
+**Regime buckets (R4).**
+
+| window | SPY<200dMA net Sharpe (n) | all-weather gate | 2018Q4 leg (n=61) | 2020 crash leg (n=24, LOW-N) |
+|---|---|---|---|---|
+| PRIMARY | +1.37 (n=204) | all-weather (label) | +1.40 | +3.77 |
+| SECONDARY | +0.60 (n=495) | all-weather (label) | +1.28 | **-2.41** (sign FLIP) |
+
+**Read.** On unseen 2015-2021 data residual momentum is a clear NO-GO (Sharpe -0.27,
+worse than the marginal +0.23 of the section-9 2022-2026 run), and the raw-momentum
+control BEATS the residual book in the primary -- the idiosyncratic-drift thesis is not
+merely unproven here, it is contradicted on the unseen sample. Note the nuance the R4
+buckets expose: resmom is genuinely COUNTER-CYCLICAL -- it makes money on SPY-below-200dMA
+days (+1.37 / +0.60) and LOSES in up-trends (SPY>200dMA -0.54 / -0.24), so the R4
+all-weather GATE label is satisfied. But the gate is an ADDITIONAL bar, never a substitute:
+the deployable OOS bars fail decisively, so the verdict is NO-GO. The low-n 2020 crash leg
+FLIPS sign between windows (+3.77 -> -2.41) -- a textbook demonstration of why R4
+pre-committed to never rest a conclusion on it.
+
+**Verdict: NO-GO.** Both windows fail the bars; the raw-vs-residual control kills the
+thesis on the primary. Pre-declared tables reported, verdict stands.
+
+> **Source:** `results/resmom_primary_2015_2021.json`,
+> `results/resmom_secondary_2015_2026.json`,
+> `results/regime_buckets_resmom_{primary,secondary}.json` |
+> **Registration:** `results/replication_registration_2026-07.json` |
+> **Reproduce:** `BACKTEST_PRICE_SOURCE=eodhd venv/bin/python scripts/run_prefetched.py scripts/backtest_resmom_wf.py --start 2015-01-01 --end 2021-12-31 --universe-file data/statarb_universe.txt --sector-file data/lowbeta_sectors.json --json results/resmom_primary_2015_2021.json`
+
+**Program note.** Both July-2026 replications on strictly unseen 2015-2021 data are NO-GO
+and worse than their original 2022-2026 runs: PEAD-short's edge is confirmed
+bull-conditional (fails the SPY-below-200dMA gate in both windows), and residual
+momentum's idiosyncratic thesis is contradicted by its own raw control. The unseen window
+did not rescue either edge; it weakened both.

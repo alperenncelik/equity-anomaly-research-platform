@@ -1,0 +1,282 @@
+{
+ "n_return_days": 1511,
+ "date_span": [
+  "2015-12-29",
+  "2021-10-12"
+ ],
+ "overall": {
+  "n_days": 1511,
+  "mean_daily": -0.0001510989675554299,
+  "ann_return": -0.038076939823968335,
+  "net_sharpe": -0.27024188917851694,
+  "profit_factor": 0.9473761765298704,
+  "max_drawdown": 0.3213045187717112,
+  "pct_positive_months": 0.4647887323943662,
+  "n_months": 71,
+  "verdict": {
+   "checks": [
+    {
+     "name": "OOS net Sharpe",
+     "actual": -0.27024188917851694,
+     "direction": ">",
+     "threshold": 0.3,
+     "passed": false
+    },
+    {
+     "name": "OOS profit factor",
+     "actual": 0.9473761765298704,
+     "direction": ">",
+     "threshold": 1.05,
+     "passed": false
+    },
+    {
+     "name": "Positive OOS windows %",
+     "actual": 46.478873239436616,
+     "direction": ">",
+     "threshold": 60.0,
+     "passed": false
+    },
+    {
+     "name": "Max drawdown (net)",
+     "actual": 0.3213045187717112,
+     "direction": "<=",
+     "threshold": 0.15,
+     "passed": false
+    }
+   ],
+   "go": false
+  }
+ },
+ "spy_trend_buckets": {
+  "spy_above_200ma": {
+   "n_days": 1307,
+   "mean_daily": -0.00029790765170663585,
+   "ann_return": -0.07507272823007223,
+   "net_sharpe": -0.5355490590537193,
+   "profit_factor": 0.8966463898990212,
+   "max_drawdown": 0.3980386351261037,
+   "pct_positive_months": 0.44776119402985076,
+   "n_months": 67,
+   "verdict": {
+    "checks": [
+     {
+      "name": "OOS net Sharpe",
+      "actual": -0.5355490590537193,
+      "direction": ">",
+      "threshold": 0.3,
+      "passed": false
+     },
+     {
+      "name": "OOS profit factor",
+      "actual": 0.8966463898990212,
+      "direction": ">",
+      "threshold": 1.05,
+      "passed": false
+     },
+     {
+      "name": "Positive OOS windows %",
+      "actual": 44.776119402985074,
+      "direction": ">",
+      "threshold": 60.0,
+      "passed": false
+     },
+     {
+      "name": "Max drawdown (net)",
+      "actual": 0.3980386351261037,
+      "direction": "<=",
+      "threshold": 0.15,
+      "passed": false
+     }
+    ],
+    "go": false
+   }
+  },
+  "spy_below_200ma": {
+   "n_days": 204,
+   "mean_daily": 0.0007894841215897964,
+   "ann_return": 0.1989499986406287,
+   "net_sharpe": 1.3730716902132656,
+   "profit_factor": 1.2819450355619388,
+   "max_drawdown": 0.07701572361111297,
+   "pct_positive_months": 0.65,
+   "n_months": 20,
+   "verdict": {
+    "checks": [
+     {
+      "name": "OOS net Sharpe",
+      "actual": 1.3730716902132656,
+      "direction": ">",
+      "threshold": 0.3,
+      "passed": true
+     },
+     {
+      "name": "OOS profit factor",
+      "actual": 1.2819450355619388,
+      "direction": ">",
+      "threshold": 1.05,
+      "passed": true
+     },
+     {
+      "name": "Positive OOS windows %",
+      "actual": 65.0,
+      "direction": ">",
+      "threshold": 60.0,
+      "passed": true
+     },
+     {
+      "name": "Max drawdown (net)",
+      "actual": 0.07701572361111297,
+      "direction": "<=",
+      "threshold": 0.15,
+      "passed": true
+     }
+    ],
+    "go": true
+   }
+  }
+ },
+ "calendar_legs": {
+  "leg_2018q4": {
+   "n_days": 61,
+   "mean_daily": 0.0004024857920144247,
+   "ann_return": 0.10142641958763503,
+   "net_sharpe": 1.4047834963685433,
+   "profit_factor": 1.2548918962972555,
+   "max_drawdown": 0.028409266969055103,
+   "pct_positive_months": 1.0,
+   "n_months": 3,
+   "verdict": {
+    "checks": [
+     {
+      "name": "OOS net Sharpe",
+      "actual": 1.4047834963685433,
+      "direction": ">",
+      "threshold": 0.3,
+      "passed": true
+     },
+     {
+      "name": "OOS profit factor",
+      "actual": 1.2548918962972555,
+      "direction": ">",
+      "threshold": 1.05,
+      "passed": true
+     },
+     {
+      "name": "Positive OOS windows %",
+      "actual": 100.0,
+      "direction": ">",
+      "threshold": 60.0,
+      "passed": true
+     },
+     {
+      "name": "Max drawdown (net)",
+      "actual": 0.028409266969055103,
+      "direction": "<=",
+      "threshold": 0.15,
+      "passed": true
+     }
+    ],
+    "go": true
+   }
+  },
+  "leg_2020crash": {
+   "n_days": 24,
+   "mean_daily": 0.001586427961317897,
+   "ann_return": 0.39977984625211005,
+   "net_sharpe": 3.773368347956307,
+   "profit_factor": 1.7447104720234425,
+   "max_drawdown": 0.02199303632824301,
+   "pct_positive_months": 1.0,
+   "n_months": 2,
+   "verdict": {
+    "checks": [
+     {
+      "name": "OOS net Sharpe",
+      "actual": 3.773368347956307,
+      "direction": ">",
+      "threshold": 0.3,
+      "passed": true
+     },
+     {
+      "name": "OOS profit factor",
+      "actual": 1.7447104720234425,
+      "direction": ">",
+      "threshold": 1.05,
+      "passed": true
+     },
+     {
+      "name": "Positive OOS windows %",
+      "actual": 100.0,
+      "direction": ">",
+      "threshold": 60.0,
+      "passed": true
+     },
+     {
+      "name": "Max drawdown (net)",
+      "actual": 0.02199303632824301,
+      "direction": "<=",
+      "threshold": 0.15,
+      "passed": true
+     }
+    ],
+    "go": true
+   }
+  },
+  "other": {
+   "n_days": 1426,
+   "mean_daily": -0.0002040227520061459,
+   "ann_return": -0.051413733505548766,
+   "net_sharpe": -0.3580482191164548,
+   "profit_factor": 0.9305821784886552,
+   "max_drawdown": 0.3617603181332848,
+   "pct_positive_months": 0.4492753623188406,
+   "n_months": 69,
+   "verdict": {
+    "checks": [
+     {
+      "name": "OOS net Sharpe",
+      "actual": -0.3580482191164548,
+      "direction": ">",
+      "threshold": 0.3,
+      "passed": false
+     },
+     {
+      "name": "OOS profit factor",
+      "actual": 0.9305821784886552,
+      "direction": ">",
+      "threshold": 1.05,
+      "passed": false
+     },
+     {
+      "name": "Positive OOS windows %",
+      "actual": 44.927536231884055,
+      "direction": ">",
+      "threshold": 60.0,
+      "passed": false
+     },
+     {
+      "name": "Max drawdown (net)",
+      "actual": 0.3617603181332848,
+      "direction": "<=",
+      "threshold": 0.15,
+      "passed": false
+     }
+    ],
+    "go": false
+   }
+  }
+ },
+ "all_weather_gate": {
+  "definition": "R4-a: spy_below_200ma net Sharpe >= 0.0",
+  "spy_below_200ma_net_sharpe": 1.3730716902132656,
+  "spy_below_200ma_n_days": 204,
+  "label": "all-weather (spy_below_200ma net Sharpe >= 0)"
+ },
+ "low_n_legs": [
+  "leg_2020crash"
+ ],
+ "spy_vol_median": 0.10386793829182088,
+ "strategy": "resmom",
+ "window": "primary",
+ "result_file": "results/resmom_primary_2015_2021.json"
+}

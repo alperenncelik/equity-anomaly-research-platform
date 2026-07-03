@@ -14,6 +14,8 @@ every number traces to a committed JSON in [`../results/`](../results/).
 | **PEAD short** — negative-surprise names, SPY-hedged | + must survive net of market | bull-window OOS **GO (Sharpe 1.32)**, borrow-robust to ≥750 bps; but **−1.58 Sharpe in the 2022 bear**, filter salvage rejected | **GO but bull-conditional** — not all-weather |
 | **BAB (H1)** -- sector-neutral, ex-ante beta-neutral low-beta | Sharpe > 0.3, PF > 1.05, %pos > 60, maxDD <= 15%, aligned \|beta\| < 0.15, regime gate | walk-forward **Sharpe -0.59**, PF 0.90, maxDD 32%, **beta leaked -0.28 short-market every fold** (the "hedge" failed ex-post); no gross alpha underneath | **NO-GO** (all five bars fail) |
 | **Residual momentum (H2)** -- sector- + market-residualized 12-2/6-1, dollar-neutral | same bars + worst OOS month > -8% tripwire | walk-forward **Sharpe 0.23**, PF 1.03, maxDD 17.4% (3/6 bars fail; %pos 71%, beta -0.13 and tripwire pass); **raw-momentum control matched the residual book** -- the idiosyncratic thesis unsupported; no cost headroom (300 bps borrow -> 0.03) | **NO-GO** (positive but sub-bar) |
+| **PEAD short REPLICATION** (EODHD split_only, unseen 2015-2021 PRIMARY; 2015-2026 secondary diag) -- ruling R1-R4, `replication_registration_2026-07.json` | same section-4 bars, unchanged | headline (market-neutral, hold 40) **Sharpe -0.05 primary** (NO-GO); secondary hold-60 0.41 GO is diagnostic-only and cannot upgrade a primary fail; **R4 SPY-below-200dMA gate NEGATIVE both windows (-0.15 / -0.49)** -- bull-conditional reconfirmed | **NO-GO** (sec. 10) |
+| **Residual momentum H2 REPLICATION** (same source/windows) -- `replication_registration_2026-07.json` | same section-9 bars, unchanged | **Sharpe -0.27 primary** (5/6 bars fail; **raw BEATS residual** -0.20 vs -0.27), -0.10 secondary; counter-cyclical (R4 all-weather label) but bars fail; low-n 2020 leg flips sign +3.77 -> -2.41 | **NO-GO** (sec. 11) |
 
 **Bottom line: no validated all-weather deployable edge -- six families tested, zero
 survivors.** The only survivor net of market (the short-hedged PEAD book) is real but
@@ -24,6 +26,16 @@ only), bars in `params.py` before any run, stopping rules honored (no sweeps, no
 -- and both are honest NO-GOs. The remaining directions all need data the platform lacks
 (a second bear of history, point-in-time fundamentals, or volume/ADV), so the next step
 is a **data-capability decision, not another closes-only hypothesis.**
+
+**Replication update (2026-07-03, sections 10-11).** With the EODHD entitlement the two
+deployable-adjacent books were re-run pre-registered on STRICTLY UNSEEN 2015-2021 data
+(split_only pricing, rulings R1-R4). Both are NO-GO and both are WORSE than their original
+2022-2026 runs: PEAD-short's headline market-neutral Sharpe falls to -0.05 and the new R4
+SPY-below-200dMA regime gate is negative in both windows (bull-conditionality confirmed on
+a second sample, not just inferred); residual momentum falls to -0.27 with the raw-momentum
+control now BEATING the residual book. The unseen window did not rescue either edge -- it
+weakened both. Verdicts above are unchanged; the replications add out-of-sample evidence,
+they do not edit any prior section.
 
 ## Three findings worth remembering
 
