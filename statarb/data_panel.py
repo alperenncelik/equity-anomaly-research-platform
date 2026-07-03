@@ -117,12 +117,25 @@ def build_panel(
         c = series[tk][-max_len:]  # trailing (right-aligned); ends at `end`
         prices[max_len - len(c) :, j] = c
 
-    # CORRECTNESS (2026-07-03): a non-positive price is a data underflow, not a tradeable
-    # price -- e.g. a total-return adjusted_close rounding to 0.0000 for a heavily-adjusted
-    # penny name, which would otherwise yield a +inf daily return. Treat as MISSING (NaN),
-    # consistent with "missing = NaN, never fabricated". No-op for split-only raw closes
-    # (always > 0), so prior section 1-12 results are unchanged.
+    # CORRECTNESS (2026-07-03): a corrupt total-return adjusted_close is a data underflow, not
+    # a tradeable price. Two forms, both treated as MISSING (NaN), consistent with "missing =
+    # NaN, never fabricated": (i) non-positive (rounds to 0.0000 -> +inf return); (ii) a print
+    # wildly off the name's OWN median -- e.g. KBL alternates ~0.001 vs a ~217 median, and
+    # sizing at 0.001 would buy ~1e9 shares and blow up on the next mark. Guard bounds are
+    # data-integrity (a print < 1% or > 100x a name's median is not a real equity price), NOT a
+    # strategy knob; a no-op for split-only raw closes, so sections 1-12 are unchanged. This
+    # sanitizes DATA, not signals (the strategy still uses rows <= t only), so it is not
+    # look-ahead.
     prices[prices <= 0.0] = np.nan
+    with np.errstate(invalid="ignore"):
+        med = np.nanmedian(prices, axis=0)
+    for j in range(prices.shape[1]):
+        m = med[j]
+        if np.isfinite(m) and m > 0.0:
+            colbad = np.isfinite(prices[:, j]) & (
+                (prices[:, j] < 0.01 * m) | (prices[:, j] > 100.0 * m)
+            )
+            prices[colbad, j] = np.nan
 
     # simple daily returns; NaN wherever either endpoint is missing (row 0 = NaN)
     returns = np.full_like(prices, np.nan)

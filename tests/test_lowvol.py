@@ -154,14 +154,20 @@ def test_build_panel_nonpositive_price_is_nan():
     # a total-return adjusted_close underflowing to 0 must become NaN, not a +inf return
     class FakeMD:
         def get_closes_asof(self, tk, end, n):
-            return {"AAA": [10.0, 0.0, 12.0, 13.0, 14.0, 15.0], "BBB": [5.0] * 6}[tk]
+            # AAA: an exact-zero underflow; CCC: a near-zero underflow off its ~200 median (KBL-like)
+            return {
+                "AAA": [10.0, 0.0, 12.0, 13.0, 14.0, 15.0],
+                "BBB": [5.0] * 6,
+                "CCC": [200.0, 0.001, 210.0, 205.0, 215.0, 208.0],
+            }[tk]
 
     p = build_panel(
-        FakeMD(), ["AAA", "BBB"], "2020-01-06", "2020-01-10", lookback_days=1, buffer_days=0
+        FakeMD(), ["AAA", "BBB", "CCC"], "2020-01-06", "2020-01-10", lookback_days=1, buffer_days=0
     )
-    j = p.tickers.index("AAA")
-    assert np.isnan(p.prices[:, j]).any()  # the 0 became NaN
-    assert not np.isinf(p.returns).any()  # no +inf from a zero denominator anywhere
+    ja, jc = p.tickers.index("AAA"), p.tickers.index("CCC")
+    assert np.isnan(p.prices[:, ja]).any()  # exact-zero underflow -> NaN
+    assert np.isnan(p.prices[1, jc])  # 0.001 (<1% of ~208 median) -> NaN
+    assert not np.isinf(p.returns).any()  # no +inf / absurd returns anywhere
 
 
 def test_helpers():
