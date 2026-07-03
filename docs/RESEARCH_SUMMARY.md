@@ -37,6 +37,11 @@ control now BEATING the residual book. The unseen window did not rescue either e
 weakened both. Verdicts above are unchanged; the replications add out-of-sample evidence,
 they do not edit any prior section.
 
+**Next phase.** Research continues on a **point-in-time investable universe** (delisted
+names included; dollar-volume tiers -- [`pit-universe.md`](pit-universe.md)) with the
+**Deflated Sharpe Ratio anti-p-hacking rule in force** (every verdict reports DSR vs the
+trial ledger; a GO requires DSR >= 0.95 -- [`dsr-rule.md`](dsr-rule.md)).
+
 ## Three findings worth remembering
 
 1. **The long "edge" was bull-market beta — and we only caught it by fixing a bug.** The

@@ -30,6 +30,13 @@ Read in this order:
 4. [`figures/`](figures/) — key charts referenced by the log
 5. [`hypothesis-proposals-2026-07.md`](hypothesis-proposals-2026-07.md) — next-hypothesis pre-registration memo (proposal stage; no results)
 
+### Next phase — PIT universe + anti-p-hacking
+
+| doc | covers |
+|---|---|
+| [`pit-universe.md`](pit-universe.md) | point-in-time investable universe (delisted included; dollar-volume tiers; delisting rule) — infrastructure for the next phase |
+| [`dsr-rule.md`](dsr-rule.md) | program rule: every future verdict reports a Deflated Sharpe Ratio vs the trial ledger; a GO requires DSR >= 0.95 |
+
 ## ML meta-labeling track (shadow mode)
 
 | doc | covers |
