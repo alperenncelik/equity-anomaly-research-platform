@@ -129,9 +129,11 @@ def main() -> None:
     ap.add_argument("--end", default="2026-06-30")
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--fetch-only", action="store_true", help="Phase A only (warm the cache)")
+    ap.add_argument("--no-fetch", action="store_true", help="skip Phase A; build from cache only")
+    ap.add_argument("--manifest", default="results/universe_manifest.json")
     args = ap.parse_args()
 
-    if not os.getenv("EODHD_API_KEY"):
+    if not args.no_fetch and not os.getenv("EODHD_API_KEY"):
         print("ERROR: EODHD_API_KEY not set; aborting.", file=sys.stderr)
         sys.exit(2)
 
@@ -141,24 +143,28 @@ def main() -> None:
     print(f"trading days {days[0]}..{days[-1]}: {len(days)}", file=sys.stderr)
 
     # -- Phase A: parallel resumable fetch --------------------------------------
-    todo = [d for d in days if not os.path.exists(_bulk_path(d))]
-    print(f"Phase A: {len(todo)} days to fetch ({len(days) - len(todo)} cached)", file=sys.stderr)
-    done = 0
-    with ThreadPoolExecutor(max_workers=args.workers) as ex:
-        futs = {ex.submit(fetch_bulk_day, d, common): d for d in todo}
-        for f in as_completed(futs):
-            d = futs[f]
-            try:
-                f.result()
-            except Exception as e:
-                print(f"  FETCH FAIL {d}: {type(e).__name__} {str(e)[:120]}", file=sys.stderr)
-                raise
-            done += 1
-            if done % 100 == 0:
-                print(f"  fetched {done}/{len(todo)}", file=sys.stderr)
-    print("Phase A complete.", file=sys.stderr)
-    if args.fetch_only:
-        return
+    if not args.no_fetch:
+        todo = [d for d in days if not os.path.exists(_bulk_path(d))]
+        print(f"Phase A: {len(todo)} to fetch ({len(days) - len(todo)} cached)", file=sys.stderr)
+        done = 0
+        with ThreadPoolExecutor(max_workers=args.workers) as ex:
+            futs = {ex.submit(fetch_bulk_day, d, common): d for d in todo}
+            for f in as_completed(futs):
+                d = futs[f]
+                try:
+                    f.result()
+                except Exception as e:
+                    print(f"  FETCH FAIL {d}: {type(e).__name__} {str(e)[:120]}", file=sys.stderr)
+                    raise
+                done += 1
+                if done % 100 == 0:
+                    print(f"  fetched {done}/{len(todo)}", file=sys.stderr)
+        print("Phase A complete.", file=sys.stderr)
+        if args.fetch_only:
+            return
+    else:
+        cached = sum(1 for d in days if os.path.exists(_bulk_path(d)))
+        print(f"Phase A skipped (--no-fetch): {cached}/{len(days)} days cached", file=sys.stderr)
 
     # -- Phase B: streaming build (pure/local) ----------------------------------
     qends = quarter_ends(args.start_year, args.end)
@@ -173,6 +179,8 @@ def main() -> None:
     rows_out = []
     prev_snapshot = None
     for d in days:
+        if not os.path.exists(_bulk_path(d)):
+            continue  # uncached day (partial cache); skip -- window holds last DV_WINDOW cached
         window.append((d, load_bulk_day(d)))
         if d in trigger and len(window) == DV_WINDOW:
             qe = trigger[d]
@@ -204,7 +212,7 @@ def main() -> None:
         "n_common_codes": len(common),
         "n_trading_days": len(days),
     }
-    write_manifest(rows_out, meta)
+    write_manifest(rows_out, meta, args.manifest)
     print(f"Wrote {len(rows_out)} quarter snapshots + manifest.", file=sys.stderr)
 
 
