@@ -894,6 +894,19 @@ BRK.B absent on EODHD `.B`) were excluded, reported not guessed.
 | PRIMARY | **-0.15** (n=210) | **NOT all-weather** | -1.38 | +2.12 |
 | SECONDARY | **-0.49** (n=515); SPY>200dMA **+0.58** | **NOT all-weather** | -1.38 | +2.12 |
 
+Same buckets for the hold-60 also-reported book (the one cell that prints a GO, in the
+secondary): more regime-balanced than hold-40 but the GO cell still fails the gate.
+
+| window (hold 60) | SPY<200dMA net Sharpe (n) | all-weather gate | SPY>200dMA | 2018Q4 (n=61) | 2020 crash (n=24, LOW-N) |
+|---|---|---|---|---|---|
+| PRIMARY | +0.51 (n=210) | all-weather (label) | +0.12 | -0.96 | +1.87 |
+| SECONDARY | **-0.01** (n=515) | **NOT all-weather** | +0.56 | -0.96 | +1.87 |
+
+At hold 60 the PRIMARY book satisfies the all-weather label (+0.51) yet is still NO-GO on
+the bars (Sharpe 0.20 < 0.30); the SECONDARY hold-60 GO cell (0.41) FAILS the gate (-0.01,
+flat on bear-trend days). So the single GO in this replication is neither the headline hold
+nor all-weather. (`results/regime_buckets_pead_short_{primary,secondary}_hold60.json`.)
+
 **Read.** On strictly unseen 2015-2021 data the market-neutral short book is a NO-GO on
 the headline hold (Sharpe -0.05, below every bar). The secondary full-window hold-60 cell
 prints a GO (0.41) -- but per R4 a SECONDARY diagnostic never upgrades a PRIMARY failure,
