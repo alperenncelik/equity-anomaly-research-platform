@@ -36,6 +36,7 @@ Read in this order:
 |---|---|
 | [`pit-universe.md`](pit-universe.md) | point-in-time investable universe (delisted included; dollar-volume tiers; delisting rule) — infrastructure for the next phase |
 | [`dsr-rule.md`](dsr-rule.md) | program rule: every future verdict reports a Deflated Sharpe Ratio vs the trial ledger; a GO requires DSR >= 0.95 |
+| [`survivorship-delta-experiment-2026-07.md`](survivorship-delta-experiment-2026-07.md) | pre-registered experiment (family test #9): does removing survivorship bias change PEAD-short's verdict? — the decisive first test on the PIT universe |
 
 ## ML meta-labeling track (shadow mode)
 

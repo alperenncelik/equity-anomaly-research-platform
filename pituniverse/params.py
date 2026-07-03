@@ -33,10 +33,17 @@ ADR CAVEAT (disclosed, ruling of this sprint): the EODHD symbol-list `Type` fiel
 DELISTING RULE FOR FUTURE BACKTESTS (declared NOW, applied later): a position whose name
   delists mid-hold EXITS AT THE LAST AVAILABLE CLOSE. Delisting proceeds (liquidation value,
   merger cash, bankruptcy recovery) are UNAVAILABLE and are NEVER fabricated. This is a
-  disclosed approximation; its bias direction must be stated PER BOOK when used:
-    - it FLATTERS SHORTS (a short that should ride a name to ~0 is closed early at the last
-      print, forgoing the final decline);
-    - it HURTS LONGS (a long is marked out at the last print with no recovery/merger premium).
+  disclosed approximation; its bias direction (CORRECTED 2026-07-03 -- the earlier note had
+  shorts/longs reversed) must be stated PER BOOK when used:
+    - BANKRUPTCY / collapse delisting (the survivorship-critical case): the final move to ~0
+      is forgone, which UNDERSTATES the short's gain -> HURTS SHORTS (conservative for a
+      short-loser book), and UNDERSTATES the long's loss -> FLATTERS LONGS.
+    - ACQUISITION delisting: the last close ~ the deal price, so the exit is approximately
+      fair for both sides.
+    The distinct FLATTER risk for shorts is UNMODELED FINANCING: distressed-name borrow
+    spikes far above a flat 50 bps, plus buy-in / no-locate. A short edge that leans on
+    delisted names must survive the pre-registered borrow stress and be read gross of real
+    distressed financing.
 """
 
 from __future__ import annotations
