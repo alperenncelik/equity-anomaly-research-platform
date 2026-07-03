@@ -1099,3 +1099,18 @@ now confirmed to be intrinsic to the sort, not the beta-scaling.
 > (pre-fix) | **Registration:** `docs/hypothesis-proposals-2026-07b.md`, `lowvol/params.py`,
 > `results/test_ledger.json` (family test #10) |
 > **Reproduce:** `BACKTEST_PRICE_SOURCE=eodhd BACKTEST_PRICE_ADJUSTMENT=total_return venv/bin/python scripts/backtest_lowvol_wf.py --start 2015-01-01 --end 2026-06-30 --json results/lowvol_wf.json`
+
+**Addendum (2026-07-03) -- consistency under the panel-validation layer.** The committed
+`results/lowvol_wf.json` (net Sharpe **+0.15**) was produced under the interim NaN-print
+underflow fix, which KEPT corrupt-data names (their bad prints masked to NaN). The subsequent
+permanent panel-validation layer (`statarb/panel_validation.py`) instead EXCLUDES a name whose
+series fails a physical-bounds check. Re-running C1 unchanged under that layer therefore drops
+the corrupt names entirely and yields net Sharpe **-0.90** (sibling artifact
+`results/lowvol_wf_post_validation_layer.json`) -- so `Reproduce` above now returns -0.90, not
++0.15. **The finding is UNCHANGED under both pipelines: verdict NO-GO, aligned beta ~-0.5
+(short-beta every fold), 5/5 bars + DSR fail.** The two artifacts bracket the same conclusion;
+the committed `lowvol_wf.json` is left untouched as the as-recorded family-test #10 result, and
+the sibling documents the post-layer reproduction.
+
+> **Sibling:** `results/lowvol_wf_post_validation_layer.json` (net Sharpe -0.90, beta -0.50,
+> NO-GO) | **Reproduce (post-layer):** same command with `--json results/lowvol_wf_post_validation_layer.json`
