@@ -153,11 +153,21 @@ def main() -> None:
         f"earnings: {fstats} | events {len(events_all)} -> PIT-gated {len(events)}", file=sys.stderr
     )
 
-    # precompute per-event tier + ADV$ (trailing-21d median dollar volume; no look-ahead)
+    # precompute per-event tier + ADV$ (trailing-21d median dollar volume; no look-ahead).
+    # RESUMABLE: persisted to a cache keyed "ticker|report_date" so a kill mid-precompute is not
+    # lost (this is the largest fetch; do not recompute it from scratch on a resume).
+    pcache = "data/peadmc_precompute.json"
+    saved: dict = json.load(open(pcache)) if os.path.exists(pcache) else {}
     tier_of: dict = {}
     adv_of: dict = {}
+    new = 0
     for n, e in enumerate(events):
+        skey = f"{e.ticker}|{e.report_date.isoformat()}"
         key = (e.ticker, e.report_date.isoformat())
+        if skey in saved:
+            tier_of[key] = saved[skey][0]
+            adv_of[key] = saved[skey][1]
+            continue
         tier_of[key] = tier_asof(e.ticker, e.report_date.isoformat())
         try:
             bars = md.get_bars_asof(e.ticker, e.report_date, ADV_WINDOW_DAYS + 3)
@@ -169,10 +179,19 @@ def main() -> None:
             if b.get("close") and b.get("volume")
         ]
         adv_of[key] = statistics.median(dv) if dv else None
-        if (n + 1) % 2000 == 0:
-            print(f"  ADV precompute {n + 1}/{len(events)}", file=sys.stderr)
+        saved[skey] = [tier_of[key], adv_of[key]]
+        new += 1
+        if new % 5000 == 0:
+            json.dump(saved, open(pcache, "w"))
+            print(
+                f"  ADV precompute {n + 1}/{len(events)} ({new} new, checkpointed)", file=sys.stderr
+            )
+    json.dump(saved, open(pcache, "w"))
     n_adv = sum(1 for v in adv_of.values() if v)
-    print(f"ADV: {n_adv}/{len(events)} events have trailing-21d dollar volume", file=sys.stderr)
+    print(
+        f"ADV: {n_adv}/{len(events)} events have trailing-21d dollar volume ({new} newly computed)",
+        file=sys.stderr,
+    )
 
     wf = PeadMcWalkForward(md, events, tier_of, adv_of)
     res = wf.run(args.start, args.end)
