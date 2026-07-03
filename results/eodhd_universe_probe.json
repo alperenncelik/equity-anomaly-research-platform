@@ -1,0 +1,180 @@
+{
+ "probed_at": "2026-07-03T11:09:58.548177+00:00",
+ "purpose": "REPORT ONLY -- capability probe for the PIT-universe sprint. Does not judge.",
+ "endpoints_probed": {},
+ "symbol_list": {
+  "active": {
+   "status": 200,
+   "count": 51645,
+   "fields": [
+    "Code",
+    "Country",
+    "Currency",
+    "Exchange",
+    "Isin",
+    "Name",
+    "Type"
+   ],
+   "type_breakdown": {
+    "FUND": 21122,
+    "Common Stock": 18228,
+    "ETF": 5783,
+    "Mutual Fund": 5094,
+    "Preferred Stock": 709,
+    "Warrant": 384,
+    "Unit": 176,
+    "Notes": 143,
+    "INDEX": 3,
+    "ETC": 2,
+    "BOND": 1
+   },
+   "n_common_stock": 18228,
+   "n_fund_like_etf_adr_etc": 32855,
+   "isin_present_in_first_500": 298,
+   "sample_row": {
+    "Code": "^MGTN",
+    "Name": "CBOE MAGNIFICENT 10 INDEX",
+    "Country": "USA",
+    "Exchange": "US",
+    "Currency": "USD",
+    "Type": "INDEX",
+    "Isin": null
+   }
+  },
+  "delisted": {
+   "status": 200,
+   "count": 58321,
+   "fields": [
+    "Code",
+    "Country",
+    "Currency",
+    "Exchange",
+    "Isin",
+    "Name",
+    "Type"
+   ],
+   "type_breakdown": {
+    "Common Stock": 32151,
+    "FUND": 18736,
+    "Mutual Fund": 3113,
+    "ETF": 2757,
+    "Preferred Stock": 1227,
+    "Unit": 217,
+    "Notes": 82,
+    "Warrant": 28,
+    "BOND": 6,
+    "ETC": 3,
+    "unknown": 1
+   },
+   "n_common_stock": 32151,
+   "n_fund_like_etf_adr_etc": 25921,
+   "isin_present_in_first_500": 158,
+   "sample_row": {
+    "Code": "0P0000V6X4",
+    "Name": "Vanguard Target Retire Trust Plus 2040",
+    "Country": "USA",
+    "Exchange": "NYSE",
+    "Currency": "USD",
+    "Type": "FUND",
+    "Isin": null
+   }
+  },
+  "combined_total": 109966,
+  "combined_common_stock": 50379
+ },
+ "delisted_eod_coverage": [
+  {
+   "symbol": "BBBY.US",
+   "status": 200,
+   "n_rows": 5406,
+   "first_date": "2005-01-03",
+   "last_date": "2026-06-30",
+   "volume_populated_frac": 1.0,
+   "sample_last_row": {
+    "date": "2026-06-30",
+    "open": 5.99,
+    "high": 6.06,
+    "low": 5.72,
+    "close": 5.79,
+    "adjusted_close": 5.79,
+    "volume": 2942900
+   }
+  },
+  {
+   "symbol": "SIVB.US",
+   "status": 200,
+   "n_rows": 4577,
+   "first_date": "2005-01-03",
+   "last_date": "2023-03-09",
+   "volume_populated_frac": 1.0,
+   "sample_last_row": {
+    "date": "2023-03-09",
+    "open": 176.55,
+    "high": 177.7499,
+    "low": 100,
+    "close": 106.04,
+    "adjusted_close": 106.04,
+    "volume": 39006960
+   }
+  },
+  {
+   "symbol": "FRC.US",
+   "status": 200,
+   "n_rows": 3109,
+   "first_date": "2010-12-09",
+   "last_date": "2023-05-02",
+   "volume_populated_frac": 0.9997,
+   "sample_last_row": {
+    "date": "2023-05-02",
+    "open": 3.51,
+    "high": 3.51,
+    "low": 3.51,
+    "close": 3.51,
+    "adjusted_close": 3.51,
+    "volume": 0
+   }
+  },
+  {
+   "symbol": "TWTR.US",
+   "status": 200,
+   "n_rows": 2259,
+   "first_date": "2013-11-07",
+   "last_date": "2022-10-27",
+   "volume_populated_frac": 1.0,
+   "sample_last_row": {
+    "date": "2022-10-27",
+    "open": 53.91,
+    "high": 54,
+    "low": 53.7,
+    "close": 53.7,
+    "adjusted_close": 53.7,
+    "volume": 198415408
+   }
+  },
+  {
+   "symbol": "ATVI.US",
+   "status": 200,
+   "n_rows": 4728,
+   "first_date": "2005-01-03",
+   "last_date": "2023-10-13",
+   "volume_populated_frac": 0.9994,
+   "sample_last_row": {
+    "date": "2023-10-13",
+    "open": 94.42,
+    "high": 94.42,
+    "low": 94.42,
+    "close": 94.42,
+    "adjusted_close": 94.42,
+    "volume": 0
+   }
+  }
+ ],
+ "historical_market_cap": {
+  "endpoint": "/historical-market-cap/AAPL.US",
+  "status": 200,
+  "entitled": true,
+  "verdict": "ENTITLED",
+  "body_snippet": null,
+  "n_points": 262
+ }
+}
