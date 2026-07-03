@@ -57,9 +57,13 @@ INCLUDE_TYPES = ("common stock",)  # symbol-list Type values kept (case-insensit
 # EODHD superseded/reused-ticker duplicates ("*_old") are ALSO excluded (data integrity):
 # they carry phantom/mis-dated data (e.g. COMP_old = Compass ranked #1 in 2015, years before
 # its 2021 IPO). Applied in scripts/build_pit_universe.filtered_codes.
-# KNOWN RESIDUAL (pending a research-scope ruling): a few US-listed FOREIGN ADRs (SBER Russia,
-# HSBA UK, KDC Canada, DCM) still surface in some top-10s -- they are US-listed but not
-# US-primary; whether such ADRs (incl. legit BABA/JD) belong in the universe is deferred.
+# FOREIGN-ADR EXCLUSION (ruling B, 2026-07-03): foreign-primary US listings identifiable from
+# free metadata are excluded -- foreign ISIN (e.g. KDC=Canada) or a name marker
+# (ADR|ADS|PLC|Sponsored: SBER, HSBA, JD), plus a curated set for US-ISIN foreign ADRs with no
+# marker (KNOWN_FOREIGN_ADRS: DCM). RESIDUAL, disclosed: US-registered ADRs of foreign firms
+# (BABA/PDD/NIO-class) carry US ISIN + Common Stock + Country=USA and even fundamentals
+# CountryISO=US, so they are NOT distinguishable in EODHD's free metadata and remain; they do
+# not appear in top-10 fingerprints. Extending the curated list is a research-scope choice.
 MAJOR_US_EXCHANGES = ("NASDAQ", "NYSE", "NYSE MKT", "AMEX", "BATS", "NYSE ARCA")
 # Build-time guard: a name-quarter whose trailing-window MEDIAN CLOSE exceeds this AND that
 # has NO ISIN is treated as a foreign-currency-scale data error and dropped. ISIN-bearing

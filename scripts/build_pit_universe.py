@@ -23,6 +23,7 @@ import argparse
 import gzip
 import json
 import os
+import re
 import statistics
 import sys
 import time
@@ -138,19 +139,40 @@ def load_bulk_day(d: str) -> dict:
 # ── per-name /eod method (metadata-filtered, USD-clean) ──────────────────────
 
 
-def filtered_codes() -> dict:
+# Foreign / ADR name markers (ruling B): exclude foreign-primary US listings we CAN identify
+# from free metadata. Note: US-registered ADRs of foreign firms (BABA/DCM-type: US ISIN,
+# "Common Stock", Country=USA, and even fundamentals CountryISO=US) are NOT distinguishable
+# here and may remain -- disclosed.
+_ADR_NAME = re.compile(r"\b(ADR|ADS|ADRS|SPONSORED|PLC)\b", re.IGNORECASE)
+# Curated exclusion of US-ISIN foreign ADRs NOT catchable by markers (extensible per scope).
+# DCM = NTT Docomo (Japan): US-listed ADR, US ISIN, name has no marker; delisted Dec 2020 yet
+# EODHD carries phantom 2021 data ranking it #1. Broader Chinese/EU ADRs (BABA/PDD/NIO) are
+# indistinguishable in free metadata and are NOT auto-excluded here.
+KNOWN_FOREIGN_ADRS = frozenset({"DCM"})
+
+
+def _is_foreign_or_adr(row: dict) -> bool:
+    isin = row.get("Isin")
+    if isin and not str(isin).startswith("US"):
+        return True  # foreign-registered security (e.g. KDC = Canadian ISIN)
+    return bool(_ADR_NAME.search(str(row.get("Name") or "")))  # SBER 'ADR', HSBA 'PLC', JD 'Adr'
+
+
+def filtered_codes(exclude_adr: bool = True) -> dict:
     """{code: {"delisted": bool, "has_isin": bool}} for the USD-clean/US-primary universe
-    (ruling A: common stock on a major US exchange). Reads the cached full metadata."""
+    (ruling A: common stock on a major US exchange; '_old' duplicates dropped). With
+    exclude_adr (ruling B), also drop foreign-ISIN and name-marked ADR/foreign listings."""
     with open(SYMBOLS_FULL) as fh:
         meta = json.load(fh)
     out = {}
     for code, row in meta.items():
-        # Exclude EODHD superseded/reused-ticker duplicates ("*_old"): they carry
-        # phantom/mis-dated data (e.g. COMP_old = Compass ranked #1 in 2015, pre-IPO).
         if str(code).endswith("_old"):
+            continue  # EODHD superseded/reused ticker with phantom mis-dated data
+        if not include_symbol(row):
             continue
-        if include_symbol(row):
-            out[code] = {"delisted": bool(row.get("delisted")), "has_isin": bool(row.get("Isin"))}
+        if exclude_adr and (_is_foreign_or_adr(row) or code in KNOWN_FOREIGN_ADRS):
+            continue
+        out[code] = {"delisted": bool(row.get("delisted")), "has_isin": bool(row.get("Isin"))}
     return out
 
 
@@ -281,10 +303,13 @@ def run_pername(args) -> None:
     meta = {
         "status": "BUILT",
         "method": "per-name /eod; dollar volume = raw close x raw volume; trailing "
-        f"{DV_WINDOW}-market-day window (recency-enforced); ruling-A USD-clean filter "
-        "(common + major US exchange) + no-ISIN price-sanity guard + '_old' ticker exclusion",
-        "known_residual": "a few US-listed foreign ADRs (SBER/HSBA/KDC/DCM) surface in some "
-        "top-10s; foreign-ADR inclusion is a pending research-scope ruling.",
+        f"{DV_WINDOW}-market-day window (recency-enforced); ruling-A (common + major US "
+        "exchange, no-ISIN price guard, '_old' excluded) + ruling-B foreign-ADR exclusion "
+        "(foreign ISIN / name markers ADR|ADS|PLC|Sponsored + curated DCM)",
+        "known_residual": "US-registered ADRs of foreign firms (BABA/PDD/NIO-class: US ISIN, "
+        "Common Stock, Country=USA, fundamentals CountryISO=US) are indistinguishable in EODHD "
+        "free metadata and remain; they do not appear in top-10 fingerprints. Extending the "
+        "curated list is a research-scope choice.",
         "registration": "results/pit_universe_build_registration_2026-07.json",
         "built_window": [start, args.end],
         "n_universe_codes": len(codes),

@@ -1,13 +1,13 @@
 {
  "status": "BUILT",
- "method": "per-name /eod; dollar volume = raw close x raw volume; trailing 63-market-day window (recency-enforced); ruling-A USD-clean filter (common + major US exchange) + no-ISIN price-sanity guard + '_old' ticker exclusion",
- "known_residual": "a few US-listed foreign ADRs (SBER/HSBA/KDC/DCM) surface in some top-10s; foreign-ADR inclusion is a pending research-scope ruling.",
+ "method": "per-name /eod; dollar volume = raw close x raw volume; trailing 63-market-day window (recency-enforced); ruling-A (common + major US exchange, no-ISIN price guard, '_old' excluded) + ruling-B foreign-ADR exclusion (foreign ISIN / name markers ADR|ADS|PLC|Sponsored + curated DCM)",
+ "known_residual": "US-registered ADRs of foreign firms (BABA/PDD/NIO-class: US ISIN, Common Stock, Country=USA, fundamentals CountryISO=US) are indistinguishable in EODHD free metadata and remain; they do not appear in top-10 fingerprints. Extending the curated list is a research-scope choice.",
  "registration": "results/pit_universe_build_registration_2026-07.json",
  "built_window": [
   "2015-01-01",
   "2026-06-30"
  ],
- "n_universe_codes": 21509,
+ "n_universe_codes": 18839,
  "n_trading_days": 2889,
  "n_quarters": 45,
  "quarters": [
@@ -19,7 +19,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 1282,
+   "n_delisted_included": 1369,
    "top10_by_rank": [
     "NFLX",
     "AAPL",
@@ -41,7 +41,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 1245,
+   "n_delisted_included": 1353,
    "top10_by_rank": [
     "AMZN",
     "GOOG",
@@ -51,13 +51,13 @@
     "BKNG",
     "CMG",
     "TSLA",
-    "SBER",
-    "NVDA"
+    "NVDA",
+    "AVGO"
    ],
    "churn_vs_prior": {
-    "added": 151,
-    "removed": 151,
-    "retained": 2849
+    "added": 149,
+    "removed": 149,
+    "retained": 2851
    }
   },
   {
@@ -68,7 +68,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 1203,
+   "n_delisted_included": 1298,
    "top10_by_rank": [
     "AMZN",
     "GOOGL",
@@ -82,9 +82,9 @@
     "AVGO"
    ],
    "churn_vs_prior": {
-    "added": 132,
-    "removed": 132,
-    "retained": 2868
+    "added": 138,
+    "removed": 138,
+    "retained": 2862
    }
   },
   {
@@ -95,7 +95,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 1197,
+   "n_delisted_included": 1293,
    "top10_by_rank": [
     "AMZN",
     "GOOGL",
@@ -109,9 +109,9 @@
     "AVGO"
    ],
    "churn_vs_prior": {
-    "added": 137,
-    "removed": 137,
-    "retained": 2863
+    "added": 126,
+    "removed": 126,
+    "retained": 2874
    }
   },
   {
@@ -122,7 +122,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 1205,
+   "n_delisted_included": 1311,
    "top10_by_rank": [
     "AMZN",
     "GOOGL",
@@ -133,12 +133,12 @@
     "NVDA",
     "AAPL",
     "NFLX",
-    "KDC"
+    "LDG"
    ],
    "churn_vs_prior": {
-    "added": 143,
-    "removed": 143,
-    "retained": 2857
+    "added": 144,
+    "removed": 144,
+    "retained": 2856
    }
   },
   {
@@ -149,7 +149,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 1184,
+   "n_delisted_included": 1282,
    "top10_by_rank": [
     "AMZN",
     "CMG",
@@ -158,14 +158,14 @@
     "GOOG",
     "BKNG",
     "AAPL",
-    "KDC",
     "TSLA",
-    "NFLX"
+    "NFLX",
+    "LDG"
    ],
    "churn_vs_prior": {
-    "added": 142,
-    "removed": 142,
-    "retained": 2858
+    "added": 143,
+    "removed": 143,
+    "retained": 2857
    }
   },
   {
@@ -176,7 +176,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 1158,
+   "n_delisted_included": 1254,
    "top10_by_rank": [
     "AMZN",
     "NVDA",
@@ -190,9 +190,9 @@
     "AVGO"
    ],
    "churn_vs_prior": {
-    "added": 143,
-    "removed": 143,
-    "retained": 2857
+    "added": 151,
+    "removed": 151,
+    "retained": 2849
    }
   },
   {
@@ -203,23 +203,23 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 1134,
+   "n_delisted_included": 1233,
    "top10_by_rank": [
     "NVDA",
     "AMZN",
     "GOOGL",
     "GOOG",
-    "HSBA",
     "TSLA",
     "CMG",
     "BKNG",
     "AAPL",
-    "NFLX"
+    "NFLX",
+    "AVGO"
    ],
    "churn_vs_prior": {
-    "added": 137,
-    "removed": 137,
-    "retained": 2863
+    "added": 126,
+    "removed": 126,
+    "retained": 2874
    }
   },
   {
@@ -230,7 +230,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 1111,
+   "n_delisted_included": 1207,
    "top10_by_rank": [
     "NVDA",
     "AMZN",
@@ -244,9 +244,9 @@
     "AVGO"
    ],
    "churn_vs_prior": {
-    "added": 127,
-    "removed": 127,
-    "retained": 2873
+    "added": 146,
+    "removed": 146,
+    "retained": 2854
    }
   },
   {
@@ -257,7 +257,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 1089,
+   "n_delisted_included": 1174,
    "top10_by_rank": [
     "NVDA",
     "AMZN",
@@ -268,12 +268,12 @@
     "BKNG",
     "AAPL",
     "NFLX",
-    "SBER"
+    "PVX"
    ],
    "churn_vs_prior": {
-    "added": 124,
-    "removed": 124,
-    "retained": 2876
+    "added": 134,
+    "removed": 134,
+    "retained": 2866
    }
   },
   {
@@ -284,7 +284,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 1063,
+   "n_delisted_included": 1146,
    "top10_by_rank": [
     "NVDA",
     "AMZN",
@@ -298,9 +298,9 @@
     "AVGO"
    ],
    "churn_vs_prior": {
-    "added": 139,
-    "removed": 139,
-    "retained": 2861
+    "added": 134,
+    "removed": 134,
+    "retained": 2866
    }
   },
   {
@@ -311,7 +311,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 1051,
+   "n_delisted_included": 1136,
    "top10_by_rank": [
     "AMZN",
     "NVDA",
@@ -321,13 +321,13 @@
     "NFLX",
     "AAPL",
     "BKNG",
-    "HSBA",
-    "CMG"
+    "CMG",
+    "AVGO"
    ],
    "churn_vs_prior": {
-    "added": 147,
-    "removed": 147,
-    "retained": 2853
+    "added": 146,
+    "removed": 146,
+    "retained": 2854
    }
   },
   {
@@ -338,7 +338,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 1013,
+   "n_delisted_included": 1099,
    "top10_by_rank": [
     "AMZN",
     "NVDA",
@@ -352,9 +352,9 @@
     "AVGO"
    ],
    "churn_vs_prior": {
-    "added": 135,
-    "removed": 135,
-    "retained": 2865
+    "added": 126,
+    "removed": 126,
+    "retained": 2874
    }
   },
   {
@@ -365,7 +365,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 1007,
+   "n_delisted_included": 1078,
    "top10_by_rank": [
     "AMZN",
     "NVDA",
@@ -376,12 +376,12 @@
     "AAPL",
     "BKNG",
     "CMG",
-    "SBER"
+    "AVGO"
    ],
    "churn_vs_prior": {
-    "added": 143,
-    "removed": 143,
-    "retained": 2857
+    "added": 140,
+    "removed": 140,
+    "retained": 2860
    }
   },
   {
@@ -392,7 +392,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 950,
+   "n_delisted_included": 1032,
    "top10_by_rank": [
     "AMZN",
     "NVDA",
@@ -406,9 +406,9 @@
     "AVGO"
    ],
    "churn_vs_prior": {
-    "added": 145,
-    "removed": 145,
-    "retained": 2855
+    "added": 139,
+    "removed": 139,
+    "retained": 2861
    }
   },
   {
@@ -419,7 +419,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 912,
+   "n_delisted_included": 997,
    "top10_by_rank": [
     "AMZN",
     "NVDA",
@@ -433,9 +433,9 @@
     "AVGO"
    ],
    "churn_vs_prior": {
-    "added": 125,
-    "removed": 125,
-    "retained": 2875
+    "added": 126,
+    "removed": 126,
+    "retained": 2874
    }
   },
   {
@@ -446,7 +446,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 895,
+   "n_delisted_included": 974,
    "top10_by_rank": [
     "AMZN",
     "NVDA",
@@ -455,6 +455,33 @@
     "GOOG",
     "AAPL",
     "NFLX",
+    "CMG",
+    "BKNG",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 128,
+    "removed": 128,
+    "retained": 2872
+   }
+  },
+  {
+   "quarter_end": "2019-09-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 939,
+   "top10_by_rank": [
+    "AMZN",
+    "NVDA",
+    "GOOGL",
+    "GOOG",
+    "TSLA",
+    "NFLX",
+    "AAPL",
     "CMG",
     "BKNG",
     "AVGO"
@@ -466,33 +493,6 @@
    }
   },
   {
-   "quarter_end": "2019-09-30",
-   "counts_per_tier": {
-    "tier1": 500,
-    "tier2": 1000,
-    "tier3": 1500
-   },
-   "n_ranked": 3000,
-   "n_delisted_included": 878,
-   "top10_by_rank": [
-    "AMZN",
-    "NVDA",
-    "GOOGL",
-    "GOOG",
-    "TSLA",
-    "NFLX",
-    "AAPL",
-    "CMG",
-    "BKNG",
-    "SBER"
-   ],
-   "churn_vs_prior": {
-    "added": 128,
-    "removed": 128,
-    "retained": 2872
-   }
-  },
-  {
    "quarter_end": "2019-12-31",
    "counts_per_tier": {
     "tier1": 500,
@@ -500,7 +500,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 835,
+   "n_delisted_included": 898,
    "top10_by_rank": [
     "AMZN",
     "NVDA",
@@ -511,7 +511,7 @@
     "NFLX",
     "CMG",
     "BKNG",
-    "SHOP"
+    "AVGO"
    ],
    "churn_vs_prior": {
     "added": 135,
@@ -527,7 +527,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 819,
+   "n_delisted_included": 886,
    "top10_by_rank": [
     "AMZN",
     "TSLA",
@@ -538,12 +538,12 @@
     "BKNG",
     "NFLX",
     "CMG",
-    "SHOP"
+    "LHC-UN"
    ],
    "churn_vs_prior": {
-    "added": 131,
-    "removed": 131,
-    "retained": 2869
+    "added": 140,
+    "removed": 140,
+    "retained": 2860
    }
   },
   {
@@ -554,7 +554,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 795,
+   "n_delisted_included": 862,
    "top10_by_rank": [
     "AMZN",
     "TSLA",
@@ -564,13 +564,13 @@
     "AAPL",
     "NFLX",
     "CMG",
-    "SHOP",
-    "BKNG"
+    "BKNG",
+    "HAI"
    ],
    "churn_vs_prior": {
-    "added": 147,
-    "removed": 147,
-    "retained": 2853
+    "added": 135,
+    "removed": 135,
+    "retained": 2865
    }
   },
   {
@@ -581,7 +581,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 827,
+   "n_delisted_included": 909,
    "top10_by_rank": [
     "AMZN",
     "TSLA",
@@ -590,14 +590,14 @@
     "GOOGL",
     "AAPL",
     "NFLX",
-    "KDC",
-    "SHOP",
-    "CMG"
+    "CMG",
+    "BKNG",
+    "MSFT"
    ],
    "churn_vs_prior": {
-    "added": 216,
-    "removed": 216,
-    "retained": 2784
+    "added": 221,
+    "removed": 221,
+    "retained": 2779
    }
   },
   {
@@ -608,23 +608,23 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 783,
+   "n_delisted_included": 867,
    "top10_by_rank": [
     "AMZN",
     "NVDA",
     "TSLA",
     "GOOG",
     "GOOGL",
-    "DCM",
     "NFLX",
-    "KDC",
     "CMG",
-    "BKNG"
+    "BKNG",
+    "AAPL",
+    "HAI"
    ],
    "churn_vs_prior": {
-    "added": 202,
-    "removed": 202,
-    "retained": 2798
+    "added": 212,
+    "removed": 212,
+    "retained": 2788
    }
   },
   {
@@ -635,7 +635,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 858,
+   "n_delisted_included": 924,
    "top10_by_rank": [
     "AMZN",
     "NVDA",
@@ -645,13 +645,13 @@
     "BKNG",
     "NFLX",
     "CMG",
-    "SHOP",
-    "GME"
+    "GME",
+    "AAPL"
    ],
    "churn_vs_prior": {
-    "added": 337,
-    "removed": 337,
-    "retained": 2663
+    "added": 313,
+    "removed": 313,
+    "retained": 2687
    }
   },
   {
@@ -662,7 +662,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 761,
+   "n_delisted_included": 851,
    "top10_by_rank": [
     "AMZN",
     "NVDA",
@@ -672,13 +672,13 @@
     "CMG",
     "BKNG",
     "NFLX",
-    "SHOP",
-    "AAPL"
+    "AAPL",
+    "AVGO"
    ],
    "churn_vs_prior": {
-    "added": 242,
-    "removed": 242,
-    "retained": 2758
+    "added": 227,
+    "removed": 227,
+    "retained": 2773
    }
   },
   {
@@ -689,10 +689,9 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 732,
+   "n_delisted_included": 796,
    "top10_by_rank": [
     "AMZN",
-    "DCM",
     "GOOGL",
     "NVDA",
     "GOOG",
@@ -700,7 +699,8 @@
     "CMG",
     "BKNG",
     "NFLX",
-    "SHOP"
+    "AAPL",
+    "HAI"
    ],
    "churn_vs_prior": {
     "added": 204,
@@ -716,9 +716,8 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 662,
+   "n_delisted_included": 712,
    "top10_by_rank": [
-    "DCM",
     "AMZN",
     "NVDA",
     "GOOGL",
@@ -727,12 +726,13 @@
     "NFLX",
     "BKNG",
     "CMG",
-    "SHOP"
+    "AAPL",
+    "AVGO"
    ],
    "churn_vs_prior": {
-    "added": 203,
-    "removed": 203,
-    "retained": 2797
+    "added": 205,
+    "removed": 205,
+    "retained": 2795
    }
   },
   {
@@ -743,7 +743,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 605,
+   "n_delisted_included": 665,
    "top10_by_rank": [
     "AMZN",
     "NVDA",
@@ -753,13 +753,13 @@
     "BKNG",
     "CMG",
     "NFLX",
-    "SHOP",
-    "AAPL"
+    "AAPL",
+    "AVGO"
    ],
    "churn_vs_prior": {
-    "added": 164,
-    "removed": 164,
-    "retained": 2836
+    "added": 160,
+    "removed": 160,
+    "retained": 2840
    }
   },
   {
@@ -770,7 +770,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 562,
+   "n_delisted_included": 628,
    "top10_by_rank": [
     "AMZN",
     "NVDA",
@@ -780,13 +780,13 @@
     "BKNG",
     "NFLX",
     "CMG",
-    "SHOP",
-    "AAPL"
+    "AAPL",
+    "AVGO"
    ],
    "churn_vs_prior": {
-    "added": 132,
-    "removed": 132,
-    "retained": 2868
+    "added": 122,
+    "removed": 122,
+    "retained": 2878
    }
   },
   {
@@ -797,7 +797,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 542,
+   "n_delisted_included": 598,
    "top10_by_rank": [
     "NVDA",
     "TSLA",
@@ -811,9 +811,9 @@
     "MSFT"
    ],
    "churn_vs_prior": {
-    "added": 117,
-    "removed": 117,
-    "retained": 2883
+    "added": 115,
+    "removed": 115,
+    "retained": 2885
    }
   },
   {
@@ -824,7 +824,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 491,
+   "n_delisted_included": 553,
    "top10_by_rank": [
     "NVDA",
     "NFLX",
@@ -838,9 +838,9 @@
     "MSFT"
    ],
    "churn_vs_prior": {
-    "added": 126,
-    "removed": 126,
-    "retained": 2874
+    "added": 128,
+    "removed": 128,
+    "retained": 2872
    }
   },
   {
@@ -851,7 +851,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 458,
+   "n_delisted_included": 523,
    "top10_by_rank": [
     "NVDA",
     "TSLA",
@@ -865,9 +865,9 @@
     "AMZN"
    ],
    "churn_vs_prior": {
-    "added": 126,
-    "removed": 126,
-    "retained": 2874
+    "added": 121,
+    "removed": 121,
+    "retained": 2879
    }
   },
   {
@@ -878,7 +878,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 428,
+   "n_delisted_included": 474,
    "top10_by_rank": [
     "NVDA",
     "CMG",
@@ -892,9 +892,9 @@
     "LRCX"
    ],
    "churn_vs_prior": {
-    "added": 130,
-    "removed": 130,
-    "retained": 2870
+    "added": 127,
+    "removed": 127,
+    "retained": 2873
    }
   },
   {
@@ -905,7 +905,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 397,
+   "n_delisted_included": 440,
    "top10_by_rank": [
     "NVDA",
     "TSLA",
@@ -919,9 +919,9 @@
     "LRCX"
    ],
    "churn_vs_prior": {
-    "added": 118,
-    "removed": 118,
-    "retained": 2882
+    "added": 124,
+    "removed": 124,
+    "retained": 2876
    }
   },
   {
@@ -932,7 +932,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 370,
+   "n_delisted_included": 407,
    "top10_by_rank": [
     "NVDA",
     "TSLA",
@@ -959,7 +959,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 352,
+   "n_delisted_included": 374,
    "top10_by_rank": [
     "NVDA",
     "SMCI",
@@ -973,9 +973,9 @@
     "AAPL"
    ],
    "churn_vs_prior": {
-    "added": 113,
-    "removed": 113,
-    "retained": 2887
+    "added": 110,
+    "removed": 110,
+    "retained": 2890
    }
   },
   {
@@ -986,7 +986,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 307,
+   "n_delisted_included": 330,
    "top10_by_rank": [
     "NVDA",
     "SMCI",
@@ -1000,9 +1000,9 @@
     "LRCX"
    ],
    "churn_vs_prior": {
-    "added": 118,
-    "removed": 118,
-    "retained": 2882
+    "added": 114,
+    "removed": 114,
+    "retained": 2886
    }
   },
   {
@@ -1013,7 +1013,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 274,
+   "n_delisted_included": 300,
    "top10_by_rank": [
     "SMCI",
     "NVDA",
@@ -1027,9 +1027,9 @@
     "AMD"
    ],
    "churn_vs_prior": {
-    "added": 117,
-    "removed": 117,
-    "retained": 2883
+    "added": 129,
+    "removed": 129,
+    "retained": 2871
    }
   },
   {
@@ -1040,7 +1040,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 241,
+   "n_delisted_included": 257,
    "top10_by_rank": [
     "NVDA",
     "TSLA",
@@ -1054,9 +1054,9 @@
     "MSTR"
    ],
    "churn_vs_prior": {
-    "added": 121,
-    "removed": 121,
-    "retained": 2879
+    "added": 116,
+    "removed": 116,
+    "retained": 2884
    }
   },
   {
@@ -1067,7 +1067,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 194,
+   "n_delisted_included": 212,
    "top10_by_rank": [
     "NFLX",
     "NVDA",
@@ -1081,9 +1081,9 @@
     "KLAC"
    ],
    "churn_vs_prior": {
-    "added": 139,
-    "removed": 139,
-    "retained": 2861
+    "added": 126,
+    "removed": 126,
+    "retained": 2874
    }
   },
   {
@@ -1094,7 +1094,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 177,
+   "n_delisted_included": 187,
    "top10_by_rank": [
     "NFLX",
     "TSLA",
@@ -1108,9 +1108,9 @@
     "AMZN"
    ],
    "churn_vs_prior": {
-    "added": 129,
-    "removed": 129,
-    "retained": 2871
+    "added": 117,
+    "removed": 117,
+    "retained": 2883
    }
   },
   {
@@ -1121,7 +1121,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 130,
+   "n_delisted_included": 141,
    "top10_by_rank": [
     "NFLX",
     "NVDA",
@@ -1135,9 +1135,9 @@
     "META"
    ],
    "churn_vs_prior": {
-    "added": 162,
-    "removed": 162,
-    "retained": 2838
+    "added": 147,
+    "removed": 147,
+    "retained": 2853
    }
   },
   {
@@ -1148,7 +1148,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 91,
+   "n_delisted_included": 87,
    "top10_by_rank": [
     "TSLA",
     "NVDA",
@@ -1162,9 +1162,9 @@
     "META"
    ],
    "churn_vs_prior": {
-    "added": 162,
-    "removed": 162,
-    "retained": 2838
+    "added": 136,
+    "removed": 136,
+    "retained": 2864
    }
   },
   {
@@ -1175,7 +1175,7 @@
     "tier3": 1500
    },
    "n_ranked": 3000,
-   "n_delisted_included": 39,
+   "n_delisted_included": 45,
    "top10_by_rank": [
     "BKNG",
     "NVDA",
@@ -1189,9 +1189,9 @@
     "GOOGL"
    ],
    "churn_vs_prior": {
-    "added": 158,
-    "removed": 158,
-    "retained": 2842
+    "added": 133,
+    "removed": 133,
+    "retained": 2867
    }
   },
   {
@@ -1216,9 +1216,9 @@
     "AMZN"
    ],
    "churn_vs_prior": {
-    "added": 153,
-    "removed": 153,
-    "retained": 2847
+    "added": 140,
+    "removed": 140,
+    "retained": 2860
    }
   }
  ]
