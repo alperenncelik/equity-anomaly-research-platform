@@ -15,6 +15,7 @@ from pituniverse.builder import (
     is_included_type,
     manifest_row,
     next_quarter_start,
+    price_lookup_from_window,
     quarter_ends,
     rank_and_tier,
     tier_for_rank,
@@ -163,6 +164,33 @@ def test_rank_and_tier_drops_beyond_tier3_max():
 
 def test_churn():
     assert churn(["A", "B", "C"], ["B", "C", "D"]) == {"added": 1, "removed": 1, "retained": 2}
+
+
+def test_price_lookup_from_window_recency_and_snapshot():
+    Q = "2020-03-31"
+    days = _weekdays_ending(Q, MIN_TRADING_DAYS)  # exactly 63 market days ending at Q
+    # LIVE trades all 63 days; THIN only the last 10 (delisted-then-relisted-ish / partial);
+    # STALE only the first 10 days of the window (stopped trading -> not recent).
+    window = []
+    for i, d in enumerate(days):
+        day = {"LIVE": {"close": 10.0, "volume": 3000}}
+        if i >= MIN_TRADING_DAYS - 10:
+            day["THIN"] = {"close": 10.0, "volume": 9000}
+        if i < 10:
+            day["STALE"] = {"close": 10.0, "volume": 9_999_999}
+        window.append((d, day))
+    lookup = price_lookup_from_window(window)
+    assert len(lookup("LIVE")) == MIN_TRADING_DAYS
+    assert len(lookup("THIN")) == 10
+    assert len(lookup("STALE")) == 10
+    rows = [
+        {"Code": "LIVE", "Type": "Common Stock", "delisted": False},
+        {"Code": "THIN", "Type": "Common Stock", "delisted": False},
+        {"Code": "STALE", "Type": "Common Stock", "delisted": True},
+    ]
+    snap = build_snapshot(Q, rows, lookup)
+    # only LIVE has >= 63 bars in the trailing window -> only LIVE ranks (recency enforced)
+    assert [m["code"] for m in snap["members"]] == ["LIVE"]
 
 
 def test_calendar_helpers():

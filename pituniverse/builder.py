@@ -115,6 +115,26 @@ def build_snapshot(
     }
 
 
+def price_lookup_from_window(window: list) -> PriceLookup:
+    """Build a price_lookup from a trailing window of market days. `window` is a list of
+    (date_iso, {code: {"close": float, "volume": float}}) for consecutive trading days.
+    Returns lookup(code) -> [{date, close, volume}] over the window.
+
+    RECENCY by construction: when the window is the 63 market days ending at Q, a name that
+    stopped trading before the window yields < MIN_TRADING_DAYS bars and is excluded by
+    build_snapshot -- so stale-delisted names never rank on old volume. Pure; deterministic.
+    """
+    from collections import defaultdict
+
+    per_code: dict[str, list[dict]] = defaultdict(list)
+    for d, day in window:
+        for code, cv in day.items():
+            per_code[code].append(
+                {"date": d, "close": cv.get("close"), "volume": cv.get("volume")}
+            )
+    return lambda code: per_code.get(code, [])
+
+
 def churn(cur_codes: Iterable[str], prev_codes: Iterable[str]) -> dict:
     cur, prev = set(cur_codes), set(prev_codes)
     return {"added": len(cur - prev), "removed": len(prev - cur), "retained": len(cur & prev)}
