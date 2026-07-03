@@ -1038,3 +1038,64 @@ program away from a PIT short-side program that would not have paid off.
 > **Registration:** `docs/survivorship-delta-experiment-2026-07.md`,
 > `results/test_ledger.json` (family test #9) |
 > **Reproduce:** `BACKTEST_PRICE_SOURCE=eodhd venv/bin/python scripts/run_prefetched.py scripts/backtest_pead_short_pit.py --arm S --window primary --start 2015-01-01 --end 2021-12-31 --json results/pit_pead_short_S_primary.json`
+
+---
+
+## 13. C1 defensive low-volatility (H1b) on the PIT universe, total-return, 2015-2026 -> **NO-GO -- short-beta in disguise (the pre-registered failure mode, confirmed)**
+
+**What this is.** The first PIT-universe HYPOTHESIS (2nd committee memo C1,
+`docs/hypothesis-proposals-2026-07b.md`; program family test #10, DSR N=10). Defensive
+low-vol cross-section (`lowvol/`, pre-registered `lowvol/params.py`): within each sector, LONG
+lowest / SHORT highest TOTAL realized volatility, DOLLAR-neutral, **no beta scaling** (the
+section-8 fix), `|aligned beta| < 0.15` RETAINED as a GATE. Episode-keyed PIT tier1+2 (3,342
+names), TOTAL-RETURN pricing, WF 252/embargo5/126/126, 4-combo grid, per-window regime gate,
+DSR >= 0.95 for a GO. One run.
+
+**Data-correctness fix (registration rule: both values recorded).** The first run's aggregate
+was corrupted by a total-return `adjusted_close` UNDERFLOW -- a handful of names (e.g. KBL)
+whose adjusted close alternates ~0.001 vs a ~217 median; sizing at 0.001 buys ~1e9 shares and
+blows up on the next mark (fold 10: OOSret -20,557%, beta 200.57; stitched net +3.8e12%). Fixed
+in `statarb/data_panel.py`: a non-positive price, or a print < 1% / > 100x the name's OWN
+median, is a corrupt underflow -> MISSING (NaN). Data-integrity, not a strategy knob; a no-op
+for split-only raw closes (sections 1-12 unchanged); not look-ahead. Pre-fix (glitched) run
+preserved at `results/lowvol_wf_pre_fix_glitched.json`; the verdict is NO-GO under BOTH (the
+beta gate fails regardless).
+
+**Result (clean run; headline total-vol / dollar-neutral).**
+
+| stitched-OOS bar | actual | bar | pass? |
+|---|---|---|---|
+| OOS net Sharpe | **0.15** | > 0.3 | FAIL |
+| OOS profit factor | **0.83** | > 1.05 | FAIL |
+| %positive OOS windows | 23.8% (5/21) | > 60 | FAIL |
+| max drawdown (net) | **-94.6%** | <= 15% | FAIL |
+| aligned beta vs SPY | **-0.53** | abs < 0.15 | FAIL |
+| DSR (Bailey-Lopez de Prado) | **0.00** | >= 0.95 (N=10) | FAIL |
+
+Net cumulative -93%; stress borrow-300bps 0.12 / slippage-10bps 0.14 (no headroom). Regime
+gate: **SPY-below-200dMA net Sharpe +0.57 (all-weather PASS)**; legs Q4-2018 -0.05, 2022 bear
++0.55, 2020-crash -8.91 (LOW-N, never a sole basis). Diagnostics (REPORTED, never selected):
+idio-vol sort net Sharpe 0.09 (beta -0.25); no-sector 0.20 (beta -0.70); beta-scaled section-8
+comparison 0.12 (beta -0.24) with **per-fold aligned beta negative in every fold and
+constant-sign = TRUE -- the section-8 leak signature**.
+
+**Read.** The pre-registered #1 failure mode is exactly what happened: **a dollar-neutral
+long-low-vol / short-high-vol book is structurally SHORT-BETA** (aligned beta -0.53, negative
+every fold), so the retained `|beta| < 0.15` gate fails decisively. The defensive thesis is
+NOT wrong -- the book IS counter-cyclical (positive on SPY-below-200dMA days, all-weather gate
+passes) -- but it earns that by being short-market, not market-neutral, so it is a short-beta
+tilt, not a deployable market-neutral defensive edge. It also fails on return (Sharpe 0.15, PF
+0.83, 24% positive windows, -94.6% drawdown) and DSR (0.00 at N=10). Every construction variant
+(idio-vol, no-sector, beta-scaled) is negative-beta and sub-bar; there is no market-neutral
+low-vol edge in this universe.
+
+**Verdict: NO-GO.** Five of five bars fail plus DSR; per the pre-committed stopping rule the
+pre-declared stress/diagnostic tables are reported and the verdict stands -- no sweeps, no new
+windows. C1 answers its open question cleanly: a defensive sort in this universe cannot be made
+market-neutral by dollar-neutral construction -- it is short-beta, the same wall section 8 hit,
+now confirmed to be intrinsic to the sort, not the beta-scaling.
+
+> **Source:** `results/lowvol_wf.json` (clean), `results/lowvol_wf_pre_fix_glitched.json`
+> (pre-fix) | **Registration:** `docs/hypothesis-proposals-2026-07b.md`, `lowvol/params.py`,
+> `results/test_ledger.json` (family test #10) |
+> **Reproduce:** `BACKTEST_PRICE_SOURCE=eodhd BACKTEST_PRICE_ADJUSTMENT=total_return venv/bin/python scripts/backtest_lowvol_wf.py --start 2015-01-01 --end 2026-06-30 --json results/lowvol_wf.json`

@@ -13,10 +13,10 @@
  "initialized_at": "2026-07-03",
  "initialized_from": "docs/edge-research-log.md sections 1-11",
  "counting_note": "Sections 5-7 are robustness sub-analyses of the section-4 book (borrow/capacity stress, regime robustness, regime-filter salvage), NOT separate pre-registered families -- they do not increment the count. Sections 10-11 are separately-registered replications and DO count.",
- "n_completed_family_tests": 9,
+ "n_completed_family_tests": 10,
  "n_registered_family_tests": 10,
  "next_registration_trial_count": 11,
- "registration_note": "exp-1 (survivorship-delta) COMPLETE at N=9. C1 (low-vol / H1b, lowvol/params.py) REGISTERED 2026-07-03 -> trial count N=10 (increment at registration, per the rule); its GO requires DSR >= 0.95 at N=10. Not yet run; n_completed stays 9 until it produces a verdict.",
+ "registration_note": "C1 (low-vol / H1b) COMPLETE 2026-07-03 (log section 13): NO-GO -- short-beta in disguise (aligned beta -0.53 every fold; 5/5 bars + DSR fail at N=10). n_completed now 10. Next registration (e.g. C2) uses N=11.",
  "entries": [
   {"section": 1, "name": "Pairs trading (z-score reversion)", "verdict": "NO EDGE", "counts_as_family_test": true, "observed_oos_sharpe_annual": -0.87},
   {"section": 2, "name": "Stat-arb (PCA residual reversal)", "verdict": "NO-GO", "counts_as_family_test": true, "observed_oos_sharpe_annual": -0.99},
@@ -30,6 +30,6 @@
   {"section": 10, "name": "PEAD-short replication (EODHD 2015-2021 unseen)", "verdict": "NO-GO", "counts_as_family_test": true, "observed_oos_sharpe_annual": -0.05},
   {"section": 11, "name": "Residual momentum H2 replication (EODHD 2015-2021 unseen)", "verdict": "NO-GO", "counts_as_family_test": true, "observed_oos_sharpe_annual": -0.27},
   {"section": "exp-1", "name": "Survivorship-delta experiment (PEAD-short: PIT survivorship-free vs biased)", "registered": "2026-07-03", "completed": "2026-07-03", "verdict": "IMMATERIAL -- survivorship is not the lever (primary hold-40 dS = -0.068; both NO-GO; direction is a mild survivorship-flatter, opposite of hypothesis)", "counts_as_family_test": true, "dsr_trial_count_N": 9, "memo": "docs/survivorship-delta-experiment-2026-07.md", "log_section": 12},
-  {"section": "C1", "name": "Defensive low-volatility cross-section (H1b): PIT tier1+2, total-vol sort, dollar-neutral, |beta| gate", "registered": "2026-07-03", "verdict": "REGISTERED (pending run)", "counts_as_family_test": true, "dsr_trial_count_N": 10, "params": "lowvol/params.py", "memo": "docs/hypothesis-proposals-2026-07b.md"}
+  {"section": "C1", "name": "Defensive low-volatility cross-section (H1b): PIT tier1+2, total-vol sort, dollar-neutral, |beta| gate", "registered": "2026-07-03", "completed": "2026-07-03", "verdict": "NO-GO -- short-beta in disguise (aligned beta -0.53, negative every fold; 5/5 bars fail; DSR 0.00 at N=10; all-weather gate passes but the book is short-market, not market-neutral)", "counts_as_family_test": true, "dsr_trial_count_N": 10, "observed_oos_sharpe_annual": 0.15, "params": "lowvol/params.py", "memo": "docs/hypothesis-proposals-2026-07b.md", "log_section": 13}
  ]
 }
