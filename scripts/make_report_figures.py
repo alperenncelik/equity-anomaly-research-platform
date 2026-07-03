@@ -751,16 +751,964 @@ function stems(xs,ys,zs,color){ // vertical 3D bars as stems (actual points only
 """
 
 
+# =====================================================================================
+# --tables : generate markdown tables from results/*.json and inject them into the report
+# between <!-- table:NAME:begin --> / <!-- table:NAME:end --> markers (re-run to refresh).
+# EVERY number is read from a committed artifact here -- nothing is hand-typed in the report.
+# =====================================================================================
+import re  # noqa: E402
+
+REPORT = os.path.join(ROOT, "docs", "PROJECT_REPORT.md")
+TABLES: dict = {}
+
+
+def _tbl(name):
+    def deco(fn):
+        TABLES[name] = fn
+        return fn
+
+    return deco
+
+
+def _isnum(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def _num(x, nd=2):
+    return f"{x:.{nd}f}" if _isnum(x) else "n/a"
+
+
+def _ret(x, nd=1):  # signed percentage from a fraction
+    return f"{x * 100:+.{nd}f}%" if _isnum(x) else "n/a"
+
+
+def _dd(x, nd=1):  # drawdown shown as a negative magnitude
+    return f"-{abs(x) * 100:.{nd}f}%" if _isnum(x) else "n/a"
+
+
+def _pp(x, nd=1):  # value already in percent points
+    return f"{x:.{nd}f}%" if _isnum(x) else "n/a"
+
+
+def _cell(x) -> str:
+    return str(x).replace("|", "\\|")  # escape pipes so they do not break the markdown table
+
+
+def _md(headers, rows) -> str:
+    out = [
+        "| " + " | ".join(_cell(h) for h in headers) + " |",
+        "|" + "|".join("---" for _ in headers) + "|",
+    ]
+    for r in rows:
+        out.append("| " + " | ".join(_cell(c) for c in r) + " |")
+    return "\n".join(out)
+
+
+def _checks(js, key="verdict") -> str:
+    rows = [
+        [
+            c["name"],
+            _num(c["actual"], 4),
+            f'{c["direction"]} {c["threshold"]}',
+            "**PASS**" if c["passed"] else "**FAIL**",
+        ]
+        for c in load(js)[key]["checks"]
+    ]
+    return _md(["pre-registered bar", "actual", "need", "result"], rows)
+
+
+_F = {"num": _num, "ret": _ret, "dd": _dd, "pp": _pp}
+
+
+def _folds(js, params, cols, oos="oos") -> str:
+    d = load(js)
+    headers = ["#", "OOS window", "params", "IS"] + [h for h, _, _ in cols]
+    rows = []
+    for f in d["folds"]:
+        fd, ob, bp = f["fold"], f[oos], f.get("best_params", {})
+        rows.append(
+            [
+                fd.get("index"),
+                f"{fd.get('oos_start')}..{fd.get('oos_end')}",
+                "/".join(str(bp.get(k)) for k in params),
+                _num(f.get("is_metric")),
+            ]
+            + [_F[fmt](ob.get(k)) for _, k, fmt in cols]
+        )
+    return _md(headers, rows)
+
+
+def _stress(js) -> str:
+    rows = [
+        [k, _num(v.get("net_sharpe")), _ret(v.get("net_return")) if "net_return" in v else "-"]
+        for k, v in load(js)["stress"].items()
+    ]
+    return _md(["stress scenario", "net Sharpe", "net return"], rows)
+
+
+def _stability(js) -> str:
+    rows = [
+        [p, ", ".join(f"{k}:{v}" for k, v in counts.items())]
+        for p, counts in load(js)["param_stability"].items()
+    ]
+    return _md(["grid parameter", "chosen level : folds"], rows)
+
+
+def _regime_simple(js) -> str:
+    r = load(js)["regime"]
+    rows = [
+        [f"bear leg ({r.get('bear_leg')})", r.get("n_bear_days"), _num(r.get("bear_net_sharpe"))],
+        ["full period", "-", _num(r.get("full_period_net_sharpe"))],
+        ["full-period aligned beta", "-", _num(r.get("full_period_aligned_beta"))],
+    ]
+    return (
+        _md(["regime bucket", "n days", "net Sharpe"], rows)
+        + f"\n\nRegime label (recorded): **{r.get('label')}**."
+    )
+
+
+def _regime_rich(js, key="regime") -> str:
+    r = load(js)[key]
+    awg = r["all_weather_gate"]
+    rows = [
+        [
+            "SPY<200dMA (all-weather gate)",
+            awg.get("spy_below_200ma_n_days"),
+            _num(awg.get("spy_below_200ma_net_sharpe")),
+            "-",
+        ]
+    ]
+    for nm, leg in r.get("calendar_legs", {}).items():
+        rows.append(
+            [
+                f"leg {nm}",
+                leg.get("n_days"),
+                _num(leg.get("net_sharpe")),
+                _num(leg.get("profit_factor")),
+            ]
+        )
+    for nm, leg in r.get("spy_trend_buckets", {}).items():
+        rows.append(
+            [nm, leg.get("n_days"), _num(leg.get("net_sharpe")), _num(leg.get("profit_factor"))]
+        )
+    ov = r.get("overall", {})
+    rows.append(
+        [
+            "overall (full period)",
+            ov.get("n_days"),
+            _num(ov.get("net_sharpe")),
+            _num(ov.get("profit_factor")),
+        ]
+    )
+    return _md(["regime bucket", "n days", "net Sharpe", "PF"], rows)
+
+
+def _dsr(js) -> str:
+    d = load(js)["dsr"]
+    rows = [
+        [
+            k,
+            (
+                _num(d.get(k), 4)
+                if k in ("sr_per_obs", "dsr")
+                else (_num(d.get(k)) if k in ("skew", "kurtosis") else d.get(k))
+            ),
+        ]
+        for k in ("N", "sr_per_obs", "skew", "kurtosis", "T", "dsr")
+    ]
+    return _md(["DSR input", "value"], rows)
+
+
+_tbl("pairs_folds")(
+    lambda: _folds(
+        "pairs_walkforward.json",
+        ["z_entry", "z_exit", "z_stop"],
+        [
+            ("net Sharpe", "sharpe", "num"),
+            ("net ret", "total_return", "ret"),
+            ("maxDD", "max_drawdown", "dd"),
+            ("beta", "beta", "num"),
+        ],
+        oos="oos_summary",
+    )
+)
+_tbl("statarb_checks")(lambda: _checks("statarb_walkforward.json"))
+_tbl("statarb_folds")(
+    lambda: _folds(
+        "statarb_walkforward.json",
+        ["lookback", "n_factors", "s_open", "s_close"],
+        [
+            ("net Sharpe", "net_sharpe", "num"),
+            ("gross Sharpe", "gross_sharpe", "num"),
+            ("net ret", "net_return", "ret"),
+            ("maxDD", "max_drawdown", "dd"),
+        ],
+    )
+)
+
+
+@_tbl("pairs_summary")
+def _pairs_summary():
+    s = load("pairs_walkforward.json")["stitched_summary"]
+    rows = [
+        ["net Sharpe", _num(s["sharpe"])],
+        ["net return", _ret(s["total_return"])],
+        ["profit factor", _num(s.get("profit_factor"))],
+        ["max drawdown", _dd(s["max_drawdown"])],
+        ["aligned beta", _num(s["beta"], 4)],
+        ["round trips", s["n_round_trips"]],
+    ]
+    return _md(["stitched-OOS metric", "value"], rows)
+
+
+_tbl("peadlong_verdict")(lambda: _checks("pead_long_walkforward_hedged.json", "verdict"))
+_tbl("peadlong_hedged_verdict")(
+    lambda: _checks("pead_long_walkforward_hedged.json", "hedged_verdict")
+)
+_tbl("peadlong_folds")(
+    lambda: _folds(
+        "pead_long_walkforward_hedged.json",
+        ["hold_days", "surprise_threshold"],
+        [
+            ("net Sharpe", "net_sharpe", "num"),
+            ("net ret", "net_return", "ret"),
+            ("maxDD", "max_drawdown", "dd"),
+            ("n trades", "n_trades", "num"),
+        ],
+    )
+)
+
+
+@_tbl("peadlong_decomp")
+def _peadlong_decomp():
+    d = load("pead_long_walkforward_hedged.json")
+    dec, hs, ss = d["decomposition"], d["hedged_summary"], d["stitched_summary"]
+    rows = [
+        [
+            "combined (unhedged)",
+            _num(ss["net_sharpe"]),
+            _ret(ss["net_return"]),
+            _pp(ss["pct_positive_windows"]),
+            _num(ss.get("beta_aligned"), 3),
+        ],
+        [
+            "long-only",
+            _num(dec["long_only"]["net_sharpe"]),
+            _ret(dec["long_only"]["net_return"]),
+            "-",
+            "-",
+        ],
+        [
+            "short-only",
+            _num(dec["short_only"]["net_sharpe"]),
+            _ret(dec["short_only"]["net_return"]),
+            "-",
+            "-",
+        ],
+        [
+            "beta-1 SPY hedged",
+            _num(hs["net_sharpe"]),
+            _ret(hs["net_return"]),
+            _pp(hs["pct_positive_windows"]),
+            _num(hs["beta"], 3),
+        ],
+    ]
+    return _md(["book", "net Sharpe", "net return", "%pos", "aligned beta"], rows)
+
+
+@_tbl("peadshort_byhold")
+def _peadshort_byhold():
+    d = load("pead_short_walkforward.json")["by_hold"]
+    rows = []
+    for h in ("40", "60"):
+        so, dn = d[h]["short_only"], d[h]["dollar_neutral"]
+        mn, dnb = so["market_neutral"], dn["net_of_borrow"]
+        rows.append(
+            [
+                f"hold {h} short+SPY hedge (market-neutral)",
+                so.get("n_short_trades"),
+                _num(mn["net_sharpe"]),
+                _num(mn["profit_factor"]),
+                _dd(mn["max_drawdown"]),
+                _pp(mn["pct_positive_windows"]),
+                _ret(mn["net_return"]),
+                _num(mn["beta"], 3),
+            ]
+        )
+        rows.append(
+            [
+                f"hold {h} dollar-neutral (net borrow)",
+                dn.get("n_short_trades"),
+                _num(dnb["net_sharpe"]),
+                _num(dnb["profit_factor"]),
+                _dd(dnb["max_drawdown"]),
+                _pp(dnb["pct_positive_windows"]),
+                _ret(dnb["net_return"]),
+                _num(dnb["beta"], 3),
+            ]
+        )
+    return _md(
+        ["construction", "n short", "net Sharpe", "PF", "maxDD", "%pos", "net ret", "beta"], rows
+    )
+
+
+@_tbl("borrow_flat_sweep")
+def _borrow_flat_sweep():
+    lv = load("pead_short_borrow_stress.json")["diag1_flat_sweep"]["levels"]
+    rows = [
+        [
+            int(x["bps"]),
+            x["n_trades"],
+            _num(x["net_sharpe"]),
+            _num(x["profit_factor"]),
+            _pp(x["pct_positive_windows"]),
+            _ret(x["net_return"]),
+            "GO" if x["go"] else "no",
+        ]
+        for x in lv
+    ]
+    return _md(
+        ["borrow bps/yr", "n trades", "net Sharpe", "PF", "%pos", "net ret", "verdict"], rows
+    )
+
+
+@_tbl("borrow_htb")
+def _borrow_htb():
+    h = load("pead_short_borrow_stress.json")["diag3_htb"]
+    rows = []
+    for k, lab in (
+        ("full", "all short names"),
+        ("borrowable_moderate", "borrowable bottom-75%"),
+        ("excluded_extreme", "excluded top-25% (hard-to-borrow)"),
+    ):
+        r = h[k]
+        rows.append(
+            [
+                lab,
+                r["n_trades"],
+                _num(r["net_sharpe"]),
+                _num(r["profit_factor"]),
+                _ret(r["net_return"]),
+                "GO" if r["go"] else "no",
+            ]
+        )
+    frac = h.get("alpha_fraction_from_extreme")
+    return (
+        _md(
+            ["borrow tranche (at 50 bps)", "n trades", "net Sharpe", "PF", "net ret", "verdict"],
+            rows,
+        )
+        + f"\n\nAlpha fraction from the excluded HTB tranche: **{_ret(frac)}** of dollar P&L."
+    )
+
+
+@_tbl("borrow_tiered")
+def _borrow_tiered():
+    t = load("pead_short_borrow_stress.json")["diag2_tiered"]
+    s = t["summary"]
+    rows = [
+        ["difficulty-tiered cut points", ", ".join(_num(x, 3) for x in t["thresholds"])],
+        ["net Sharpe", _num(s["net_sharpe"])],
+        ["profit factor", _num(s["profit_factor"])],
+        ["net return", _ret(s["net_return"])],
+        ["verdict", "GO" if t.get("go") else "no"],
+    ]
+    return _md(["difficulty-tiered borrow diagnostic", "value"], rows)
+
+
+@_tbl("regime_robustness")
+def _regime_robustness():
+    d = load("pead_short_regime_robustness.json")
+    fam = d["families"]
+    order = [
+        ("calendar", "bear_2022"),
+        ("calendar", "bull_2023on"),
+        ("trend", "spy_above_200ma"),
+        ("trend", "spy_below_200ma"),
+        ("vol", "high_vol"),
+        ("vol", "low_vol"),
+        ("drawdown", "spy_drawdown"),
+        ("drawdown", "spy_normal"),
+    ]
+    rows = [
+        [
+            b,
+            fam[f][b]["n_days"],
+            _num(fam[f][b]["net_sharpe"]),
+            _num(fam[f][b]["profit_factor"]),
+            _ret(fam[f][b]["ann_return"]),
+        ]
+        for f, b in order
+    ]
+    ov = d["overall"]
+    rows.append(
+        [
+            "overall (full period)",
+            ov["n_days"],
+            _num(ov["net_sharpe"]),
+            _num(ov["profit_factor"]),
+            _ret(ov["ann_return"]),
+        ]
+    )
+    return _md(["regime bucket", "n days", "net Sharpe", "PF", "ann return"], rows)
+
+
+@_tbl("regime_filter")
+def _regime_filter():
+    d = load("pead_short_regime_filter.json")
+    u = d["unfiltered"]
+    rows = [
+        [
+            "unfiltered baseline",
+            "-",
+            _num(u["net_sharpe"]),
+            _num(u["profit_factor"]),
+            _ret(u["total_return"]),
+            "-",
+            "-",
+        ]
+    ]
+    for w in d["windows"]:
+        fl, act, mask = w["filtered"], w["activity"], w["standaside_spy_masked"]
+        rows.append(
+            [
+                f"filter MA-{w['ma_window']}",
+                _pp(act["frac_days_removed"] * 100),
+                _num(fl["net_sharpe"]),
+                _num(fl["profit_factor"]),
+                _ret(fl["total_return"]),
+                _num(w["active_days_sharpe"]),
+                _num(mask["net_sharpe"]),
+            ]
+        )
+    spy = d["spy_buyhold"]
+    rows.append(
+        [
+            "passive SPY buy-hold",
+            "-",
+            _num(spy["net_sharpe"]),
+            _num(spy["profit_factor"]),
+            _ret(spy["total_return"]),
+            "-",
+            "-",
+        ]
+    )
+    return _md(
+        [
+            "book",
+            "days removed",
+            "net Sharpe",
+            "PF",
+            "net ret",
+            "active-day Sharpe",
+            "mask-on-SPY Sharpe",
+        ],
+        rows,
+    )
+
+
+_tbl("bab_checks")(lambda: _checks("lowbeta_bab_walkforward.json"))
+_tbl("bab_folds")(
+    lambda: _folds(
+        "lowbeta_bab_walkforward.json",
+        ["beta_window", "n_buckets"],
+        [
+            ("net Sharpe", "net_sharpe", "num"),
+            ("net ret", "net_return", "ret"),
+            ("maxDD", "max_drawdown", "dd"),
+            ("aligned beta", "aligned_beta", "num"),
+        ],
+    )
+)
+_tbl("bab_stress")(lambda: _stress("lowbeta_bab_walkforward.json"))
+_tbl("bab_regime")(lambda: _regime_simple("lowbeta_bab_walkforward.json"))
+_tbl("bab_stability")(lambda: _stability("lowbeta_bab_walkforward.json"))
+_tbl("resmom_checks")(lambda: _checks("resmom_walkforward.json"))
+_tbl("resmom_folds")(
+    lambda: _folds(
+        "resmom_walkforward.json",
+        ["form_start_m", "form_end_m", "n_buckets"],
+        [
+            ("net Sharpe", "net_sharpe", "num"),
+            ("net ret", "net_return", "ret"),
+            ("maxDD", "max_drawdown", "dd"),
+            ("aligned beta", "aligned_beta", "num"),
+        ],
+    )
+)
+_tbl("resmom_stress")(lambda: _stress("resmom_walkforward.json"))
+_tbl("resmom_regime")(lambda: _regime_simple("resmom_walkforward.json"))
+_tbl("resmom_stability")(lambda: _stability("resmom_walkforward.json"))
+
+
+def _resmom_diag(js) -> str:
+    dg = load(js)["diagnostics"]
+    rm, ss = dg["raw_momentum_oos"], load(js)["stitched_summary"]
+    rows = [
+        [
+            "residual momentum (headline)",
+            _num(ss["net_sharpe"]),
+            _ret(ss["net_return"]),
+            _num(ss["aligned_beta"], 3),
+            _ret(ss.get("worst_oos_month_return")),
+        ],
+        [
+            "raw momentum (control)",
+            _num(rm["net_sharpe"]),
+            _ret(rm["net_return"]),
+            _num(rm["aligned_beta"], 3),
+            _ret(rm.get("worst_oos_month_return")),
+        ],
+    ]
+    return (
+        _md(["book", "net Sharpe", "net return", "aligned beta", "worst OOS month"], rows)
+        + f"\n\nRaw beats residual: **{dg['raw_beats_residual']}**; per-fold beta constant-sign: **{dg['beta_sign_constant']}**."
+    )
+
+
+_tbl("resmom_diag")(lambda: _resmom_diag("resmom_walkforward.json"))
+
+
+@_tbl("peadshort_repl")
+def _peadshort_repl():
+    rows = []
+    for lab, js in (
+        ("primary 2015-2021", "pead_short_primary_2015_2021.json"),
+        ("secondary 2015-2026", "pead_short_secondary_2015_2026.json"),
+    ):
+        d = load(js)
+        for h in ("40", "60"):
+            mn = d["by_hold"][h]["short_only"]["market_neutral"]
+            rows.append(
+                [
+                    f"{lab} hold {h}",
+                    _num(mn["net_sharpe"]),
+                    _num(mn["profit_factor"]),
+                    _pp(mn["pct_positive_windows"]),
+                    _dd(mn["max_drawdown"]),
+                    _num(mn["beta"], 3),
+                ]
+            )
+    return _md(
+        ["window / hold (market-neutral)", "net Sharpe", "PF", "%pos", "maxDD", "beta"], rows
+    )
+
+
+def _regime_standalone(js) -> str:
+    r = load(js)
+    awg = r["all_weather_gate"]
+    rows = [
+        [
+            "SPY<200dMA (all-weather gate)",
+            awg.get("spy_below_200ma_n_days"),
+            _num(awg.get("spy_below_200ma_net_sharpe")),
+        ]
+    ]
+    for nm, leg in r.get("calendar_legs", {}).items():
+        rows.append([f"leg {nm}", leg.get("n_days"), _num(leg.get("net_sharpe"))])
+    return _md(["regime bucket", "n days", "net Sharpe"], rows)
+
+
+_tbl("peadshort_repl_regime")(lambda: _regime_standalone("regime_buckets_pead_short_primary.json"))
+_tbl("resmom_repl_checks")(lambda: _checks("resmom_primary_2015_2021.json"))
+_tbl("resmom_repl_folds")(
+    lambda: _folds(
+        "resmom_primary_2015_2021.json",
+        ["form_start_m", "form_end_m", "n_buckets"],
+        [
+            ("net Sharpe", "net_sharpe", "num"),
+            ("net ret", "net_return", "ret"),
+            ("maxDD", "max_drawdown", "dd"),
+            ("aligned beta", "aligned_beta", "num"),
+        ],
+    )
+)
+_tbl("resmom_repl_diag")(lambda: _resmom_diag("resmom_primary_2015_2021.json"))
+
+
+@_tbl("survivorship_arms")
+def _survivorship_arms():
+    rows = []
+    for arm, js in (
+        ("S (delisted incl.)", "pit_pead_short_S_primary.json"),
+        ("B (survivor-only)", "pit_pead_short_B_primary.json"),
+    ):
+        d = load(js)
+        for h in ("40", "60"):
+            mn = d["by_hold"][h]["market_neutral"]
+            rows.append(
+                [
+                    f"Arm {arm} hold {h}",
+                    d["by_hold"][h]["n_short_trades"],
+                    _num(mn["net_sharpe"], 3),
+                    _num(mn["profit_factor"]),
+                    _dd(mn["max_drawdown"]),
+                    _num(mn["beta"], 3),
+                    "GO" if d["by_hold"][h]["verdict_go"] else "no",
+                ]
+            )
+    return _md(
+        ["arm / hold (market-neutral)", "n short", "net Sharpe", "PF", "maxDD", "beta", "verdict"],
+        rows,
+    )
+
+
+@_tbl("survivorship_delisted")
+def _survivorship_delisted():
+    rows = []
+    for arm, js in (("S", "pit_pead_short_S_primary.json"), ("B", "pit_pead_short_B_primary.json")):
+        s = load(js)["survivorship_hold40"]
+        rows.append(
+            [
+                f"Arm {arm}",
+                s["n_short_trips"],
+                s["n_short_trips_on_delisted"],
+                _ret(s["delisted_pnl_fraction"]),
+            ]
+        )
+    return _md(
+        ["arm (hold 40)", "n short trips", "on delisted names", "delisted % of short P&L"], rows
+    )
+
+
+_tbl("lowvol_checks")(lambda: _checks("lowvol_wf.json"))
+_tbl("lowvol_folds")(
+    lambda: _folds(
+        "lowvol_wf.json",
+        ["vol_window", "n_buckets"],
+        [
+            ("net Sharpe", "net_sharpe", "num"),
+            ("net ret", "net_return", "ret"),
+            ("maxDD", "max_drawdown", "dd"),
+            ("aligned beta", "aligned_beta", "num"),
+        ],
+    )
+)
+_tbl("lowvol_stress")(lambda: _stress("lowvol_wf.json"))
+_tbl("lowvol_regime")(lambda: _regime_rich("lowvol_wf.json"))
+_tbl("lowvol_stability")(lambda: _stability("lowvol_wf.json"))
+_tbl("lowvol_dsr")(lambda: _dsr("lowvol_wf.json"))
+
+
+@_tbl("lowvol_diag")
+def _lowvol_diag():
+    dg = load("lowvol_wf.json")["diagnostics"]
+    rows = [
+        ["headline total-vol sort", _num(dg["headline_net_sharpe"]), "-"],
+        [
+            "(a) idiosyncratic-vol sort",
+            _num(dg["idio_vol_sort"]["net_sharpe"]),
+            _num(dg["idio_vol_sort"]["aligned_beta"], 3),
+        ],
+        [
+            "(b) no sector-neutrality",
+            _num(dg["no_sector_neutral"]["net_sharpe"]),
+            _num(dg["no_sector_neutral"]["aligned_beta"], 3),
+        ],
+        [
+            "(c) beta-scaled (sec.8 recipe)",
+            _num(dg["beta_scaled_section8"]["net_sharpe"]),
+            _num(dg["beta_scaled_section8"]["aligned_beta"], 3),
+        ],
+    ]
+    return (
+        _md(["diagnostic (reported, never selected)", "net Sharpe", "aligned beta"], rows)
+        + f"\n\nPer-fold aligned beta constant-sign (section-8 leak signature): **{dg['beta_sign_constant']}**."
+    )
+
+
+_tbl("peadmc_checks")(lambda: _checks("peadmc_wf.json"))
+_tbl("peadmc_stress")(lambda: _stress("peadmc_wf.json"))
+_tbl("peadmc_regime")(lambda: _regime_rich("peadmc_wf.json"))
+_tbl("peadmc_stability")(lambda: _stability("peadmc_wf.json"))
+_tbl("peadmc_dsr")(lambda: _dsr("peadmc_wf.json"))
+
+
+@_tbl("peadmc_folds")
+def _peadmc_folds():
+    d = load("peadmc_wf.json")
+    rows = []
+    for f in d["folds"]:
+        fd, o, bp = f["fold"], f["oos"], f["best_params"]
+        rows.append(
+            [
+                fd["index"],
+                f"{fd['oos_start']}..{fd['oos_end']}",
+                f"h{bp['hold']}/t{bp['threshold']}",
+                _num(f.get("is_metric")),
+                _num(o.get("long_net_sharpe")),
+                o.get("n_long"),
+                o.get("n_short"),
+                _pp(o.get("pct_capped")),
+            ]
+        )
+    return _md(
+        ["#", "OOS window", "params", "IS", "OOS long Sharpe", "n long", "n short", "%capped"], rows
+    )
+
+
+@_tbl("peadmc_gross_net")
+def _peadmc_gross_net():
+    d = load("peadmc_wf.json")
+    ss, gs, st = d["stitched_summary"], d["gross_summary"], d["stress"]["cost_2x"]
+    rows = [
+        [
+            "GROSS of cost",
+            _num(gs["gross_sharpe"]),
+            _ret(gs["gross_return"]),
+            _dd(gs["gross_max_drawdown"]),
+        ],
+        [
+            "NET of ADV cost",
+            _num(ss["net_sharpe"]),
+            _ret(ss["net_return"]),
+            _dd(ss["max_drawdown"]),
+        ],
+        [
+            "gross-to-net gap",
+            _num(gs["gross_to_net_sharpe_gap"]),
+            _ret(gs["gross_to_net_return_gap"]),
+            "-",
+        ],
+        [
+            "2x-cost stress (net)",
+            _num(st["net_sharpe"]),
+            _ret(st["net_return"]),
+            _dd(st["max_drawdown"]),
+        ],
+    ]
+    return _md(["curve", "Sharpe", "return", "maxDD"], rows)
+
+
+@_tbl("peadmc_secondaries")
+def _peadmc_secondaries():
+    sec = load("peadmc_wf.json")["secondaries"]
+    rows = [
+        [
+            k.replace("_", "-"),
+            _num(v["net_sharpe"]),
+            _ret(v["net_return"]),
+            _dd(v["max_drawdown"]),
+            _num(v["aligned_beta"], 3),
+        ]
+        for k, v in sec.items()
+    ]
+    return _md(
+        ["secondary construction (reported only)", "net Sharpe", "net return", "maxDD", "beta"],
+        rows,
+    )
+
+
+@_tbl("peadmc_participation")
+def _peadmc_participation():
+    p = load("peadmc_wf.json")["participation"]
+    rows = [
+        ["fills opened", p["n_opened"]],
+        ["fills capped by ADV", p["n_capped"]],
+        ["% capped", _pp(p["pct_capped"], 3)],
+        ["skipped (no ADV$)", p["n_skipped_no_adv"]],
+        ["avg participation", _num(p["avg_participation"], 5)],
+        ["max participation", _num(p["max_participation"], 3)],
+        ["participation cap", _pp(p["cap"] * 100)],
+    ]
+    return _md(["ADV participation stat", "value"], rows)
+
+
+@_tbl("peadmc_coverage")
+def _peadmc_coverage():
+    cov = load("peadmc_wf.json")["coverage"]
+    rows = [
+        [y, cov[y]["n_events"], cov[y]["name_quarters"], _num(cov[y]["events_per_name_quarter"], 3)]
+        for y in sorted(cov)
+    ]
+    return _md(["year", "n events", "listed name-quarters", "events / name-quarter"], rows)
+
+
+@_tbl("data_universe_tiers")
+def _data_universe_tiers():
+    q = load("universe_manifest.json")["quarters"]
+    by = {}
+    for it in q:
+        y = it["quarter_end"][:4]
+        d = by.setdefault(y, {"t1": [], "t2": [], "t3": [], "del": []})
+        c = it["counts_per_tier"]
+        d["t1"].append(c["tier1"])
+        d["t2"].append(c["tier2"])
+        d["t3"].append(c["tier3"])
+        d["del"].append(it["n_delisted_included"])
+    avg = lambda a: round(sum(a) / len(a))  # noqa: E731
+    rows = [
+        [y, avg(by[y]["t1"]), avg(by[y]["t2"]), avg(by[y]["t3"]), avg(by[y]["del"])]
+        for y in sorted(by)
+    ]
+    return _md(["year", "tier1 (avg/qtr)", "tier2", "tier3", "delisted incl."], rows)
+
+
+def _earn(js) -> str:
+    py = load(js)["per_year"]
+    rows = [
+        [
+            y,
+            py[y]["n_events"],
+            _pp(py[y]["pct_actual_and_estimate"]),
+            _pp(py[y]["pct_with_report_date"]),
+            _pp(py[y]["pct_with_timing"]),
+        ]
+        for y in sorted(py)
+    ]
+    return _md(["year", "n events", "% actual+estimate", "% report_date", "% timing"], rows)
+
+
+_tbl("data_earnings_largecap")(lambda: _earn("eodhd_earnings_depth_audit.json"))
+_tbl("data_earnings_tier23")(lambda: _earn("eodhd_earnings_tier23_audit.json"))
+
+
+@_tbl("data_trust_gate")
+def _data_trust_gate():
+    s = load("eodhd_vs_polygon_validation_splitonly.json")["summary"]
+    rows = [
+        ["names compared", s["n_names"]],
+        ["flagged", s["n_flagged"]],
+        ["flagged names", ", ".join(s["flagged_names"])],
+        ["validation", s["validation"]],
+        ["max rel diff", _num(s["bars"]["max_rel_diff"], 4)],
+        ["frac > 10 bps", _num(s["bars"]["frac_gt_10bps"], 3)],
+    ]
+    return _md(["EODHD vs Polygon (split-only) check", "value"], rows)
+
+
+@_tbl("data_probe")
+def _data_probe():
+    d = load("polygon_history_probe.json")
+    rows = [
+        [t["ticker"], t["earliest_confirmed_bar"], t["plan_denied_through_year"]]
+        for t in d["tickers"]
+    ]
+    rows.append(["**registered window start**", d["registered_window_start"], "-"])
+    return _md(["probe ticker", "earliest confirmed bar", "plan denied through"], rows)
+
+
+@_tbl("method_adv_constants")
+def _method_adv_constants():
+    import sys as _s
+
+    _s.path.insert(0, ROOT)
+    import peadmc.params as p
+
+    rows = [
+        [
+            "half-spread tier1 / tier2 / tier3 (bps)",
+            f"{p.HALF_SPREAD_BPS[1]} / {p.HALF_SPREAD_BPS[2]} / {p.HALF_SPREAD_BPS[3]}",
+        ],
+        ["impact coefficient k (bps)", p.IMPACT_K_BPS],
+        ["participation cap (of ADV$)", _pp(p.ADV_PARTICIPATION_CAP * 100)],
+        ["ADV window (trading days)", p.ADV_WINDOW_DAYS],
+        [
+            "stress multipliers (spread / impact)",
+            f"{p.SPREAD_STRESS_MULT}x / {p.IMPACT_STRESS_MULT}x",
+        ],
+        ["gross cap (x capital)", p.MAX_GROSS_EXPOSURE],
+        ["per-name notional (of capital)", _pp(p.NOTIONAL_PCT * 100)],
+    ]
+    return _md(["ADV cost-model constant (peadmc/params.py)", "value"], rows)
+
+
+@_tbl("method_fold_geometry")
+def _method_fold_geometry():
+    rows = []
+    for lab, js in (
+        ("closed-universe (stat-arb)", "statarb_walkforward.json"),
+        ("PIT (C1 low-vol)", "lowvol_wf.json"),
+        ("PIT (C2 PEAD)", "peadmc_wf.json"),
+    ):
+        d = load(js)
+        rows.append(
+            [
+                lab,
+                d.get("train_days"),
+                d.get("embargo_days", 0),
+                d.get("test_days"),
+                d.get("step_days"),
+            ]
+        )
+    return _md(["phase", "train", "embargo", "test", "step (days)"], rows)
+
+
+_tbl("method_dsr_inputs")(
+    lambda: _md(
+        ["hypothesis", "N", "Sharpe/obs", "skew", "kurtosis", "T", "DSR"],
+        [
+            [
+                lab,
+                load(js)["dsr"].get("N"),
+                _num(load(js)["dsr"].get("sr_per_obs"), 4),
+                _num(load(js)["dsr"].get("skew")),
+                _num(load(js)["dsr"].get("kurtosis")),
+                load(js)["dsr"].get("T"),
+                _num(load(js)["dsr"].get("dsr"), 3),
+            ]
+            for lab, js in (("C1 low-vol", "lowvol_wf.json"), ("C2 PEAD", "peadmc_wf.json"))
+        ],
+    )
+)
+
+
+@_tbl("appendix_ledger")
+def _appendix_ledger():
+    e = load("test_ledger.json")["entries"]
+    rows = [
+        [
+            x.get("section"),
+            x.get("name", "")[:44],
+            "yes" if x.get("counts_as_family_test") else "sub",
+            (x.get("verdict", "") or "")[:52],
+        ]
+        for x in e
+    ]
+    return _md(["section", "family", "counts?", "verdict (ledger)"], rows)
+
+
+def inject_tables() -> None:
+    with open(REPORT) as f:
+        txt = f.read()
+    used: set = set()
+    missing: set = set()
+
+    def repl(m):
+        name = m.group(1)
+        used.add(name)
+        gen = TABLES.get(name)
+        if not gen:
+            missing.add(name)
+            return f"<!-- table:{name}:begin -->\n<!-- NO GENERATOR: {name} -->\n<!-- table:{name}:end -->"
+        return f"<!-- table:{name}:begin -->\n{gen()}\n<!-- table:{name}:end -->"
+
+    txt2 = re.sub(
+        r"<!-- table:([A-Za-z0-9_]+):begin -->.*?<!-- table:\1:end -->", repl, txt, flags=re.S
+    )
+    with open(REPORT, "w") as f:
+        f.write(txt2)
+    print(f"injected {len(used)} table(s) into {REPORT}")
+    if missing:
+        print("  MISSING generators:", sorted(missing))
+    unused = sorted(set(TABLES) - used)
+    if unused:
+        print("  registered but unused:", unused)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--showcase", action="store_true", help="build the 3D showcase gallery")
     ap.add_argument(
-        "--showcase",
+        "--tables",
         action="store_true",
-        help="build the 3D showcase gallery instead of 2D figures",
+        help="inject JSON-derived tables into docs/PROJECT_REPORT.md",
     )
     args = ap.parse_args()
     if args.showcase:
         build_showcase()
+    elif args.tables:
+        inject_tables()
     else:
         build_2d()
 
