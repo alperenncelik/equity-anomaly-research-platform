@@ -1,0 +1,3 @@
+F2. Each cell is a pre-registered bar's committed pass/fail (verdict.checks[].passed). n/a = the bar is not in that family's registered set (only H2 carries the worst-month crash tripwire). Every family fails at least four bars.
+
+Source JSON: lowbeta_bab_walkforward.json, resmom_walkforward.json, lowvol_wf.json, peadmc_wf.json

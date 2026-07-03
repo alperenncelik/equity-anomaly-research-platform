@@ -1,0 +1,3 @@
+F6. PIT tier1 PEAD-short, primary 2015-2021: Arm S (delisted included, survivorship-free) vs Arm B (survivor-only control). The survivorship delta is immaterial (dS -0.068) and its sign is opposite the hypothesis -- the delisted losers add gross P&L but more tail risk (larger maxDD). Both NO-GO (section 12).
+
+Source JSON: pit_pead_short_S_primary.json, pit_pead_short_B_primary.json

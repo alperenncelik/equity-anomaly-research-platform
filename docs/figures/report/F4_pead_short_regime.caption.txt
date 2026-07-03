@@ -1,0 +1,3 @@
+F4. The market-neutral short-PEAD book: the pre-registered WF-OOS (which begins 2022-12, excluding the 2022 bear) is a GO at net Sharpe 1.32, but the SECTION-6 in-sample regime buckets show it loses in the 2022 bear (-1.58) and below SPY's 200dMA (-0.58) -- bull-conditional, not all-weather. Bear/trend values are in-sample (WF-OOS cannot cover 2022).
+
+Source JSON: pead_short_walkforward.json, pead_short_regime_robustness.json
