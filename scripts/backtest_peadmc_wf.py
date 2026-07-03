@@ -20,6 +20,7 @@ import json
 import os
 import statistics
 import sys
+from datetime import date as _date
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -151,6 +152,42 @@ def main() -> None:
     events = [e for e in events_all if membership.is_member(e.ticker, str(e.report_date)[:10])]
     print(
         f"earnings: {fstats} | events {len(events_all)} -> PIT-gated {len(events)}", file=sys.stderr
+    )
+
+    # FROZEN VALIDATION LAYER (875f26b) applied to the EVENT universe: the event engine marks
+    # per-event via get_closes_asof, so it bypasses build_panel -- validate each traded name's
+    # total-return series against its raw close (the same cross-consistency rule) and EXCLUDE
+    # corrupt-price names' events (a total-return adjusted_close underflowing to ~0.001 would
+    # otherwise buy ~1e6 shares and blow up the additive $ book). Persisted for the record.
+    import numpy as np  # noqa: E402
+
+    from statarb.panel_validation import validate_columns  # noqa: E402
+
+    end_d = _date.fromisoformat(str(args.end)[:10])
+    excluded_names: set = set()
+    ev_names = sorted({e.ticker for e in events})
+    for k, tk in enumerate(ev_names):
+        try:
+            bars = md.get_bars_asof(tk, end_d, 3200)
+        except Exception:
+            bars = []
+        if len(bars) < 2:
+            continue
+        adj = np.array([[b.get("adj_close")] for b in bars], dtype=float)
+        raw = np.array([[b.get("close")] for b in bars], dtype=float)
+        _, excl, _ = validate_columns(adj, [tk], raw)
+        if excl:
+            excluded_names.add(tk)
+        if (k + 1) % 1500 == 0:
+            print(
+                f"  validation {k + 1}/{len(ev_names)} ({len(excluded_names)} excluded)",
+                file=sys.stderr,
+            )
+    events = [e for e in events if e.ticker not in excluded_names]
+    json.dump(sorted(excluded_names), open("results/peadmc_excluded_names.json", "w"), indent=0)
+    print(
+        f"validation layer: EXCLUDED {len(excluded_names)} corrupt-price names -> events {len(events)}",
+        file=sys.stderr,
     )
 
     # precompute per-event tier + ADV$ (trailing-21d median dollar volume; no look-ahead).
