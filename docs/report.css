@@ -1,0 +1,106 @@
+/* report.css -- print stylesheet for docs/PROJECT_REPORT.md via headless Chrome.
+   Readable serif body; compact tables (smaller for wide ones); hard pagination rules so no
+   table, figure, code block or caption is split across a page boundary. */
+
+@page {
+  size: Letter;
+  margin: 16mm 15mm 16mm 15mm;
+}
+
+html {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+body {
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  font-size: 11pt;
+  line-height: 1.42;
+  color: #1a1a1a;
+  max-width: 100%;
+  margin: 0;
+}
+
+h1 { font-size: 20pt; line-height: 1.15; margin: 0 0 0.4em; }
+h2 { font-size: 15pt; line-height: 1.2; margin: 1.3em 0 0.4em; border-bottom: 1px solid #ccc; padding-bottom: 2px; }
+h3 { font-size: 12.5pt; line-height: 1.2; margin: 1.0em 0 0.3em; }
+p  { margin: 0.5em 0; }
+ul, ol { margin: 0.4em 0 0.4em 1.4em; }
+li { margin: 0.15em 0; }
+
+a { color: #1a4a7a; text-decoration: none; }
+strong { color: #111; }
+hr { border: none; border-top: 1px solid #ddd; margin: 1.1em 0; }
+
+blockquote {
+  color: #444;
+  border-left: 3px solid #ccc;
+  margin: 0.6em 0;
+  padding: 0.1em 0 0.1em 12px;
+  font-size: 10pt;
+}
+
+/* images / figure captions (pandoc emits <p><img></p> then a following <p><em>caption</em></p>) */
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0.5em auto 0.2em;
+}
+
+/* tables: default 9.5pt; the render script tags >6-column tables as .wide (8pt) */
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 9.5pt;
+  margin: 0.5em 0;
+}
+th, td {
+  border: 1px solid #bbb;
+  padding: 3px 6px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+thead th { background: #eee; }
+tbody tr:nth-child(even) { background: #f7f7f7; }
+table.wide { font-size: 8pt; }
+table.wide th, table.wide td { padding: 2px 4px; }
+
+/* code / reproduce blocks: wrap long lines so they never overflow the page width */
+pre {
+  background: #f5f5f5;
+  border: 1px solid #e2e2e2;
+  border-radius: 3px;
+  padding: 8px 10px;
+  font-size: 8.5pt;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+code { font-size: 9pt; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+pre code { font-size: inherit; }
+
+/* ===================== PAGINATION (hard requirement) ===================== */
+/* nothing may split across a page boundary */
+table, figure, img, pre, blockquote, .caption {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+tr, th, td { break-inside: avoid; page-break-inside: avoid; }
+h1, h2, h3 { break-after: avoid; page-break-after: avoid; }
+figure + em, img + em { break-before: avoid; page-break-before: avoid; }
+/* pandoc plain-image output: keep the image paragraph and its caption paragraph together */
+p:has(> img) {
+  break-inside: avoid;
+  break-after: avoid;
+  page-break-inside: avoid;
+  page-break-after: avoid;
+}
+p:has(> img) + p {
+  break-before: avoid;
+  break-inside: avoid;
+  page-break-before: avoid;
+}
