@@ -51,9 +51,13 @@ the smaller-cap books.
   15% - **aligned** point-in-time |beta| vs SPY < 0.15.
 - **DSR (anti-p-hacking, `results/test_ledger.json`, `dsr-rule.md`):** every verdict reports
   the Deflated Sharpe Ratio against the ledger's trial count AT REGISTRATION; **a GO
-  additionally requires DSR >= 0.95.** The ledger stands at 9; registering C1 makes N=10, and
-  each further registration increments (C2 -> 11, C3 -> 12). The ledger increments at
-  registration, not at result time.
+  additionally requires DSR >= 0.95.** The ledger stands at 9; registering C1 makes N=10, and a
+  subsequent C2 registration makes N=11. (C3 is rejected and never registers.) The ledger
+  increments at registration, not at result time.
+- **No strictly-unseen window remains for daily-close data.** 2022-2026 was seen by the
+  originals (sections 1-9), 2015-2021 by the replications (sections 10-12); any 2015-2026 test
+  reuses closes the program has already looked at. That reuse is PRICED by the DSR ledger's
+  trial count -- which is exactly why DSR gating is MANDATORY here, not optional.
 - **Regime gates DEFINED PER WINDOW.** For the primary 2015-2026 window: the all-weather label
   requires **SPY-below-200dMA-days net Sharpe >= 0**; the calendar legs **Q4-2018
   (2018-10-01..2018-12-24)**, **2020 crash (2020-02-19..2020-03-23, LOW-N -- reported, never a
@@ -120,10 +124,11 @@ looking at an explicitly defensive sort; it is not support for this specific sig
 
 **3. Exact signal (available data only).** On rebalance date d (point-in-time, total-return
 closes): for each PIT-member name, `vol_i` = annualized std-dev of trailing daily returns over
-the vol window. Primary sort = **total realized volatility**; a pre-declared diagnostic sort =
-**idiosyncratic** vol (std-dev of residuals from the same SPY + ex-self sector regression used
-in `resmom/`). Sector = EODHD snapshot (disclosed non-PIT caveat; `sector=None` excluded). No
-other data.
+the vol window. Primary sort = **total realized volatility -- the ONLY sort in the grid.** The
+**idiosyncratic**-vol variant (std-dev of residuals from the same SPY + ex-self sector
+regression used in `resmom/`) is a REPORTED-ONLY diagnostic, run once at the chosen combo and
+never selected on. Sector = EODHD snapshot (disclosed non-PIT caveat; `sector=None` excluded).
+No other data.
 
 **4. Portfolio construction.** Within each sector, rank by `vol`; **long bottom quintile (low
 vol) / short top quintile (high vol)**, equal-weighted within legs, per-name cap 1%,
@@ -135,9 +140,9 @@ the section-8 leak is avoided by the dollar-neutral choice.
 
 **5. Validation plan.** Additive `lowvol/` package reusing `resmom/`'s panel + fold machinery
 (residual math already exists for the idio-vol diagnostic). Total-return primary, split_only
-secondary. Walk-forward 252/5/126/126. Grid (fixed, 8 combos): vol window {63, 252} x leg width
-{quintile, tercile} x sort {total, idiosyncratic}. Regime gate per the 2015-2026 window (above).
-DSR at N=10.
+secondary. Walk-forward 252/5/126/126. Grid (fixed, **4 combos**): vol window {63, 252} x leg
+width {quintile, tercile} -- total-vol sort only; the idiosyncratic-vol book is a reported-only
+diagnostic OUTSIDE the grid. Regime gate per the 2015-2026 window (above). DSR at N=10.
 
 **6. Pre-registered success criteria.** Common gates verbatim + DSR >= 0.95 (N=10) for a GO +
 the all-weather regime gate (SPY-below-200dMA net Sharpe >= 0). Turnover check: net Sharpe must
@@ -180,11 +185,11 @@ the first test the platform can even pose honestly, now that volume data exists.
 post-announcement close (`peadbt/events.entry_index` semantics: BeforeMarket -> report-date
 close, AfterMarket -> next), held the drift horizon. Total-return closes.
 
-**4. Portfolio construction (three variants, all pre-declared; the headline is the one that
-best survives costs, chosen by the pre-registered net-Sharpe bar, NOT cherry-picked).**
-(i) hedged-long (long positive-surprise + beta-1 SPY short -- the honest deployable form, no
-borrow on the alpha leg); (ii) dollar-neutral long/short; (iii) market-neutral short + SPY
-hedge (section-4 form). Sizing: `notional_pct 0.01` capped by the **ADV participation cap**
+**4. Portfolio construction. The HEADLINE construction is fixed NOW: hedged-long** (long
+positive-surprise + a beta-1 SPY short -- the honest deployable form, no borrow on the alpha
+leg). Two PRE-DECLARED SECONDARIES are reported but can NEVER be the headline: (ii)
+dollar-neutral long/short; (iii) market-neutral short + SPY hedge (section-4 form). Sizing:
+`notional_pct 0.01` capped by the **ADV participation cap**
 (p_max 10% of trailing-21d ADV) -- a thin tier3 name simply cannot hold the full weight, and
 the capped capacity is disclosed. Costs per the ADV model above. **Borrow reality disclosed:**
 tier2/3 shorts are frequently hard-to-borrow; the short and dollar-neutral variants are
@@ -193,10 +198,19 @@ hedged-long is the variant that can earn a clean GO.
 
 **5. Validation plan.** Additive `peadmc/` reusing `peadbt/` almost unchanged (event loop +
 the new PIT gate + the ADV cost model). Walk-forward 252/5/126/126, entry-date fold
-attribution. Grid (fixed, 8 combos): hold {40, 60} x surprise threshold {0, 0.05} x construction
-{hedged-long, dollar-neutral}. Regime gate per window. DSR at N=11. Pre-declared diagnostic
+attribution. Grid (fixed, **4 combos**): hold {40, 60} x threshold {0, 0.05} -- construction is
+FIXED to the hedged-long headline and LEAVES the grid; the two secondaries are reported outside
+it. Regime gate per window. DSR at N=11. Pre-declared diagnostic
 (reported, never selected on): the **gross-of-cost** curve alongside the net -- the size of the
 gross-to-net gap IS the finding.
+
+**Registration prerequisite (fixed NOW).** Before C2 can register, the earnings-depth audit
+(`results/eodhd_earnings_depth_audit.json`, currently large-cap only) is EXTENDED to a tier2/3
+sample (~100 names, 2015-2026): per-year `pct` non-null actual+estimate, report_date, and
+timing. **Coverage floor, fixed now:** any year with < 70% actual+estimate coverage in that
+sample is TRIMMED from C2's window AT REGISTRATION (not after seeing results). This bounds the
+tier2/3 data-integrity drag before a single backtest, and the trimmed window is what the DSR
+and the bars are evaluated on.
 
 **6. Pre-registered success criteria.** Common gates verbatim, **evaluated NET of the ADV cost
 model**, + DSR >= 0.95 (N=11) + survival of the 2x-spread/2x-impact stress column. A variant
@@ -283,7 +297,7 @@ NO-GO before the run.
 | Literature support | **5** -- 20+ yrs, within-industry variant published | **5** -- Ball-Brown to Chordia, foundational | 4 -- solid, but net capturability contested by its own authors |
 | Data availability | **5** -- total-return closes only | 3 -- earnings + volume, but tier2/3 earnings coverage thin | 3 -- closes + volume, tier3 data quality shaky |
 | Implementation complexity | 4 -- reuse resmom panel; simple sort | 3 -- PIT gate + ADV cost model + wide earnings fetch | 3 -- weekly rebalance + ADV model + residual panel |
-| Overfitting risk | 4 -- parameter-light, 8-combo grid | 4 -- fixed SUE signal, few knobs | **2** -- weekly, tier3, largest cost/turnover surface |
+| Overfitting risk | 4 -- parameter-light, 4-combo grid | 4 -- fixed SUE signal, 4-combo grid | **2** -- weekly, tier3, largest cost/turnover surface |
 | P(survives honest walk-forward) | 3 -- likely short-beta-in-disguise -> beta-gate NO-GO | 2 -- likely net NO-GO on costs (that IS the test) | **1** -- near-certain death on costs by construction |
 | **Total** | **25** | 21 | 16 |
 
