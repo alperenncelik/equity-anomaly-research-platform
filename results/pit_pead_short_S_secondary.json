@@ -1,0 +1,327 @@
+{
+ "arm": "S",
+ "window": "secondary",
+ "start": "2015-01-01",
+ "end": "2026-06-30",
+ "n_candidate_names": 1171,
+ "n_events_gated": 19886,
+ "n_events_pre_gate": 36820,
+ "by_hold": {
+  "40": {
+   "market_neutral": {
+    "net_sharpe": 0.21780156720334087,
+    "sortino": 0.3688055703767258,
+    "net_return": 0.28081486949150003,
+    "max_drawdown": 0.29753996716535747,
+    "profit_factor": 1.0792601395242518,
+    "pct_positive_windows": 61.904761904761905,
+    "n_oos_days": 2692,
+    "final_equity": 128081.48694915001,
+    "beta": 0.02864493121495142
+   },
+   "verdict_go": false,
+   "n_short_trades": 3688
+  },
+  "60": {
+   "market_neutral": {
+    "net_sharpe": 0.28439424855558354,
+    "sortino": 0.4672678078652877,
+    "net_return": 0.4222358613130701,
+    "max_drawdown": 0.2745728345340541,
+    "profit_factor": 1.0883217767239703,
+    "pct_positive_windows": 71.42857142857143,
+    "n_oos_days": 2712,
+    "final_equity": 142223.586131307,
+    "beta": 0.030572582786716793
+   },
+   "verdict_go": false,
+   "n_short_trades": 3688
+  }
+ },
+ "regime_hold40": {
+  "n_return_days": 2691,
+  "date_span": [
+   "2015-12-21",
+   "2026-04-13"
+  ],
+  "overall": {
+   "n_days": 2691,
+   "mean_daily": 0.00014483777667769306,
+   "ann_return": 0.03649911972277865,
+   "net_sharpe": 0.21780156720334087,
+   "profit_factor": 1.1202977937916367,
+   "max_drawdown": 0.29753996716535747,
+   "pct_positive_months": 0.528,
+   "n_months": 125,
+   "verdict": {
+    "checks": [
+     {
+      "name": "OOS net Sharpe",
+      "actual": 0.21780156720334087,
+      "direction": ">",
+      "threshold": 0.3,
+      "passed": false
+     },
+     {
+      "name": "OOS profit factor",
+      "actual": 1.1202977937916367,
+      "direction": ">",
+      "threshold": 1.05,
+      "passed": true
+     },
+     {
+      "name": "Positive OOS windows %",
+      "actual": 52.800000000000004,
+      "direction": ">",
+      "threshold": 60.0,
+      "passed": false
+     },
+     {
+      "name": "Max drawdown (net)",
+      "actual": 0.29753996716535747,
+      "direction": "<=",
+      "threshold": 0.25,
+      "passed": false
+     }
+    ],
+    "go": false
+   }
+  },
+  "spy_trend_buckets": {
+   "spy_above_200ma": {
+    "n_days": 2176,
+    "mean_daily": 0.00016638279139104292,
+    "ann_return": 0.041928463430542816,
+    "net_sharpe": 0.22985367985056207,
+    "profit_factor": 1.1474856253974743,
+    "max_drawdown": 0.29753996716535747,
+    "pct_positive_months": 0.5526315789473685,
+    "n_months": 114,
+    "verdict": {
+     "checks": [
+      {
+       "name": "OOS net Sharpe",
+       "actual": 0.22985367985056207,
+       "direction": ">",
+       "threshold": 0.3,
+       "passed": false
+      },
+      {
+       "name": "OOS profit factor",
+       "actual": 1.1474856253974743,
+       "direction": ">",
+       "threshold": 1.05,
+       "passed": true
+      },
+      {
+       "name": "Positive OOS windows %",
+       "actual": 55.26315789473685,
+       "direction": ">",
+       "threshold": 60.0,
+       "passed": false
+      },
+      {
+       "name": "Max drawdown (net)",
+       "actual": 0.29753996716535747,
+       "direction": "<=",
+       "threshold": 0.25,
+       "passed": false
+      }
+     ],
+     "go": false
+    }
+   },
+   "spy_below_200ma": {
+    "n_days": 515,
+    "mean_daily": 5.380486014128669e-05,
+    "ann_return": 0.013558824755604246,
+    "net_sharpe": 0.17267459195626786,
+    "profit_factor": 1.0352925063608218,
+    "max_drawdown": 0.06679583234355646,
+    "pct_positive_months": 0.3902439024390244,
+    "n_months": 41,
+    "verdict": {
+     "checks": [
+      {
+       "name": "OOS net Sharpe",
+       "actual": 0.17267459195626786,
+       "direction": ">",
+       "threshold": 0.3,
+       "passed": false
+      },
+      {
+       "name": "OOS profit factor",
+       "actual": 1.0352925063608218,
+       "direction": ">",
+       "threshold": 1.05,
+       "passed": false
+      },
+      {
+       "name": "Positive OOS windows %",
+       "actual": 39.02439024390244,
+       "direction": ">",
+       "threshold": 60.0,
+       "passed": false
+      },
+      {
+       "name": "Max drawdown (net)",
+       "actual": 0.06679583234355646,
+       "direction": "<=",
+       "threshold": 0.25,
+       "passed": true
+      }
+     ],
+     "go": false
+    }
+   }
+  },
+  "calendar_legs": {
+   "leg_2018q4": {
+    "n_days": 61,
+    "mean_daily": 7.171968600885279e-05,
+    "ann_return": 0.018073360874230903,
+    "net_sharpe": 0.43311443038894476,
+    "profit_factor": 1.0799538974791016,
+    "max_drawdown": 0.01938430729387486,
+    "pct_positive_months": 0.3333333333333333,
+    "n_months": 3,
+    "verdict": {
+     "checks": [
+      {
+       "name": "OOS net Sharpe",
+       "actual": 0.43311443038894476,
+       "direction": ">",
+       "threshold": 0.3,
+       "passed": true
+      },
+      {
+       "name": "OOS profit factor",
+       "actual": 1.0799538974791016,
+       "direction": ">",
+       "threshold": 1.05,
+       "passed": true
+      },
+      {
+       "name": "Positive OOS windows %",
+       "actual": 33.33333333333333,
+       "direction": ">",
+       "threshold": 60.0,
+       "passed": false
+      },
+      {
+       "name": "Max drawdown (net)",
+       "actual": 0.01938430729387486,
+       "direction": "<=",
+       "threshold": 0.25,
+       "passed": true
+      }
+     ],
+     "go": false
+    }
+   },
+   "leg_2020crash": {
+    "n_days": 24,
+    "mean_daily": 0.000973566630536174,
+    "ann_return": 0.24533879089511584,
+    "net_sharpe": 1.4294362572489776,
+    "profit_factor": 1.287441016809479,
+    "max_drawdown": 0.04154321308837339,
+    "pct_positive_months": 0.5,
+    "n_months": 2,
+    "verdict": {
+     "checks": [
+      {
+       "name": "OOS net Sharpe",
+       "actual": 1.4294362572489776,
+       "direction": ">",
+       "threshold": 0.3,
+       "passed": true
+      },
+      {
+       "name": "OOS profit factor",
+       "actual": 1.287441016809479,
+       "direction": ">",
+       "threshold": 1.05,
+       "passed": true
+      },
+      {
+       "name": "Positive OOS windows %",
+       "actual": 50.0,
+       "direction": ">",
+       "threshold": 60.0,
+       "passed": false
+      },
+      {
+       "name": "Max drawdown (net)",
+       "actual": 0.04154321308837339,
+       "direction": "<=",
+       "threshold": 0.25,
+       "passed": true
+      }
+     ],
+     "go": false
+    }
+   },
+   "other": {
+    "n_days": 2606,
+    "mean_daily": 0.00013891709787423786,
+    "ann_return": 0.035007108664307944,
+    "net_sharpe": 0.20664958524282387,
+    "profit_factor": 1.1166317238287482,
+    "max_drawdown": 0.29753996716535747,
+    "pct_positive_months": 0.5365853658536586,
+    "n_months": 123,
+    "verdict": {
+     "checks": [
+      {
+       "name": "OOS net Sharpe",
+       "actual": 0.20664958524282387,
+       "direction": ">",
+       "threshold": 0.3,
+       "passed": false
+      },
+      {
+       "name": "OOS profit factor",
+       "actual": 1.1166317238287482,
+       "direction": ">",
+       "threshold": 1.05,
+       "passed": true
+      },
+      {
+       "name": "Positive OOS windows %",
+       "actual": 53.65853658536586,
+       "direction": ">",
+       "threshold": 60.0,
+       "passed": false
+      },
+      {
+       "name": "Max drawdown (net)",
+       "actual": 0.29753996716535747,
+       "direction": "<=",
+       "threshold": 0.25,
+       "passed": false
+      }
+     ],
+     "go": false
+    }
+   }
+  },
+  "all_weather_gate": {
+   "definition": "R4-a: spy_below_200ma net Sharpe >= 0.0",
+   "spy_below_200ma_net_sharpe": 0.17267459195626786,
+   "spy_below_200ma_n_days": 515,
+   "label": "all-weather (spy_below_200ma net Sharpe >= 0)"
+  },
+  "low_n_legs": [
+   "leg_2020crash"
+  ],
+  "spy_vol_median": 0.12152636351947443
+ },
+ "survivorship_hold40": {
+  "n_short_trips": 3688,
+  "n_short_trips_on_delisted": 405,
+  "short_pnl_total": -22247.832363871174,
+  "short_pnl_on_delisted": -6963.566172941202,
+  "delisted_pnl_fraction": 0.31299975921472317
+ }
+}

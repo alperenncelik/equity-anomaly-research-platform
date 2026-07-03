@@ -985,3 +985,56 @@ and worse than their original 2022-2026 runs: PEAD-short's edge is confirmed
 bull-conditional (fails the SPY-below-200dMA gate in both windows), and residual
 momentum's idiosyncratic thesis is contradicted by its own raw control. The unseen window
 did not rescue either edge; it weakened both.
+
+---
+
+## 12. Survivorship-delta experiment (PEAD-short on the PIT universe, 2026-07-03) -> **IMMATERIAL -- survivorship is not the lever**
+
+**What this is.** The pre-registered decisive first test on the survivorship-free PIT universe
+(`docs/survivorship-delta-experiment-2026-07.md`; program family test #9 under the DSR rule,
+N=9). The section-4/10 PEAD-short book is run UNCHANGED, gated through the PIT-membership
+arm (an event is tradeable iff the name is in the snapshot effective for its date;
+`pituniverse/membership.py`). Two arms isolate survivorship: **Arm S** = PIT tier1, delisted
+INCLUDED (survivorship-free); **Arm B** = the SAME tier1 ranking with the delisted names
+REMOVED (survivor-only control; Arm B is a strict subset of Arm S, so the delta is exactly
+the effect of the delisted names). Headline = market-neutral, hold 40. Windows R4 (PRIMARY
+2015-2021 unseen; SECONDARY 2015-2026 diagnostic). EODHD split_only pricing.
+
+**Result (headline hold-40 market-neutral net Sharpe).**
+
+| window | Arm S (surv-free) | Arm B (surv-only) | dS = S - B | maxDD S / B |
+|---|---|---|---|---|
+| **PRIMARY 2015-2021** | **0.039** (NO-GO) | **0.107** (NO-GO) | **-0.068** | 13.5% / 12.0% |
+| SECONDARY 2015-2026 | 0.218 (NO-GO) | 0.511 (GO) | -0.293 | 29.8% / 12.0% |
+
+Hold-60 (reported): primary S 0.387 / B 0.502 (dS -0.115); secondary S 0.284 / B 0.590.
+
+**Read.** On the governing PRIMARY window the survivorship delta is `dS = -0.068`
+(`|dS| < 0.3`, no verdict sign-flip -- both NO-GO) -> **IMMATERIAL** by the pre-registered
+rule. The direction is the OPPOSITE of the hypothesis: the survivorship-free arm is
+consistently WORSE (dS < 0 in every cell). The survivorship-channel instrumentation explains
+why -- the delisted names ADD gross short P&L (+22.9% primary / +31.3% secondary of short
+P&L, on 322/2020 and 405/3688 short trips) but add far more TAIL RISK: Arm S maxDD blows out
+(secondary 29.8% vs 12.0%). Shorting the eventually-delisted "worst names" mixes bankruptcies
+(profit) with acquisitions at a premium (blow-ups) -> net positive raw return, net negative
+RISK-ADJUSTED. Bull-conditionality persists: Arm S fails the R4 SPY-below-200dMA gate on the
+primary (-0.250, not all-weather), reproducing sections 6/10 on the survivorship-free
+universe. The SECONDARY Arm B GO (0.511) is a survivor-BIASED result on the diagnostic window
+-- exactly the flattered GO the experiment warns against -- and never upgrades the primary.
+
+**Guardrail note.** The delisted short P&L (positive gross) leans on the exit-at-last-close
+handling (conservative on collapses) and is NOT net of realistic distressed borrow, so Arm S's
+added return is if anything OPTIMISTIC; the robust takeaway is the lower risk-adjusted Sharpe.
+
+**Verdict: IMMATERIAL -- survivorship / breadth is NOT the lever for PEAD-short.** The
+large-cap null generalizes to the survivorship-free, broader-liquidity universe. Per the
+pre-registered decision rule the program DEPRIORITIZES universe expansion for this book. No
+deployment GO (headline NO-GO in both primary arms), so DSR is not triggered; any GO-looking
+cell (hold-60 primary, or the biased secondary) would still have to clear DSR >= 0.95 at N=9.
+This is the cheap, decisive negative the experiment was designed to produce -- it steers the
+program away from a PIT short-side program that would not have paid off.
+
+> **Source:** `results/pit_pead_short_{S,B}_{primary,secondary}.json` |
+> **Registration:** `docs/survivorship-delta-experiment-2026-07.md`,
+> `results/test_ledger.json` (family test #9) |
+> **Reproduce:** `BACKTEST_PRICE_SOURCE=eodhd venv/bin/python scripts/run_prefetched.py scripts/backtest_pead_short_pit.py --arm S --window primary --start 2015-01-01 --end 2021-12-31 --json results/pit_pead_short_S_primary.json`

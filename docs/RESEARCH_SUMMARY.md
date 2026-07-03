@@ -42,6 +42,13 @@ names included; dollar-volume tiers -- [`pit-universe.md`](pit-universe.md)) wit
 **Deflated Sharpe Ratio anti-p-hacking rule in force** (every verdict reports DSR vs the
 trial ledger; a GO requires DSR >= 0.95 -- [`dsr-rule.md`](dsr-rule.md)).
 
+**First PIT result (family test #9, log section 12).** The survivorship-delta experiment
+re-ran PEAD-short on the survivorship-free PIT universe vs a survivor-only control: the
+primary-window survivorship delta is **IMMATERIAL** (dS = -0.068, both NO-GO), and its sign
+is a mild survivorship-*flatter* (the delisted losers add gross P&L but more tail risk),
+the OPPOSITE of the hypothesis. **Survivorship is not the lever for PEAD-short** -- the
+large-cap null generalizes -- so the program deprioritizes universe expansion for this book.
+
 ## Three findings worth remembering
 
 1. **The long "edge" was bull-market beta — and we only caught it by fixing a bug.** The
