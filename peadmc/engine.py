@@ -85,6 +85,7 @@ class PeadMcBacktester:
         capital: float = 100_000.0,
         benchmark: str = "SPY",
         side_filter: str | None = None,
+        max_gross_exposure: float | None = None,
     ) -> None:
         self.md = market_data
         self.events = list(events)
@@ -97,6 +98,7 @@ class PeadMcBacktester:
         self.capital = float(capital)
         self.benchmark = benchmark
         self.side_filter = side_filter
+        self.cap_dollars = float(max_gross_exposure) * self.capital if max_gross_exposure else None
 
     # -- prices ----------------------------------------------------------------
     def _close_asof(self, ticker: str, d) -> float | None:
@@ -134,11 +136,11 @@ class PeadMcBacktester:
         return entries, counts
 
     # -- open / close ----------------------------------------------------------
-    def _open(self, ev, side, i, d, price):
+    def _open(self, ev, side, i, d, price, notional):
         key = (ev.ticker, ev.report_date.isoformat())
         adv = self.adv_of.get(key)
         tier = self.tier_of.get(key)
-        order, capped = self.cost.cap_notional(self.notional, adv)
+        order, capped = self.cost.cap_notional(notional, adv)
         if order <= 0.0:  # no usable ADV$ -> untradeable under the cap; skip (recorded upstream)
             return None
         q = order / price
@@ -192,7 +194,7 @@ class PeadMcBacktester:
         res = PeadMcResult(
             dates=[str(x) for x in dates], equity_gross=[], equity_net=[], round_trips=[]
         )
-        skipped = {"no_price": 0, "no_adv": 0}
+        skipped = {"no_price": 0, "no_adv": 0, "gross_cap_full": 0}
         n_opened = 0
         n_capped = 0
         parts: list[float] = []
@@ -227,7 +229,15 @@ class PeadMcBacktester:
                     if px is None:
                         skipped["no_price"] += 1
                         continue
-                    pos = self._open(ev, side, i, d, px)
+                    # gross-exposure cap (first-come headroom sizing, per-side book)
+                    order_notional = self.notional
+                    if self.cap_dollars is not None:
+                        headroom = self.cap_dollars - sum(p.gross_notional() for p in open_pos)
+                        if headroom <= 0.0:
+                            skipped["gross_cap_full"] += 1
+                            continue
+                        order_notional = min(self.notional, headroom)
+                    pos = self._open(ev, side, i, d, px, order_notional)
                     if pos is None:
                         skipped["no_adv"] += 1
                         continue

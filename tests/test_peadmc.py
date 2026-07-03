@@ -112,6 +112,28 @@ def test_engine_no_adv_skips():
     assert res.round_trips == []
 
 
+def test_engine_gross_cap():
+    evs = [_ev(f"N{i}", "2020-03-02", 0.1) for i in range(5)]  # 5 long events, same day
+    tier_of = {(e.ticker, e.report_date.isoformat()): 2 for e in evs}
+    adv_of = {(e.ticker, e.report_date.isoformat()): 1e8 for e in evs}
+    # cap gross at 0.02x capital = $2000; notional $1000 -> only 2 fit, rest gross_cap_full
+    bt = PeadMcBacktester(
+        FakeMD(),
+        evs,
+        ADVCostModel(),
+        tier_of,
+        adv_of,
+        surprise_threshold=0.0,
+        hold_days=10,
+        notional_pct=0.01,
+        capital=100_000.0,
+        max_gross_exposure=0.02,
+    )
+    res = bt.run("2020-02-01", "2020-04-30")
+    assert res.summary["n_opened"] == 2
+    assert res.summary["skipped"]["gross_cap_full"] == 3
+
+
 def test_engine_side_filter():
     bt, _ = _bt(
         [_ev("AAA", "2020-03-02", -0.1)], adv=1e8, side_filter="long"

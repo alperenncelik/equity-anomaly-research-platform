@@ -66,6 +66,15 @@ CONSTRUCTION_SECONDARIES = (
     "short_hedged",
 )  # reported; borrow UNMODELLED, never headline
 NOTIONAL_PCT = 0.01  # per-name gross before the ADV participation cap
+# AMENDMENT (2026-07-03, director-approved, post first run; both values recorded): the original
+# registration omitted a gross cap, mirroring peadbt's uncapped default (pead_max_gross_exposure
+# = None). On the ~80k-event tier2/3 universe that produced ~8x UNINTENDED leverage (~820
+# concurrent 1% positions), so the reported magnitudes were a leverage artifact. A deployable
+# hedged-long book is FULLY INVESTED, not levered, so each side's gross is capped at 1.0x capital
+# via first-come headroom sizing (an event that would exceed the cap is sized down / skipped as
+# gross_cap_full). This does NOT move any verdict bar (Sharpe>0.3 etc. unchanged) and the NO-GO
+# stands (gross-of-cost was already negative). Was: uncapped (None) -> now: 1.0.
+MAX_GROSS_EXPOSURE = 1.0  # per-side gross ceiling as a multiple of capital (fully invested)
 
 # -- ADV-based cost model (the POINT of C2; NET-of-this is what the bars judge) -
 # Per side: cost = half_spread(tier) + IMPACT_K_BPS * sqrt(participation),

@@ -36,6 +36,7 @@ from peadmc.params import (
     IMPACT_STRESS_MULT,
     MARKET_TICKER,
     MAX_DD_BOUND,
+    MAX_GROSS_EXPOSURE,
     NOTIONAL_PCT,
     SPREAD_STRESS_MULT,
     STEP_DAYS,
@@ -203,6 +204,7 @@ class PeadMcWalkForward:
             capital=self.capital,
             benchmark=self.benchmark,
             side_filter=side_filter,
+            max_gross_exposure=MAX_GROSS_EXPOSURE,
         )
 
     def _run_block(self, events, combo, lo, hi, side_filter, cost=None):
