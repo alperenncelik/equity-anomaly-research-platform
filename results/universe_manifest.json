@@ -1,0 +1,18 @@
+{
+ "status": "STUB -- schema only. No real build has run. The per-quarter rows are populated in the later, separately registered universe-wide EOD download phase (ranking ~50,379 US common stocks by trailing-63d median dollar volume needs a ~50k-call one-time fetch, gated on confirmation).",
+ "builder": "pituniverse/builder.py",
+ "params": "pituniverse/params.py (pre-registered)",
+ "membership_rule": "US common stocks (delisted included; ETF/FUND/Preferred/etc. excluded by symbol-list Type; ADRs remain, disclosed) with >= 63 trading days of EOD through quarter end Q, ranked by trailing 63-day median dollar volume (close x volume). Snapshot dated Q is effective for quarter Q+1.",
+ "tiers": {"tier1": "rank 1..500", "tier2": "rank 501..1500", "tier3": "rank 1501..3000"},
+ "row_schema": {
+  "quarter_end": "ISO date (calendar quarter end)",
+  "counts_per_tier": {"tier1": "int", "tier2": "int", "tier3": "int"},
+  "n_ranked": "int (total members in snapshot, <= 3000)",
+  "n_delisted_included": "int (members flagged delisted)",
+  "top10_by_rank": "list[str] (sanity fingerprint)",
+  "churn_vs_prior": {"added": "int", "removed": "int", "retained": "int"}
+ },
+ "provenance": "results/eodhd_universe_probe.json (2026-07-03)",
+ "n_quarters": 0,
+ "quarters": []
+}
