@@ -1,6 +1,6 @@
 """scripts/backtest_lowbeta_wf.py — OFFLINE walk-forward validation of the
 lowbeta (sector-neutral Betting-Against-Beta) hypothesis, H1 of
-docs/hypothesis-proposals-2026-07.md, against the PRE-REGISTERED bars in
+docs/research/hypothesis-proposals-2026-07.md, against the PRE-REGISTERED bars in
 lowbeta/params.py (committed before the first run).
 
 ORDER OF OPERATIONS (pre-registered):

@@ -154,7 +154,7 @@ def main() -> int:
             "floor_pct": COVERAGE_FLOOR_PCT,
             "years_below_floor": years_below_floor,
             "rule": "Years < 70% actual+estimate coverage are TRIMMED from C2's window AT "
-            "REGISTRATION (docs/hypothesis-proposals-2026-07b.md). This audit only flags them.",
+            "REGISTRATION (docs/research/hypothesis-proposals-2026-07b.md). This audit only flags them.",
         },
         "notes": [
             "Report only -- does NOT judge or register a window.",

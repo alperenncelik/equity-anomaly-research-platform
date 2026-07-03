@@ -43,7 +43,7 @@ python -m venv venv && source venv/bin/activate
 make install-dev                       # runtime + dev deps
 
 # 2. Configure
-cp .env.example .env                    # then fill in keys (see docs/ENVIRONMENT.md)
+cp .env.example .env                    # then fill in keys (see docs/platform/ENVIRONMENT.md)
 
 # 3. Redis Stack (the checkpointer needs RediSearch, not plain Redis)
 docker run -d -p 6379:6379 --name hedge-redis redis/redis-stack-server:latest
@@ -80,7 +80,7 @@ Common tasks: `make lint`, `make format`, `make test`, `make run` (see `make hel
 
 Everything pluggable is a **registered provider/adapter** selected by config:
 data providers, feature providers, brokers, agents. Adding one = implement the
-interface + register + set an env flag. See **[docs/cookbooks.md](docs/cookbooks.md)**.
+interface + register + set an env flag. See **[docs/platform/cookbooks.md](docs/platform/cookbooks.md)**.
 
 ---
 
@@ -88,7 +88,7 @@ interface + register + set an env flag. See **[docs/cookbooks.md](docs/cookbooks
 
 1. **Stay on paper first.** `ALPACA_PAPER=true`, `BROKER=alpaca`. Run for several
    sessions; confirm the daily report and the trade journal look right.
-2. **Tighten risk** in `.env` (see [docs/risk-management.md](docs/risk-management.md)):
+2. **Tighten risk** in `.env` (see [docs/platform/risk-management.md](docs/platform/risk-management.md)):
    gross/net/sector/pair caps, VaR limit, max drawdown, intraday stops.
 3. **Dry-run the gate.** Confirm the 08:30 Telegram approval and ✅/❌ resume work
    end-to-end; an unapproved run must NOT execute.
@@ -102,7 +102,7 @@ interface + register + set an env flag. See **[docs/cookbooks.md](docs/cookbooks
 - **✅ / ❌** approval buttons resume / cancel the day's run at the human gate.
 - **`/why`** — per-position rationale for today's brief: real figures (from
   graph state) + a one-sentence LLM explanation each (see
-  [docs/ai-layer.md](docs/ai-layer.md#why-command-telegram)).
+  [docs/platform/ai-layer.md](docs/platform/ai-layer.md#why-command-telegram)).
 - **`/status`** — on-demand LIVE portfolio snapshot pulled straight from the
   broker (equity, total/daily return in %+$, per-position since-entry & today
   P&L). Independent of the scheduled jobs; reflects "right now".
@@ -150,28 +150,18 @@ platform: pairs mean-reversion, PCA residual stat-arb, PEAD long, PEAD short.
 Method: pre-registered pass/fail bars, walk-forward with no look-ahead, net of
 costs, no fabricated numbers, every figure traceable to a committed JSON.
 
-- **[docs/RESEARCH_SUMMARY.md](docs/RESEARCH_SUMMARY.md)** — the one-page verdict
-- [docs/edge-research-log.md](docs/edge-research-log.md) — the full narrative (§1–§7)
+- **[docs/research/RESEARCH_SUMMARY.md](docs/research/RESEARCH_SUMMARY.md)** — the one-page verdict
+- [docs/research/edge-research-log.md](docs/research/edge-research-log.md) — the full narrative (§1–§7)
 - [results/](results/README.md) — evidence artifacts + exact reproduce commands
-- [docs/hypothesis-proposals-2026-07.md](docs/hypothesis-proposals-2026-07.md) — next-hypothesis pre-registration memo
-- **[docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md)** -- end-of-phase thesis report: all 11 pre-registered family tests (sections 1-14), zero all-weather deployable survivors, the three failure archetypes, and the measured cost frontier
-- [Interactive results gallery](docs/showcase/index.html) -- self-contained 3D showcase of every family's result (presentation supplement; canonical record is the log)
+- [docs/research/hypothesis-proposals-2026-07.md](docs/research/hypothesis-proposals-2026-07.md) — next-hypothesis pre-registration memo
+- **[docs/research/PROJECT_REPORT.md](docs/research/PROJECT_REPORT.md)** -- end-of-phase thesis report: all 11 pre-registered family tests (sections 1-14), zero all-weather deployable survivors, the three failure archetypes, and the measured cost frontier
+- [Interactive results gallery](docs/research/showcase/index.html) -- self-contained 3D showcase of every family's result (presentation supplement; canonical record is the log)
 
 ## Documentation
 
-**[docs/README.md](docs/README.md) — full documentation index.** Highlights:
-
-- [ARCHITECTURE.md](ARCHITECTURE.md) — components, data flow, design principles
-- [CONTRIBUTING.md](CONTRIBUTING.md) — dev workflow, testing, conventions
-- [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) — complete env-var reference
-- [docs/cookbooks.md](docs/cookbooks.md) — add a data provider / broker / feature / agent
-- [docs/backtest.md](docs/backtest.md) — the offline point-in-time backtester
-- [docs/parameter_rationale.md](docs/parameter_rationale.md) — why the live parameters are what they are
-- [docs/pead-data-quality.md](docs/pead-data-quality.md) — PEAD earnings data-quality rules
-- ML track: [phase-0 brief](docs/ml-phase0-brief.md) · [capture](docs/ml-capture.md) ·
-  [phase 1](docs/ml-phase1.md) · [phase 2](docs/ml-phase2.md)
-- Subsystems: [data](docs/data-layer.md) · [risk](docs/risk-management.md) ·
-  [analytics](docs/analytics.md) · [ai](docs/ai-layer.md) · [brokers](docs/brokers.md)
+- **[docs/README.md](docs/README.md)** — the full documentation index (platform · research · ML · archive).
+- [ARCHITECTURE.md](ARCHITECTURE.md) — components, data flow, design principles.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — dev workflow, testing, conventions.
 
 ## Dependency note
 

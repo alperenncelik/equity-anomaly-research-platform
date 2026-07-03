@@ -1,5 +1,5 @@
 """scripts/backtest_pead_short_pit.py -- survivorship-delta experiment driver
-(docs/survivorship-delta-experiment-2026-07.md). Runs the section-4/10 PEAD-short book
+(docs/research/survivorship-delta-experiment-2026-07.md). Runs the section-4/10 PEAD-short book
 UNCHANGED, but gates each earnings event through the PIT-membership arm: an event is
 tradeable iff its name is in the snapshot EFFECTIVE for the event's date (no look-ahead).
 

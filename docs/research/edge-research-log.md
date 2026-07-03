@@ -35,7 +35,7 @@ answered honestly, with a bias toward killing ideas rather than saving them.
   touched, and no prior verdict/threshold is edited to fit a later result.
 
 **Evidence trail.** Every number below traces to a committed JSON in
-[`../results/`](../results/) (see [`../results/README.md`](../results/README.md) for the
+[`../results/`](../../results/) (see [`../results/README.md`](../../results/README.md) for the
 source + exact reproduce command of each). Key figures are in
 [`figures/`](figures/). A one-page executive version is
 [`RESEARCH_SUMMARY.md`](RESEARCH_SUMMARY.md).

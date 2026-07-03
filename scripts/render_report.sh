@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# render_report.sh -- render docs/PROJECT_REPORT.md to docs/PROJECT_REPORT.pdf via a route we
-# fully control: pandoc -> self-contained HTML (docs/report.css), then headless Chrome print.
+# render_report.sh -- render docs/research/PROJECT_REPORT.md to docs/research/PROJECT_REPORT.pdf via a route we
+# fully control: pandoc -> self-contained HTML (docs/research/report.css), then headless Chrome print.
 # No LaTeX. If no Chromium-family browser is found, report and stop (installs nothing).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-SRC="docs/PROJECT_REPORT.md"
+SRC="docs/research/PROJECT_REPORT.md"
 HTML="/tmp/report.html"
-PDF="docs/PROJECT_REPORT.pdf"
+PDF="docs/research/PROJECT_REPORT.pdf"
 
 # 1) markdown -> self-contained HTML (CSS + images inlined). implicit_figures disabled so an
 #    image stays <p><img></p> and our italic caption is the following paragraph (kept together
 #    by report.css).
 pandoc -s "$SRC" -o "$HTML" \
   -f markdown-implicit_figures \
-  --resource-path=docs --css=report.css --embed-resources \
+  --resource-path=docs/research --css=report.css --embed-resources \
   --metadata title="Eleven Pre-Registered Negatives -- Project Report"
 
 # 2) tag tables with more than 6 columns as .wide so the stylesheet can shrink them (kept out of

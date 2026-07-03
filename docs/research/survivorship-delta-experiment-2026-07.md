@@ -2,7 +2,7 @@
 
 **Status: PRE-REGISTERED. Committed BEFORE any run. This is program family test #9 under the
 Deflated-Sharpe anti-p-hacking rule ([`dsr-rule.md`](dsr-rule.md),
-[`../results/test_ledger.json`](../results/test_ledger.json)); registering it increments the
+[`../results/test_ledger.json`](../../results/test_ledger.json)); registering it increments the
 trial count to N = 9. A GO verdict requires DSR >= 0.95. No result is produced here.**
 
 ## Thesis (one line)
@@ -60,7 +60,7 @@ Arms (universe is the sole difference):
   `results/universe_manifest.json` + `data/universes/{Q}.json`). No look-ahead.
 - Arm B snapshots are derived from the committed PIT snapshots by dropping delisted-flagged
   names (0 API calls).
-- Delisting handling per [`../pituniverse/params.py`](../pituniverse/params.py): a position
+- Delisting handling per [`../pituniverse/params.py`](../../pituniverse/params.py): a position
   whose name delists mid-hold exits at the last available close; proceeds unavailable, never
   fabricated. Bias direction is CONSERVATIVE for a short-loser book on collapses (it forgoes
   the final drop to ~0, understating the short's gain) -- see guardrails.

@@ -1,7 +1,7 @@
 # ML Phase 1 — offline meta-labeling harness
 
 Phase 0 captures a leak-free `(features → outcome)` dataset
-([docs/ml-capture.md](ml-capture.md)). Phase 1 is the **offline** machinery that
+([docs/ml/ml-capture.md](ml-capture.md)). Phase 1 is the **offline** machinery that
 turns those rows into a trained, honestly-evaluated **meta-labeling** model. It is
 strictly additive and never touches the live trading path.
 

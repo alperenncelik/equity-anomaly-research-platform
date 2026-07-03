@@ -40,7 +40,7 @@ pipeline; Redis Stack checkpoints it.
 
 Data providers, feature providers, brokers, and agents each = interface + registry
 + config selection. Extending the platform = implement + register + set an env
-flag. Recipes: [docs/cookbooks.md](docs/cookbooks.md).
+flag. Recipes: [docs/platform/cookbooks.md](docs/platform/cookbooks.md).
 
 ## Map
 

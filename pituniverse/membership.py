@@ -3,7 +3,7 @@ quarterly snapshots (data/universes/{Q}.json) and answers, for a given arm, whet
 is a member of the snapshot EFFECTIVE for a given date (snapshot dated Q is effective for
 Q+1; no look-ahead). Pure + network-free; deterministic.
 
-Arms (survivorship-delta experiment, docs/survivorship-delta-experiment-2026-07.md):
+Arms (survivorship-delta experiment, docs/research/survivorship-delta-experiment-2026-07.md):
   S -> tier1, delisted INCLUDED (survivorship-free)
   B -> tier1, delisted EXCLUDED (survivorship-biased control: names still listed today)
   D -> tiers 1+2+3, delisted INCLUDED (breadth diagnostic)

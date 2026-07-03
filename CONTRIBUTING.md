@@ -57,5 +57,5 @@ secret guards are a backstop, not a substitute for care.
 
 ## Extending the platform
 
-See **[docs/cookbooks.md](docs/cookbooks.md)** for step-by-step recipes:
+See **[docs/platform/cookbooks.md](docs/platform/cookbooks.md)** for step-by-step recipes:
 add a data provider, add a broker, add a feature provider or agent.

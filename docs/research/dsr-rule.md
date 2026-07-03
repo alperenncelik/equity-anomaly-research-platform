@@ -10,7 +10,7 @@ program corrects for that explicitly.
 
 Every future pre-registered verdict **must report the Deflated Sharpe Ratio (DSR)** (Bailey
 & Lopez de Prado 2014; `stats/deflated_sharpe.py`), computed against the running trial count
-in [`../results/test_ledger.json`](../results/test_ledger.json) **at registration time**.
+in [`../results/test_ledger.json`](../../results/test_ledger.json) **at registration time**.
 A **GO additionally requires DSR >= 0.95.**
 
 - **Inputs:** the strategy's OOS returns give the per-observation Sharpe, skewness,

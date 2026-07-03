@@ -1244,7 +1244,7 @@ BACKTEST_PRICE_SOURCE=eodhd BACKTEST_PRICE_ADJUSTMENT=total_return \
 artifact (`results/lowvol_wf.json`) predates the frozen layer; to preserve it, write a re-run to a
 different path (e.g. `--json results/lowvol_wf_post_validation_layer.json`) rather than overwriting
 the recorded file. Both values are NO-GO. Per-family reproduce commands are in each log section's
-Reproduce line (`docs/edge-research-log.md`) and `results/README.md`.
+Reproduce line (`docs/research/edge-research-log.md`) and `results/README.md`.
 
 ### Appendix D -- Glossary
 

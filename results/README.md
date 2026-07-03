@@ -1,7 +1,7 @@
 # Results — evidence trail for the edge-research program
 
-Every number in [`docs/edge-research-log.md`](../docs/edge-research-log.md) and
-[`docs/RESEARCH_SUMMARY.md`](../docs/RESEARCH_SUMMARY.md) traces to one of the committed
+Every number in [`docs/research/edge-research-log.md`](../docs/research/edge-research-log.md) and
+[`docs/research/RESEARCH_SUMMARY.md`](../docs/research/RESEARCH_SUMMARY.md) traces to one of the committed
 JSON artifacts below. Each JSON is the raw output of a `scripts/` backtest/diagnostic
 (offline, dev-only; the live pipeline is never touched).
 
@@ -36,5 +36,5 @@ Supporting (not cited in a specific table, kept for completeness):
 - `pead_walkforward_31name.json` — the initial 31-name PEAD WF (Sharpe 1.11) that motivated
   the broad-universe test: `python scripts/backtest_pead_wf.py --start 2022-01-01 --end 2026-06-30 --json pead_wf.json` (default `data/pead_universe.txt`, 31 names).
 
-Figures generated from these JSONs live in [`docs/figures/`](../docs/figures/) — regenerate
+Figures generated from these JSONs live in [`docs/research/figures/`](../docs/research/figures/) — regenerate
 with `python scripts/make_research_figures.py`.

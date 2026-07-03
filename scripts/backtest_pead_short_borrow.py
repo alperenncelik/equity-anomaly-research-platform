@@ -1,5 +1,5 @@
 """scripts/backtest_pead_short_borrow.py — OFFLINE borrow/capacity STRESS of the
-market-neutral short-side PEAD book (docs/edge-research-log.md §4). Primary construction
+market-neutral short-side PEAD book (docs/research/edge-research-log.md §4). Primary construction
 = short-only + SPY hedge, hold 40. 455 names, 2022-2026, notional 0.01.
 
 The §4 edge (net Sharpe 1.32 at 50 bps borrow) assumed a FLAT, optimistic borrow. The

@@ -2,7 +2,7 @@
 
 One-page verdict on a six-strategy systematic-edge search (2022-01-01 → 2026-06-30,
 ~455 US large-caps). Full narrative + evidence: [`edge-research-log.md`](edge-research-log.md);
-every number traces to a committed JSON in [`../results/`](../results/).
+every number traces to a committed JSON in [`../results/`](../../results/).
 
 ## Verdict table
 

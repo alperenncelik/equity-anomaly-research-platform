@@ -3,12 +3,12 @@
 Reads ONLY results/*.json (every number traces to a committed artifact -- nothing hand-typed).
 matplotlib, no seaborn.
 
-  * default            -> 2D publication figures F1..F9 into docs/figures/report/
+  * default            -> 2D publication figures F1..F9 into docs/research/figures/report/
                           (each PNG accompanied by a <stem>.caption.txt naming its source JSON).
-  * --showcase         -> docs/showcase/index.html, a self-contained interactive 3D gallery
+  * --showcase         -> docs/research/showcase/index.html, a self-contained interactive 3D gallery
                           (Plotly from CDN, data embedded). HONESTY GUARD: no surface
                           interpolation/smoothing anywhere -- 3D bars/ribbons at ACTUAL data
-                          points only; the canonical record is docs/edge-research-log.md.
+                          points only; the canonical record is docs/research/edge-research-log.md.
 
 Usage:
     venv/bin/python scripts/make_report_figures.py            # 2D figures
@@ -30,8 +30,8 @@ from matplotlib.patches import Patch  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESULTS = os.path.join(ROOT, "results")
-FIGDIR = os.path.join(ROOT, "docs", "figures", "report")
-SHOWDIR = os.path.join(ROOT, "docs", "showcase")
+FIGDIR = os.path.join(ROOT, "docs", "research", "figures", "report")
+SHOWDIR = os.path.join(ROOT, "docs", "research", "showcase")
 
 # -- publication style (consistent palette) ------------------------------------
 PASS_C, FAIL_C, NA_C = "#2f9e5b", "#c0392b", "#d0d0d0"
@@ -658,7 +658,7 @@ _SHOWCASE_HTML = r"""<!doctype html>
   <div class="sub">A systematic edge search: eleven pre-registered family tests, zero all-weather deployable survivors.
   Every value below is read from a committed <code>results/*.json</code> artifact and plotted at its actual data point &mdash;
   no surfaces, no smoothing, no interpolation. This is a <b>presentation supplement</b>; the canonical record is
-  <code>docs/edge-research-log.md</code>. Drag to rotate, scroll to zoom, hover for values.</div>
+  <code>docs/research/edge-research-log.md</code>. Drag to rotate, scroll to zoom, hover for values.</div>
 </header>
 <div id="app"></div>
 <script id="blob" type="application/json">/*__BLOB__*/</script>
@@ -758,7 +758,7 @@ function stems(xs,ys,zs,color){ // vertical 3D bars as stems (actual points only
 # =====================================================================================
 import re  # noqa: E402
 
-REPORT = os.path.join(ROOT, "docs", "PROJECT_REPORT.md")
+REPORT = os.path.join(ROOT, "docs", "research", "PROJECT_REPORT.md")
 TABLES: dict = {}
 
 
@@ -1702,7 +1702,7 @@ def main() -> None:
     ap.add_argument(
         "--tables",
         action="store_true",
-        help="inject JSON-derived tables into docs/PROJECT_REPORT.md",
+        help="inject JSON-derived tables into docs/research/PROJECT_REPORT.md",
     )
     args = ap.parse_args()
     if args.showcase:

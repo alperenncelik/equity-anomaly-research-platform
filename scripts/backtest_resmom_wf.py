@@ -1,6 +1,6 @@
 """scripts/backtest_resmom_wf.py -- OFFLINE walk-forward validation of the
 resmom (sector-neutral, dollar-neutral residual momentum) hypothesis, H2 of
-docs/hypothesis-proposals-2026-07.md, against the PRE-REGISTERED bars in
+docs/research/hypothesis-proposals-2026-07.md, against the PRE-REGISTERED bars in
 resmom/params.py (committed before the first run).
 
 The data window was registered BEFORE the first hypothesis run of this

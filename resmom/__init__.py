@@ -1,5 +1,5 @@
 """resmom/ -- OFFLINE, dev-only backtest of the H2 hypothesis from
-docs/hypothesis-proposals-2026-07.md: sector-neutral, dollar-neutral
+docs/research/hypothesis-proposals-2026-07.md: sector-neutral, dollar-neutral
 IDIOSYNCRATIC (RESIDUAL) MOMENTUM (Blitz, Huij & Martens 2011; Gutierrez &
 Pirinsky 2007; Grundy & Martin 2001).
 

@@ -19,4 +19,4 @@ Each PNG has its source JSON stamped in the lower-left corner.
 | `06_pead_short_regime_buckets.png` | PEAD-short hedged mean return by regime — **positive in bull/up-trend, NEGATIVE in the 2022 bear (Sharpe −1.58) and below the 200-day MA (−0.58)** → **bull-conditional**, not all-weather. | `results/pead_short_regime_robustness.json` |
 
 Exact reproduce commands for the underlying JSONs are in
-[`../../results/README.md`](../../results/README.md).
+[`../../results/README.md`](../../../results/README.md).

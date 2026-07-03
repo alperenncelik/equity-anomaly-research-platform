@@ -1,5 +1,5 @@
 """lowbeta/ — OFFLINE, dev-only backtest of the H1 hypothesis from
-docs/hypothesis-proposals-2026-07.md: sector-neutral, ex-ante beta-neutral
+docs/research/hypothesis-proposals-2026-07.md: sector-neutral, ex-ante beta-neutral
 Betting-Against-Beta (Black 1972; Frazzini & Pedersen 2014; Asness, Frazzini &
 Pedersen 2014 for the within-industry form).
 

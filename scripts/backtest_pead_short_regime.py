@@ -1,5 +1,5 @@
 """scripts/backtest_pead_short_regime.py — OFFLINE regime-robustness diagnostic for the
-market-neutral short-side PEAD book (docs/edge-research-log.md §4/§5).
+market-neutral short-side PEAD book (docs/research/edge-research-log.md §4/§5).
 
 Question: does the hedged alpha HOLD OUTSIDE the bull, or was it just revealed by
 hedging within a bull regime? 2022 has a real bear leg (S&P ~−19%, Nasdaq ~−33%) → test

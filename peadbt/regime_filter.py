@@ -1,5 +1,5 @@
 """peadbt/regime_filter.py — OFFLINE test of ONE pre-registered risk-off filter on the
-market-neutral short-side PEAD book (docs/edge-research-log.md §7). §6 found the book is
+market-neutral short-side PEAD book (docs/research/edge-research-log.md §7). §6 found the book is
 bull-conditional (lost in the 2022 bear, Sharpe −1.58; below SPY 200-MA, −0.58). The
 filter: STAND DOWN (go flat — no short, no hedge) when SPY is below its N-day MA.
 

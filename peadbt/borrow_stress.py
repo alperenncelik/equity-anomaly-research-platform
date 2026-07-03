@@ -1,5 +1,5 @@
 """peadbt/borrow_stress.py — OFFLINE borrow/capacity STRESS for the market-neutral
-short-side PEAD book (docs/edge-research-log.md §4). The #1 unvalidated risk: the
+short-side PEAD book (docs/research/edge-research-log.md §4). The #1 unvalidated risk: the
 biggest negative surprises are exactly the hard-to-borrow names, and the §4 headline
 assumed a flat 50 bps. This module stresses that assumption and finds where it breaks.
 

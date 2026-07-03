@@ -5,7 +5,7 @@ current-name large-cap population. The next phase expands **where** an edge can 
 testing on a **point-in-time (PIT) investable universe** that includes delisted names --
 removing the survivorship bias baked into a current-name list. This doc is the
 methodology; the builder is `pituniverse/` (params pre-registered in
-[`../pituniverse/params.py`](../pituniverse/params.py)).
+[`../pituniverse/params.py`](../../pituniverse/params.py)).
 
 ## Membership rule
 

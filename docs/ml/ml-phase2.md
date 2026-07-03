@@ -1,6 +1,6 @@
 # ML Phase 2 — shadow-mode scoring
 
-Phase 1 trains a meta-labeling model offline ([docs/ml-phase1.md](ml-phase1.md)).
+Phase 1 trains a meta-labeling model offline ([docs/ml/ml-phase1.md](ml-phase1.md)).
 Phase 2 lets the **live** system record what that model *would* say about each
 signal — its `P(win)` — at decision time, **without changing any sizing or
 order**. It's a dress rehearsal: collect the model's live predictions next to the

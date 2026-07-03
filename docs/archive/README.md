@@ -4,8 +4,8 @@ Point-in-time working notes kept for the historical record. **Nothing here is
 current documentation** — for the live picture see the repo root `README.md`,
 `ARCHITECTURE.md`, and [`../README.md`](../README.md) (the docs index). For the
 research program's canonical record see
-[`../edge-research-log.md`](../edge-research-log.md) and
-[`../RESEARCH_SUMMARY.md`](../RESEARCH_SUMMARY.md).
+[`../edge-research-log.md`](../research/edge-research-log.md) and
+[`../RESEARCH_SUMMARY.md`](../research/RESEARCH_SUMMARY.md).
 
 | file | what it was |
 |---|---|
