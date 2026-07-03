@@ -20,6 +20,27 @@ ARM_TIERS = {"S": {1}, "B": {1}, "D": {1, 2, 3}}
 ARM_SURVIVORS_ONLY = {"S": False, "B": True, "D": False}
 
 
+def load_tiers(snapshot_dir: str, tiers, survivors_only: bool = False) -> "ArmMembership":
+    """Build an ArmMembership for an arbitrary set of tiers (e.g. {1, 2}) from the snapshot
+    JSONs. Generalizes load_arm (which only exposes the fixed S/B/D arms) -- used by lowvol
+    (PIT tier1+2). Same effective-for-quarter semantics; no look-ahead."""
+    tiers = set(tiers)
+    entries: list[tuple[str, frozenset]] = []
+    for f in glob.glob(os.path.join(snapshot_dir, "*.json")):
+        d = json.load(open(f))
+        eff = d.get("effective_for_quarter_start")
+        if not eff:
+            continue
+        members = frozenset(
+            m["code"]
+            for m in d["members"]
+            if m["tier"] in tiers and (not survivors_only or not m.get("delisted"))
+        )
+        entries.append((str(eff), members))
+    entries.sort(key=lambda e: e[0])
+    return ArmMembership(entries)
+
+
 def load_arm(snapshot_dir: str, arm: str) -> "ArmMembership":
     """Build an ArmMembership for `arm` from the snapshot JSONs in snapshot_dir."""
     if arm not in ARM_TIERS:

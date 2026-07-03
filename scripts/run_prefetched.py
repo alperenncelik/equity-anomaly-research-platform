@@ -39,7 +39,7 @@ def main() -> None:
     target = sys.argv[1]
     script_args = sys.argv[2:]
 
-    local = LocalEODHDProvider(adjustment="split_only")
+    local = LocalEODHDProvider(adjustment=os.getenv("BACKTEST_PRICE_ADJUSTMENT", "split_only"))
     svc = mdmod.MarketDataService(price_asof=local)
     orig_gms = mdmod.get_market_data_service
     orig_wrap = cachemod.wrap_if_enabled
