@@ -19,8 +19,10 @@ from typing import Callable, Iterable, Optional
 from pituniverse.params import (
     DV_WINDOW,
     INCLUDE_TYPES,
+    MAJOR_US_EXCHANGES,
     MANIFEST_PATH,
     MIN_TRADING_DAYS,
+    PRICE_SANITY_MAX,
     SNAPSHOT_DIR,
     TIER1_MAX,
     TIER2_MAX,
@@ -36,6 +38,26 @@ def is_included_type(type_str: Optional[str]) -> bool:
     """True iff the symbol-list Type is a kept type (case-insensitive). See params:
     Type-only exclusion; ADRs (typed 'Common Stock') remain by design."""
     return str(type_str or "").strip().lower() in INCLUDE_TYPES
+
+
+def include_symbol(row: dict) -> bool:
+    """Metadata membership filter (ruling A): Type is common stock AND the listing is on a
+    MAJOR US exchange. Drops OTC/PINK/grey junk and foreign 'US'-bucket names; keeps delisted
+    major-exchange names (survivorship-safe) regardless of ISIN presence."""
+    if str(row.get("Type") or row.get("type") or "").strip().lower() not in INCLUDE_TYPES:
+        return False
+    return str(row.get("Exchange") or row.get("exchange") or "") in MAJOR_US_EXCHANGES
+
+
+def passes_price_sanity(
+    median_close: Optional[float], has_isin: bool, price_max: float = PRICE_SANITY_MAX
+) -> bool:
+    """Build-time guard: False for a foreign-currency-scale data error -- a median close
+    above price_max with NO ISIN. ISIN-bearing names are exempt (legit high-price US names
+    have US ISINs; Cayman/foreign-incorporated legit names carry foreign ISINs)."""
+    if median_close is None or has_isin:
+        return True
+    return median_close <= price_max
 
 
 def eligible_dollar_volume(bars: Iterable[dict], quarter_end: str) -> Optional[float]:
@@ -129,9 +151,7 @@ def price_lookup_from_window(window: list) -> PriceLookup:
     per_code: dict[str, list[dict]] = defaultdict(list)
     for d, day in window:
         for code, cv in day.items():
-            per_code[code].append(
-                {"date": d, "close": cv.get("close"), "volume": cv.get("volume")}
-            )
+            per_code[code].append({"date": d, "close": cv.get("close"), "volume": cv.get("volume")})
     return lambda code: per_code.get(code, [])
 
 

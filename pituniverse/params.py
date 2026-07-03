@@ -46,6 +46,20 @@ DV_WINDOW = 63  # trailing trading days for the median-dollar-volume rank
 MIN_TRADING_DAYS = 63  # a name needs >= this many EOD days THROUGH Q, else excluded
 INCLUDE_TYPES = ("common stock",)  # symbol-list Type values kept (case-insensitive)
 
+# -- USD-clean / US-primary filter (AMENDMENT 2026-07-03, ruling A) -------------
+# The Type-only rule admitted foreign / mis-scaled-price names that ranked above real
+# mega-caps (validation on cached data: VJC = VietJet priced in VND ~122,333; KBC ~15,500;
+# CDO ~21,113 -- all outranked AMZN). Metadata probe (results/eodhd_universe_probe.json +
+# data/eodhd_symbols_us_full.json): Currency is uniformly "USD" (useless); a US-ISIN filter
+# would drop ~11k legit delisted NASDAQ/NYSE names (no EODHD ISIN) and REINTRODUCE
+# survivorship bias -- rejected. The filter is therefore EXCHANGE-based (survivorship-safe),
+# with a narrow build-time price guard for residual no-ISIN mis-scaled names.
+MAJOR_US_EXCHANGES = ("NASDAQ", "NYSE", "NYSE MKT", "AMEX", "BATS", "NYSE ARCA")
+# Build-time guard: a name-quarter whose trailing-window MEDIAN CLOSE exceeds this AND that
+# has NO ISIN is treated as a foreign-currency-scale data error and dropped. ISIN-bearing
+# names (US-registered BRK-A/NVR; Cayman/foreign-incorporated legit US listings) are exempt.
+PRICE_SANITY_MAX = 5000.0
+
 # -- tiers by rank (fixed) -----------------------------------------------------
 TIER1_MAX = 500  # ranks 1..500
 TIER2_MAX = 1500  # ranks 501..1500

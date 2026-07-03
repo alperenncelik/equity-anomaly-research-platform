@@ -12,9 +12,11 @@ from pituniverse.builder import (
     build_snapshot,
     churn,
     eligible_dollar_volume,
+    include_symbol,
     is_included_type,
     manifest_row,
     next_quarter_start,
+    passes_price_sanity,
     price_lookup_from_window,
     quarter_ends,
     rank_and_tier,
@@ -191,6 +193,31 @@ def test_price_lookup_from_window_recency_and_snapshot():
     snap = build_snapshot(Q, rows, lookup)
     # only LIVE has >= 63 bars in the trailing window -> only LIVE ranks (recency enforced)
     assert [m["code"] for m in snap["members"]] == ["LIVE"]
+
+
+def test_include_symbol_exchange_filter():
+    # common stock on a major exchange -> kept (delisted or not, ISIN or not)
+    assert include_symbol({"Type": "Common Stock", "Exchange": "NASDAQ", "Isin": "US0231351067"})
+    assert include_symbol(
+        {"Type": "Common Stock", "Exchange": "NYSE", "Isin": None}
+    )  # no-ISIN kept
+    # OTC / PINK / "US" aggregate -> dropped
+    assert not include_symbol({"Type": "Common Stock", "Exchange": "PINK"})
+    assert not include_symbol({"Type": "Common Stock", "Exchange": "OTCGREY"})
+    assert not include_symbol({"Type": "Common Stock", "Exchange": "US"})  # VJC's bucket
+    # non-common -> dropped
+    assert not include_symbol({"Type": "ETF", "Exchange": "NYSE ARCA"})
+
+
+def test_passes_price_sanity():
+    # no-ISIN + absurd price -> mis-scaled data error -> dropped (KBC/CDO/VJC)
+    assert not passes_price_sanity(15500.0, has_isin=False)
+    assert not passes_price_sanity(122333.0, has_isin=False)
+    # ISIN-bearing high price -> exempt (BRK-A)
+    assert passes_price_sanity(600000.0, has_isin=True)
+    # normal no-ISIN price -> kept (legit delisted no-ISIN names, survivorship)
+    assert passes_price_sanity(42.0, has_isin=False)
+    assert passes_price_sanity(None, has_isin=False)  # unknown -> not dropped
 
 
 def test_calendar_helpers():

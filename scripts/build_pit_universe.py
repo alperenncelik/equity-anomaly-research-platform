@@ -23,6 +23,7 @@ import argparse
 import gzip
 import json
 import os
+import statistics
 import sys
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -33,17 +34,27 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from pituniverse.builder import (  # noqa: E402
     build_snapshot,
+    include_symbol,
     manifest_row,
+    next_quarter_start,
+    passes_price_sanity,
     price_lookup_from_window,
     quarter_ends,
+    rank_and_tier,
     write_manifest,
     write_snapshot,
 )
-from pituniverse.params import DV_WINDOW, SNAPSHOT_DIR  # noqa: E402
+from pituniverse.params import DV_WINDOW, MIN_TRADING_DAYS, SNAPSHOT_DIR  # noqa: E402
 
 BASE = "https://eodhd.com/api"
 BULK_CACHE = "data/eodhd_bulk_eod"
 SYMBOLS_CACHE = "data/eodhd_symbols_us.json"
+SYMBOLS_FULL = "data/eodhd_symbols_us_full.json"
+PERNAME_CACHE = "data/eodhd_pername_eod"
+
+
+class QuotaExceeded(Exception):
+    """Raised on HTTP 402/429 so the run stops immediately (constraint: no quota burn)."""
 
 
 def _get(url: str, params: dict):
@@ -123,10 +134,154 @@ def load_bulk_day(d: str) -> dict:
     return {c: {"close": cv[0], "volume": cv[1]} for c, cv in raw.items()}
 
 
+# ── per-name /eod method (metadata-filtered, USD-clean) ──────────────────────
+
+
+def filtered_codes() -> dict:
+    """{code: {"delisted": bool, "has_isin": bool}} for the USD-clean/US-primary universe
+    (ruling A: common stock on a major US exchange). Reads the cached full metadata."""
+    with open(SYMBOLS_FULL) as fh:
+        meta = json.load(fh)
+    out = {}
+    for code, row in meta.items():
+        if include_symbol(row):
+            out[code] = {"delisted": bool(row.get("delisted")), "has_isin": bool(row.get("Isin"))}
+    return out
+
+
+def _pername_path(code: str) -> str:
+    safe = str(code).replace("/", "_").replace(os.sep, "_")
+    return os.path.join(PERNAME_CACHE, f"{safe}.json.gz")
+
+
+def fetch_pername(code: str, start: str, end: str) -> int:
+    """Fetch + cache one name's [start,end] EOD as compact [[date,close,volume],...]. Returns
+    1 if a network call was made, 0 if already cached. 402/429 -> QuotaExceeded (stop);
+    404 -> cached empty (symbol not found, reported not guessed)."""
+    path = _pername_path(code)
+    if os.path.exists(path):
+        return 0
+    try:
+        rows = _get(f"{BASE}/eod/{code}.US", {"from": start, "to": end, "order": "a"})
+    except requests.HTTPError as e:
+        code_st = getattr(e.response, "status_code", None)
+        if code_st in (402, 429):
+            raise QuotaExceeded(f"{code}: HTTP {code_st}") from e
+        if code_st == 404:
+            rows = []
+        else:
+            raise
+    compact = [
+        [r["date"], float(r["close"]), float(r["volume"])]
+        for r in (rows if isinstance(rows, list) else [])
+        if isinstance(r, dict) and r.get("close") is not None and r.get("volume") is not None
+    ]
+    os.makedirs(PERNAME_CACHE, exist_ok=True)
+    tmp = path + ".tmp"
+    with gzip.open(tmp, "wt") as fh:
+        json.dump(compact, fh)
+    os.replace(tmp, path)
+    return 1
+
+
+def run_pername(args) -> None:
+    codes = filtered_codes()
+    print(f"filtered universe (common + major US exchange): {len(codes)}", file=sys.stderr)
+    start, end = f"{args.start_year}-01-01", args.end
+
+    # -- Phase A: parallel resumable per-name fetch, STOP on quota ---------------
+    if not args.no_fetch:
+        todo = [c for c in codes if not os.path.exists(_pername_path(c))]
+        est = len(todo)
+        print(
+            f"Phase A (per-name /eod): {est} to fetch ({len(codes) - est} cached)", file=sys.stderr
+        )
+        calls = 0
+        with ThreadPoolExecutor(max_workers=args.workers) as ex:
+            futs = {ex.submit(fetch_pername, c, start, end): c for c in todo}
+            try:
+                for f in as_completed(futs):
+                    calls += f.result()
+                    if calls and calls % 500 == 0:
+                        print(f"  fetched {calls}/{est}", file=sys.stderr)
+            except QuotaExceeded as e:
+                print(
+                    f"  QUOTA EXCEEDED -> STOPPING IMMEDIATELY ({e}). Cache preserved; "
+                    f"re-run to resume.",
+                    file=sys.stderr,
+                )
+                ex.shutdown(cancel_futures=True)
+                sys.exit(3)
+        print(f"Phase A complete: {calls} network calls this run.", file=sys.stderr)
+        if args.fetch_only:
+            return
+
+    # -- Phase B: memory-bounded streaming build (pure/local) -------------------
+    days = trading_days(start, end)
+    windows = {}  # quarter_end -> set of the DV_WINDOW market days ending at Q
+    for qe in quarter_ends(args.start_year, args.end):
+        elig = [d for d in days if d <= qe]
+        if len(elig) >= DV_WINDOW:
+            windows[qe] = set(elig[-DV_WINDOW:])
+    per_quarter: dict = {qe: [] for qe in windows}
+    n_seen = 0
+    for code, info in codes.items():
+        path = _pername_path(code)
+        if not os.path.exists(path):
+            continue
+        with gzip.open(path, "rt") as fh:
+            bars = json.load(fh)
+        bydate = {b[0]: (b[1], b[2]) for b in bars}
+        n_seen += 1
+        for qe, window in windows.items():
+            present = [d for d in window if d in bydate]
+            if len(present) < MIN_TRADING_DAYS:
+                continue  # recency + attendance (window is exactly DV_WINDOW days)
+            dv = statistics.median(bydate[d][0] * bydate[d][1] for d in present)
+            mclose = statistics.median(bydate[d][0] for d in present)
+            if not passes_price_sanity(mclose, info["has_isin"]):
+                continue
+            per_quarter[qe].append((code, float(dv), info["delisted"]))
+    print(f"Phase B: processed {n_seen} cached names", file=sys.stderr)
+
+    rows_out, prev = [], None
+    for qe in sorted(windows):
+        members = rank_and_tier(per_quarter[qe])
+        snap = {
+            "quarter_end": qe,
+            "effective_for_quarter_start": next_quarter_start(qe),
+            "n_candidates_ranked": len(members),
+            "members": members,
+        }
+        write_snapshot(snap, SNAPSHOT_DIR)
+        rows_out.append(manifest_row(snap, prev))
+        prev = snap
+        m = rows_out[-1]
+        print(
+            f"  {qe}: ranked={m['n_ranked']} tiers={m['counts_per_tier']} "
+            f"delisted={m['n_delisted_included']} top={m['top10_by_rank'][:3]}",
+            file=sys.stderr,
+        )
+
+    meta = {
+        "status": "BUILT",
+        "method": "per-name /eod; dollar volume = raw close x raw volume; trailing "
+        f"{DV_WINDOW}-market-day window (recency-enforced); ruling-A USD-clean filter "
+        "(common + major US exchange) + no-ISIN price-sanity guard",
+        "registration": "results/pit_universe_build_registration_2026-07.json",
+        "built_window": [start, args.end],
+        "n_universe_codes": len(codes),
+        "n_trading_days": len(days),
+    }
+    write_manifest(rows_out, meta, args.manifest)
+    print(f"Wrote {len(rows_out)} quarter snapshots + {args.manifest}", file=sys.stderr)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--start-year", type=int, default=2015)
     ap.add_argument("--end", default="2026-06-30")
+    ap.add_argument("--method", choices=("pername", "bulk"), default="pername")
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--fetch-only", action="store_true", help="Phase A only (warm the cache)")
     ap.add_argument("--no-fetch", action="store_true", help="skip Phase A; build from cache only")
@@ -136,6 +291,10 @@ def main() -> None:
     if not args.no_fetch and not os.getenv("EODHD_API_KEY"):
         print("ERROR: EODHD_API_KEY not set; aborting.", file=sys.stderr)
         sys.exit(2)
+
+    if args.method == "pername":
+        run_pername(args)
+        return
 
     common = load_common_codes()
     print(f"common-stock codes (active+delisted): {len(common)}", file=sys.stderr)
