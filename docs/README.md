@@ -30,6 +30,13 @@ Read in this order:
 4. [`figures/`](figures/) — key charts referenced by the log
 5. [`hypothesis-proposals-2026-07.md`](hypothesis-proposals-2026-07.md) — next-hypothesis pre-registration memo (proposal stage; no results)
 
+**End-of-phase deliverables (2026-07).** The edge search concluded at 11 pre-registered family
+tests (log sections 1-14), zero all-weather deployable survivors:
+
+- [`PROJECT_REPORT.md`](PROJECT_REPORT.md) -- thesis-style report of all 11 family tests (data, methodology, per-family results, three failure archetypes, robustness, discussion)
+- [Interactive results gallery](showcase/index.html) -- self-contained 3D showcase: 11 stitched OOS equity ribbons, verdict wall, regime landscape, fold field, C2 cost grid (presentation supplement; canonical record is `edge-research-log.md`)
+- [`figures/report/`](figures/report/) -- the 9 thesis figures F1-F9, each rendered from `results/*.json` by `scripts/make_report_figures.py`
+
 ### Next phase — PIT universe + anti-p-hacking
 
 | doc | covers |

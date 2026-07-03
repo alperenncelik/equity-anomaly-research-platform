@@ -154,6 +154,8 @@ costs, no fabricated numbers, every figure traceable to a committed JSON.
 - [docs/edge-research-log.md](docs/edge-research-log.md) — the full narrative (§1–§7)
 - [results/](results/README.md) — evidence artifacts + exact reproduce commands
 - [docs/hypothesis-proposals-2026-07.md](docs/hypothesis-proposals-2026-07.md) — next-hypothesis pre-registration memo
+- **[docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md)** -- end-of-phase thesis report: all 11 pre-registered family tests (sections 1-14), zero all-weather deployable survivors, the three failure archetypes, and the measured cost frontier
+- [Interactive results gallery](docs/showcase/index.html) -- self-contained 3D showcase of every family's result (presentation supplement; canonical record is the log)
 
 ## Documentation
 
