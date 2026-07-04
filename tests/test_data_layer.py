@@ -19,6 +19,8 @@ import sys
 import threading
 import time
 
+import requests
+
 from connectors.cache import SharedCache
 from connectors.data_config import DataLayerConfig
 from connectors.market_data import MarketDataService
@@ -278,9 +280,121 @@ def test_eodhd_fundamentals_sector():
     check("eodhd_fundamentals_sector", ok, f"fundamentals={f}")
 
 
+# ── 10. Polygon transient-failure retry with backoff (network-free) ──────────
+
+
+class _FlakySession:
+    """Session whose .get raises a transient exception the first `fail_times` calls,
+    then returns a good response. Records call count + the (fake) sleeps it caused."""
+
+    def __init__(self, fail_times: int, exc: Exception, results_payload=None):
+        self.fail_times = fail_times
+        self.exc = exc
+        self.calls = 0
+        self.results_payload = results_payload or {"results": [{"c": 1.0}, {"c": 2.0}, {"c": 3.0}]}
+
+    def get(self, url, timeout=None):
+        self.calls += 1
+        if self.calls <= self.fail_times:
+            raise self.exc
+
+        payload = self.results_payload
+
+        class _Resp:
+            def raise_for_status(self_inner):
+                pass
+
+            def json(self_inner):
+                return payload
+
+        return _Resp()
+
+
+def test_polygon_retry_recovers_after_transient_timeouts():
+    """Two ReadTimeouts then success → the data is returned (NOT a crash), and the
+    backoff sleeps were 1s then 2s (exponential). No real sleeping (sleep injected)."""
+    from connectors.polygon_connector import PolygonClient
+
+    slept: list[float] = []
+    sess = _FlakySession(fail_times=2, exc=requests.exceptions.ReadTimeout("boom"))
+    client = PolygonClient(
+        api_key="x", session=sess, backoff_sec=1.0, sleep=lambda d: slept.append(d)
+    )
+    out = client.get_closes("AAA", lookback_days=3)
+    check(
+        "polygon_retry_recovers",
+        out == [1.0, 2.0, 3.0] and sess.calls == 3,
+        f"out={out} calls={sess.calls}",
+    )
+    check("polygon_retry_backoff_1_2", slept == [1.0, 2.0], f"slept={slept}")
+
+
+def test_polygon_retry_exhausts_then_raises():
+    """A PERMANENT ConnectionError still raises RuntimeError after all attempts
+    (5 = 1 + 4 retries), so the caller isn't silently handed fabricated data."""
+    from connectors.polygon_connector import PolygonClient
+
+    slept: list[float] = []
+    sess = _FlakySession(fail_times=999, exc=requests.exceptions.ConnectionError("down"))
+    client = PolygonClient(
+        api_key="x", session=sess, backoff_sec=1.0, sleep=lambda d: slept.append(d)
+    )
+    raised = False
+    try:
+        client.get_closes_asof("AAA", "2023-03-15", lookback_days=3)
+    except RuntimeError:
+        raised = True
+    check(
+        "polygon_retry_exhausts_raises",
+        raised and sess.calls == 5 and slept == [1.0, 2.0, 4.0, 8.0],
+        f"raised={raised} calls={sess.calls} slept={slept}",
+    )
+
+
+def test_polygon_http_error_not_retried():
+    """A 4xx/5xx (HTTPError) is NOT transient — it must raise immediately, no retry,
+    no wasted backoff (a bad key or rate-limit won't fix itself on retry)."""
+    from connectors.polygon_connector import PolygonClient
+
+    class _HttpErrResp:
+        status_code = 403
+        text = "forbidden"
+
+        def raise_for_status(self):
+            raise requests.exceptions.HTTPError(response=self)
+
+        def json(self):
+            return {}
+
+    class _Session:
+        def __init__(self):
+            self.calls = 0
+
+        def get(self, url, timeout=None):
+            self.calls += 1
+            return _HttpErrResp()
+
+    slept: list[float] = []
+    sess = _Session()
+    client = PolygonClient(api_key="x", session=sess, sleep=lambda d: slept.append(d))
+    raised = False
+    try:
+        client.get_closes("AAA", 3)
+    except RuntimeError:
+        raised = True
+    check(
+        "polygon_http_error_no_retry",
+        raised and sess.calls == 1 and slept == [],
+        f"raised={raised} calls={sess.calls} slept={slept}",
+    )
+
+
 if __name__ == "__main__":
     test_ttl()
     test_eodhd_fundamentals_sector()
+    test_polygon_retry_recovers_after_transient_timeouts()
+    test_polygon_retry_exhausts_then_raises()
+    test_polygon_http_error_not_retried()
     test_thread_coalesce()
     test_async_coalesce()
     test_shared_cross_path()

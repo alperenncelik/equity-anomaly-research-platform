@@ -47,7 +47,7 @@ log = logging.getLogger(__name__)
 # Pairs are chosen within an industry so the two legs share common factor risk
 # (the precondition for a stationary spread). Liquid US large-caps; every ticker
 # is classified in risk/sectors.py so sector-exposure limits apply. See
-# docs/parameter_rationale.md (T3) for the selection rationale.
+# docs/platform/parameter_rationale.md (T3) for the selection rationale.
 CANDIDATE_PAIRS: list[tuple[str, str]] = [
     # Financials
     ("GS", "MS"),  # investment banks

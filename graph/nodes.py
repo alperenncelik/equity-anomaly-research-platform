@@ -137,7 +137,7 @@ def risk_node(state: HedgeFundState) -> dict:
     Output keys: risk_check
     """
     from risk.config import get_risk_limits
-    from risk.explainer import explain_violations  # calls R1 Distill 14B
+    from risk.explainer import explain_violations
     from risk.rule_engine import evaluate_risk
 
     log.info("[risk_node] Evaluating portfolio risk")
@@ -211,6 +211,21 @@ def human_gate_node(state: HedgeFundState) -> dict:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+def _approved_signals(state: HedgeFundState) -> list:
+    """The subset of portfolio_signals the trader approved for execution.
+
+    `selected_tickers` absent/None → ALL signals (backward-compatible with the old
+    all-or-nothing approval and the offline pipeline). Present (even empty) → only those
+    tickers. Selection lives in state so a future UI drives the same per-position filter.
+    """
+    signals = state.get("portfolio_signals") or []
+    selected = state.get("selected_tickers")
+    if selected is None:
+        return list(signals)
+    chosen = set(selected)
+    return [s for s in signals if s.get("ticker") in chosen]
+
+
 def execute_node(state: HedgeFundState) -> dict:
     """
     Converts PortfolioSignals into broker orders and submits to Alpaca.
@@ -223,15 +238,28 @@ def execute_node(state: HedgeFundState) -> dict:
 
     Output keys: orders, execution_report
     """
+    from control.switch import is_active
+
+    # ── Global kill switch: stand down (no broker call, no orders) while halted ─
+    # Only blocks NEW orders; existing positions/orders are untouched.
+    if not is_active():
+        log.warning("[execute_node] Kill switch active — halted; no orders submitted.")
+        return {"orders": [], "execution_report": "Halted — no orders submitted."}
+
+    # ── Per-position approval: execute only the approved subset ───────────────
+    approved_signals = _approved_signals(state)
+    if not approved_signals:
+        log.info("[execute_node] No positions approved — no trades.")
+        return {"orders": [], "execution_report": "No positions approved — no trades."}
+
     from agents.compliance_agent import pre_trade_check
     from connectors.brokers import get_broker
-    from connectors.telegram_connector import send_execution_report_sync
+    from control.channel import send_report_sync
 
     log.info("[execute_node] Starting order execution")
 
-    # ── Compliance check ──────────────────────────────────────────────────────
     compliance_ok, compliance_note = pre_trade_check(
-        portfolio_signals=state["portfolio_signals"],
+        portfolio_signals=approved_signals,
         briefing=state["briefing"],
     )
 
@@ -242,10 +270,9 @@ def execute_node(state: HedgeFundState) -> dict:
             "execution_report": f"BLOCKED by compliance: {compliance_note}",
         }
 
-    # ── Build orders ──────────────────────────────────────────────────────────
     from connectors.order_builder import drop_held_orders, signals_to_orders
 
-    orders = signals_to_orders(state["portfolio_signals"])
+    orders = signals_to_orders(approved_signals)
 
     # ── Anti-stacking: don't re-open names/pairs already held at the broker ────
     broker = get_broker()
@@ -275,7 +302,7 @@ def execute_node(state: HedgeFundState) -> dict:
         from analytics.trade_journal import build_observations, get_journal
 
         observations = build_observations(
-            state.get("portfolio_signals") or [],
+            approved_signals,  # capture only what was actually traded (approved subset)
             state.get("pairs_signals") or [],
             state.get("pead_signals") or [],
             state.get("macro_regime") or {},
@@ -307,7 +334,7 @@ def execute_node(state: HedgeFundState) -> dict:
         log.warning("[execute_node] ML observation capture failed (non-fatal): %s", e)
 
     report = _build_report(orders, fills, state)
-    send_execution_report_sync(report)
+    send_report_sync(report)
 
     log.info("[execute_node] Submitted %d orders | %s", len(orders), report[:120])
     return {"orders": orders, "execution_report": report}

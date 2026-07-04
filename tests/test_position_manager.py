@@ -189,7 +189,7 @@ def test_pair_missing_coint_p_not_closed():
 
 
 def test_pair_data_error_left_open():
-    md = FakeMD({"MS": _ramp()}, raise_for={"GS"})  # GS closes raise
+    md = FakeMD({"MS": _ramp()}, raise_for={"GS"})
     broker = FakeBroker([_pos("GS", 100), _pos("MS", 80, long=False)])
     journal = FakeJournal(
         [

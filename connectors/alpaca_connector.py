@@ -125,9 +125,7 @@ def _map_portfolio_history(history) -> list | None:
     return vals or None
 
 
-def get_portfolio_history(
-    period: str | None = None, timeframe: str | None = None
-) -> list | None:
+def get_portfolio_history(period: str | None = None, timeframe: str | None = None) -> list | None:
     """Account equity curve from Alpaca's portfolio-history endpoint, as native
     floats oldest→newest. period/timeframe default to settings
     (alpaca_portfolio_period / _timeframe). Returns None on any failure or empty

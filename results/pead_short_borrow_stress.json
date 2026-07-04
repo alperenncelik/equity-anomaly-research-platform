@@ -1,0 +1,341 @@
+{
+  "config": {
+    "start": "2022-01-01",
+    "end": "2026-06-30",
+    "hold": 40,
+    "notional_pct": 0.01,
+    "n_short_events": 1563,
+    "extreme_pctile": 75.0,
+    "sweep_bps": [
+      0.0,
+      50.0,
+      100.0,
+      200.0,
+      300.0,
+      500.0,
+      750.0
+    ],
+    "difficulty_proxy": "abs(EPS surprise) \u2014 STYLIZED, not real borrow data",
+    "adv_capacity": "unavailable (no volume/ADV feed)"
+  },
+  "diag1_flat_sweep": {
+    "levels": [
+      {
+        "bps": 0.0,
+        "n_trades": 1174,
+        "go": true,
+        "net_sharpe": 1.3631151115703222,
+        "profit_factor": 1.2708296737999825,
+        "max_drawdown": 0.05664994506465926,
+        "pct_positive_windows": 85.71428571428571,
+        "net_return": 0.28142749855025007,
+        "beta": 0.13434028641928972
+      },
+      {
+        "bps": 50.0,
+        "n_trades": 1174,
+        "go": true,
+        "net_sharpe": 1.3176259213748092,
+        "profit_factor": 1.2605403445415408,
+        "max_drawdown": 0.0574043283113187,
+        "pct_positive_windows": 85.71428571428571,
+        "net_return": 0.27188146680421554,
+        "beta": 0.13509333084884587
+      },
+      {
+        "bps": 100.0,
+        "n_trades": 1174,
+        "go": true,
+        "net_sharpe": 1.2721405402092434,
+        "profit_factor": 1.2503343494910997,
+        "max_drawdown": 0.05816611659889859,
+        "pct_positive_windows": 85.71428571428571,
+        "net_return": 0.2623354350581817,
+        "beta": 0.13585511018367938
+      },
+      {
+        "bps": 200.0,
+        "n_trades": 1174,
+        "go": true,
+        "net_sharpe": 1.1811864436036175,
+        "profit_factor": 1.2301611884835035,
+        "max_drawdown": 0.05971234874847442,
+        "pct_positive_windows": 85.71428571428571,
+        "net_return": 0.24324337156612885,
+        "beta": 0.13740551786238506
+      },
+      {
+        "bps": 300.0,
+        "n_trades": 1174,
+        "go": true,
+        "net_sharpe": 1.0902634278209509,
+        "profit_factor": 1.2103137118377643,
+        "max_drawdown": 0.06128954446699719,
+        "pct_positive_windows": 85.71428571428571,
+        "net_return": 0.22415130807405537,
+        "beta": 0.1389928393370064
+      },
+      {
+        "bps": 500.0,
+        "n_trades": 1174,
+        "go": true,
+        "net_sharpe": 0.9085541703401584,
+        "profit_factor": 1.1715677967360232,
+        "max_drawdown": 0.0645406229382719,
+        "pct_positive_windows": 71.42857142857143,
+        "net_return": 0.18596718108993526,
+        "beta": 0.14228389364161448
+      },
+      {
+        "bps": 750.0,
+        "n_trades": 1174,
+        "go": true,
+        "net_sharpe": 0.6817904716195211,
+        "profit_factor": 1.1248905634380262,
+        "max_drawdown": 0.06879621365973343,
+        "pct_positive_windows": 71.42857142857143,
+        "net_return": 0.13823702235978197,
+        "beta": 0.14663189863875423
+      }
+    ],
+    "breakeven": {
+      "net_sharpe_0.3": null,
+      "profit_factor_1.05": null,
+      "pct_positive_60": null,
+      "first_bar_fails_bps": null
+    }
+  },
+  "diag2_tiered": {
+    "thresholds": [
+      0.05882352941176457,
+      0.1565563725490196,
+      0.33099427630443157
+    ],
+    "summary": {
+      "net_sharpe": 1.2202506671807603,
+      "sortino": 1.8039338039396222,
+      "net_return": 0.2515169826772372,
+      "max_drawdown": 0.058754288638894425,
+      "profit_factor": 1.2388817948675597,
+      "pct_positive_windows": 85.71428571428571,
+      "n_oos_days": 921,
+      "final_equity": 125151.69826772371,
+      "beta": 0.13675252265465454
+    },
+    "go": true,
+    "n_trades": 1174
+  },
+  "diag3_htb": {
+    "at_bps": 50.0,
+    "full": {
+      "n_trades": 1174,
+      "go": true,
+      "net_sharpe": 1.3176259213748092,
+      "profit_factor": 1.2605403445415408,
+      "net_return": 0.27188146680421554
+    },
+    "borrowable_moderate": {
+      "n_trades": 887,
+      "go": true,
+      "net_sharpe": 1.2646302478044262,
+      "profit_factor": 1.2564792397190763,
+      "net_return": 0.20614426661582708
+    },
+    "excluded_extreme": {
+      "n_trades": 287,
+      "go": true,
+      "net_sharpe": 1.0415879583864793,
+      "profit_factor": 1.2120625010743205,
+      "net_return": 0.06573720018838003
+    },
+    "borrowable_survives": true,
+    "alpha_fraction_from_extreme": 0.2417862495780855
+  },
+  "diag4_capacity": "unavailable (no ADV feed)",
+  "diag5": {
+    "extreme_threshold": 0.1565563725490196,
+    "extreme_n": 391,
+    "moderate_n": 1172,
+    "extreme_sweep": {
+      "levels": [
+        {
+          "bps": 0.0,
+          "n_trades": 287,
+          "go": true,
+          "net_sharpe": 1.078127541151817,
+          "profit_factor": 1.2203558961372303,
+          "max_drawdown": 0.014173975392695382,
+          "pct_positive_windows": 71.42857142857143,
+          "net_return": 0.06807033510902061,
+          "beta": 0.021633213627177905
+        },
+        {
+          "bps": 50.0,
+          "n_trades": 287,
+          "go": true,
+          "net_sharpe": 1.0415879583864793,
+          "profit_factor": 1.2120625010743205,
+          "max_drawdown": 0.014367993889457531,
+          "pct_positive_windows": 71.42857142857143,
+          "net_return": 0.06573720018838003,
+          "beta": 0.02167630363262242
+        },
+        {
+          "bps": 100.0,
+          "n_trades": 287,
+          "go": true,
+          "net_sharpe": 1.005036577231379,
+          "profit_factor": 1.2038227163580513,
+          "max_drawdown": 0.01456227483526995,
+          "pct_positive_windows": 71.42857142857143,
+          "net_return": 0.06340406526774767,
+          "beta": 0.021719536975882848
+        },
+        {
+          "bps": 200.0,
+          "n_trades": 287,
+          "go": true,
+          "net_sharpe": 0.9318999990610153,
+          "profit_factor": 1.1875112159685612,
+          "max_drawdown": 0.015067019730795606,
+          "pct_positive_windows": 71.42857142857143,
+          "net_return": 0.05873779542648405,
+          "beta": 0.02180643676743885
+        },
+        {
+          "bps": 300.0,
+          "n_trades": 287,
+          "go": true,
+          "net_sharpe": 0.8587209660614021,
+          "profit_factor": 1.1714178028412745,
+          "max_drawdown": 0.015576722004455479,
+          "pct_positive_windows": 71.42857142857143,
+          "net_return": 0.05407152558521022,
+          "beta": 0.021893919242367183
+        },
+        {
+          "bps": 500.0,
+          "n_trades": 287,
+          "go": true,
+          "net_sharpe": 0.71224817765277,
+          "profit_factor": 1.1398607338206628,
+          "max_drawdown": 0.016609514460507402,
+          "pct_positive_windows": 71.42857142857143,
+          "net_return": 0.04473898590268077,
+          "beta": 0.02207065767100805
+        },
+        {
+          "bps": 750.0,
+          "n_trades": 287,
+          "go": true,
+          "net_sharpe": 0.5289746842222178,
+          "profit_factor": 1.1016106897667306,
+          "max_drawdown": 0.01812577765915191,
+          "pct_positive_windows": 71.42857142857143,
+          "net_return": 0.03307331129949587,
+          "beta": 0.02229497314701404
+        }
+      ],
+      "breakeven": {
+        "net_sharpe_0.3": null,
+        "profit_factor_1.05": null,
+        "pct_positive_60": null,
+        "first_bar_fails_bps": null
+      }
+    },
+    "moderate_sweep": {
+      "levels": [
+        {
+          "bps": 0.0,
+          "n_trades": 887,
+          "go": true,
+          "net_sharpe": 1.3083618263201806,
+          "profit_factor": 1.2665607345826286,
+          "max_drawdown": 0.04987748678830428,
+          "pct_positive_windows": 85.71428571428571,
+          "net_return": 0.2133571634412268,
+          "beta": 0.12074449375563823
+        },
+        {
+          "bps": 50.0,
+          "n_trades": 887,
+          "go": true,
+          "net_sharpe": 1.2646302478044262,
+          "profit_factor": 1.2564792397190763,
+          "max_drawdown": 0.0504456996308148,
+          "pct_positive_windows": 85.71428571428571,
+          "net_return": 0.20614426661582708,
+          "beta": 0.12125969544167359
+        },
+        {
+          "bps": 100.0,
+          "n_trades": 887,
+          "go": true,
+          "net_sharpe": 1.2209094126413196,
+          "profit_factor": 1.2464769711666408,
+          "max_drawdown": 0.0510182991682645,
+          "pct_positive_windows": 85.71428571428571,
+          "net_return": 0.19893136979042825,
+          "beta": 0.12177959446115028
+        },
+        {
+          "bps": 200.0,
+          "n_trades": 887,
+          "go": true,
+          "net_sharpe": 1.1335034562358177,
+          "profit_factor": 1.2267140677867832,
+          "max_drawdown": 0.05217686310485381,
+          "pct_positive_windows": 85.71428571428571,
+          "net_return": 0.18450557613964813,
+          "beta": 0.12283375689518722
+        },
+        {
+          "bps": 300.0,
+          "n_trades": 887,
+          "go": true,
+          "net_sharpe": 1.0461509843458028,
+          "profit_factor": 1.2072711328259027,
+          "max_drawdown": 0.05335359618033675,
+          "pct_positive_windows": 85.71428571428571,
+          "net_return": 0.17007978248884315,
+          "beta": 0.12390753955612359
+        },
+        {
+          "bps": 500.0,
+          "n_trades": 887,
+          "go": true,
+          "net_sharpe": 0.8716351107323164,
+          "profit_factor": 1.1692986539226846,
+          "max_drawdown": 0.05579217241271983,
+          "pct_positive_windows": 85.71428571428571,
+          "net_return": 0.14122819518726315,
+          "beta": 0.12611631443551763
+        },
+        {
+          "bps": 750.0,
+          "n_trades": 887,
+          "go": true,
+          "net_sharpe": 0.6539204465893348,
+          "profit_factor": 1.1234901309102525,
+          "max_drawdown": 0.05905808396537848,
+          "pct_positive_windows": 71.42857142857143,
+          "net_return": 0.10516371106028144,
+          "beta": 0.12899852307771636
+        }
+      ],
+      "breakeven": {
+        "net_sharpe_0.3": null,
+        "profit_factor_1.05": null,
+        "pct_positive_60": null,
+        "first_bar_fails_bps": null
+      }
+    }
+  },
+  "read": [
+    "Flat-haircut breakeven: net Sharpe hits 0.3 at ~never bps; the first pre-registered bar fails at ~never bps.",
+    "The BORROWABLE (moderate) subset SURVIVES the bars on its own \u2014 the edge is NOT purely in the hard-to-borrow names.",
+    "~24.2% of the dollar alpha (at 50 bps) came from the EXTREME (top-quartile |surprise|, hard-to-borrow) tranche.",
+    "Capacity is unmeasured (no ADV feed): even if the edge survives borrow, deployable AUM is unknown.",
+    "Single bull regime; borrow rates are stylized assumptions, not a feed \u2014 treat breakevens as sensitivity, not a guarantee."
+  ]
+}

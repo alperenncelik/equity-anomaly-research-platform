@@ -1,0 +1,1225 @@
+{
+ "status": "BUILT",
+ "method": "per-name /eod; dollar volume = raw close x raw volume; trailing 63-market-day window (recency-enforced); ruling-A (common + major US exchange, no-ISIN price guard, '_old' excluded) + ruling-B foreign-ADR exclusion (foreign ISIN / name markers ADR|ADS|PLC|Sponsored + curated DCM)",
+ "known_residual": "US-registered ADRs of foreign firms (BABA/PDD/NIO-class: US ISIN, Common Stock, Country=USA, fundamentals CountryISO=US) are indistinguishable in EODHD free metadata and remain; they do not appear in top-10 fingerprints. Extending the curated list is a research-scope choice.",
+ "registration": "results/pit_universe_build_registration_2026-07.json",
+ "built_window": [
+  "2015-01-01",
+  "2026-06-30"
+ ],
+ "n_universe_codes": 18839,
+ "n_trading_days": 2889,
+ "n_quarters": 45,
+ "quarters": [
+  {
+   "quarter_end": "2015-06-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 1369,
+   "top10_by_rank": [
+    "NFLX",
+    "AAPL",
+    "AMZN",
+    "GOOGL",
+    "GOOG",
+    "BKNG",
+    "CMG",
+    "TSLA",
+    "NVDA",
+    "AVGO"
+   ]
+  },
+  {
+   "quarter_end": "2015-09-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 1353,
+   "top10_by_rank": [
+    "AMZN",
+    "GOOG",
+    "GOOGL",
+    "AAPL",
+    "NFLX",
+    "BKNG",
+    "CMG",
+    "TSLA",
+    "NVDA",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 149,
+    "removed": 149,
+    "retained": 2851
+   }
+  },
+  {
+   "quarter_end": "2015-12-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 1298,
+   "top10_by_rank": [
+    "AMZN",
+    "GOOGL",
+    "GOOG",
+    "CMG",
+    "AAPL",
+    "BKNG",
+    "NFLX",
+    "TSLA",
+    "NVDA",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 138,
+    "removed": 138,
+    "retained": 2862
+   }
+  },
+  {
+   "quarter_end": "2016-03-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 1293,
+   "top10_by_rank": [
+    "AMZN",
+    "GOOGL",
+    "CMG",
+    "GOOG",
+    "BKNG",
+    "NFLX",
+    "AAPL",
+    "TSLA",
+    "NVDA",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 126,
+    "removed": 126,
+    "retained": 2874
+   }
+  },
+  {
+   "quarter_end": "2016-06-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 1311,
+   "top10_by_rank": [
+    "AMZN",
+    "GOOGL",
+    "GOOG",
+    "CMG",
+    "BKNG",
+    "TSLA",
+    "NVDA",
+    "AAPL",
+    "NFLX",
+    "LDG"
+   ],
+   "churn_vs_prior": {
+    "added": 144,
+    "removed": 144,
+    "retained": 2856
+   }
+  },
+  {
+   "quarter_end": "2016-09-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 1282,
+   "top10_by_rank": [
+    "AMZN",
+    "CMG",
+    "NVDA",
+    "GOOGL",
+    "GOOG",
+    "BKNG",
+    "AAPL",
+    "TSLA",
+    "NFLX",
+    "LDG"
+   ],
+   "churn_vs_prior": {
+    "added": 143,
+    "removed": 143,
+    "retained": 2857
+   }
+  },
+  {
+   "quarter_end": "2016-12-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 1254,
+   "top10_by_rank": [
+    "AMZN",
+    "NVDA",
+    "GOOGL",
+    "GOOG",
+    "CMG",
+    "BKNG",
+    "AAPL",
+    "TSLA",
+    "NFLX",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 151,
+    "removed": 151,
+    "retained": 2849
+   }
+  },
+  {
+   "quarter_end": "2017-03-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 1233,
+   "top10_by_rank": [
+    "NVDA",
+    "AMZN",
+    "GOOGL",
+    "GOOG",
+    "TSLA",
+    "CMG",
+    "BKNG",
+    "AAPL",
+    "NFLX",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 126,
+    "removed": 126,
+    "retained": 2874
+   }
+  },
+  {
+   "quarter_end": "2017-06-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 1207,
+   "top10_by_rank": [
+    "NVDA",
+    "AMZN",
+    "TSLA",
+    "GOOGL",
+    "GOOG",
+    "BKNG",
+    "CMG",
+    "AAPL",
+    "NFLX",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 146,
+    "removed": 146,
+    "retained": 2854
+   }
+  },
+  {
+   "quarter_end": "2017-09-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 1174,
+   "top10_by_rank": [
+    "NVDA",
+    "AMZN",
+    "TSLA",
+    "GOOGL",
+    "GOOG",
+    "CMG",
+    "BKNG",
+    "AAPL",
+    "NFLX",
+    "PVX"
+   ],
+   "churn_vs_prior": {
+    "added": 134,
+    "removed": 134,
+    "retained": 2866
+   }
+  },
+  {
+   "quarter_end": "2017-12-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 1146,
+   "top10_by_rank": [
+    "NVDA",
+    "AMZN",
+    "GOOGL",
+    "TSLA",
+    "GOOG",
+    "BKNG",
+    "AAPL",
+    "CMG",
+    "NFLX",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 134,
+    "removed": 134,
+    "retained": 2866
+   }
+  },
+  {
+   "quarter_end": "2018-03-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 1136,
+   "top10_by_rank": [
+    "AMZN",
+    "NVDA",
+    "GOOGL",
+    "GOOG",
+    "TSLA",
+    "NFLX",
+    "AAPL",
+    "BKNG",
+    "CMG",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 146,
+    "removed": 146,
+    "retained": 2854
+   }
+  },
+  {
+   "quarter_end": "2018-06-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 1099,
+   "top10_by_rank": [
+    "AMZN",
+    "NVDA",
+    "GOOGL",
+    "TSLA",
+    "GOOG",
+    "NFLX",
+    "AAPL",
+    "BKNG",
+    "CMG",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 126,
+    "removed": 126,
+    "retained": 2874
+   }
+  },
+  {
+   "quarter_end": "2018-09-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 1078,
+   "top10_by_rank": [
+    "AMZN",
+    "NVDA",
+    "GOOGL",
+    "TSLA",
+    "NFLX",
+    "GOOG",
+    "AAPL",
+    "BKNG",
+    "CMG",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 140,
+    "removed": 140,
+    "retained": 2860
+   }
+  },
+  {
+   "quarter_end": "2018-12-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 1032,
+   "top10_by_rank": [
+    "AMZN",
+    "NVDA",
+    "GOOGL",
+    "GOOG",
+    "TSLA",
+    "NFLX",
+    "AAPL",
+    "BKNG",
+    "CMG",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 139,
+    "removed": 139,
+    "retained": 2861
+   }
+  },
+  {
+   "quarter_end": "2019-03-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 997,
+   "top10_by_rank": [
+    "AMZN",
+    "NVDA",
+    "GOOGL",
+    "TSLA",
+    "GOOG",
+    "NFLX",
+    "AAPL",
+    "BKNG",
+    "CMG",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 126,
+    "removed": 126,
+    "retained": 2874
+   }
+  },
+  {
+   "quarter_end": "2019-06-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 974,
+   "top10_by_rank": [
+    "AMZN",
+    "NVDA",
+    "TSLA",
+    "GOOGL",
+    "GOOG",
+    "AAPL",
+    "NFLX",
+    "CMG",
+    "BKNG",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 128,
+    "removed": 128,
+    "retained": 2872
+   }
+  },
+  {
+   "quarter_end": "2019-09-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 939,
+   "top10_by_rank": [
+    "AMZN",
+    "NVDA",
+    "GOOGL",
+    "GOOG",
+    "TSLA",
+    "NFLX",
+    "AAPL",
+    "CMG",
+    "BKNG",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 122,
+    "removed": 122,
+    "retained": 2878
+   }
+  },
+  {
+   "quarter_end": "2019-12-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 898,
+   "top10_by_rank": [
+    "AMZN",
+    "NVDA",
+    "TSLA",
+    "GOOGL",
+    "GOOG",
+    "AAPL",
+    "NFLX",
+    "CMG",
+    "BKNG",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 135,
+    "removed": 135,
+    "retained": 2865
+   }
+  },
+  {
+   "quarter_end": "2020-03-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 886,
+   "top10_by_rank": [
+    "AMZN",
+    "TSLA",
+    "NVDA",
+    "GOOGL",
+    "GOOG",
+    "AAPL",
+    "BKNG",
+    "NFLX",
+    "CMG",
+    "LHC-UN"
+   ],
+   "churn_vs_prior": {
+    "added": 140,
+    "removed": 140,
+    "retained": 2860
+   }
+  },
+  {
+   "quarter_end": "2020-06-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 862,
+   "top10_by_rank": [
+    "AMZN",
+    "TSLA",
+    "NVDA",
+    "GOOGL",
+    "GOOG",
+    "AAPL",
+    "NFLX",
+    "CMG",
+    "BKNG",
+    "HAI"
+   ],
+   "churn_vs_prior": {
+    "added": 135,
+    "removed": 135,
+    "retained": 2865
+   }
+  },
+  {
+   "quarter_end": "2020-09-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 909,
+   "top10_by_rank": [
+    "AMZN",
+    "TSLA",
+    "NVDA",
+    "GOOG",
+    "GOOGL",
+    "AAPL",
+    "NFLX",
+    "CMG",
+    "BKNG",
+    "MSFT"
+   ],
+   "churn_vs_prior": {
+    "added": 221,
+    "removed": 221,
+    "retained": 2779
+   }
+  },
+  {
+   "quarter_end": "2020-12-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 867,
+   "top10_by_rank": [
+    "AMZN",
+    "NVDA",
+    "TSLA",
+    "GOOG",
+    "GOOGL",
+    "NFLX",
+    "CMG",
+    "BKNG",
+    "AAPL",
+    "HAI"
+   ],
+   "churn_vs_prior": {
+    "added": 212,
+    "removed": 212,
+    "retained": 2788
+   }
+  },
+  {
+   "quarter_end": "2021-03-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 924,
+   "top10_by_rank": [
+    "AMZN",
+    "NVDA",
+    "TSLA",
+    "GOOGL",
+    "GOOG",
+    "BKNG",
+    "NFLX",
+    "CMG",
+    "GME",
+    "AAPL"
+   ],
+   "churn_vs_prior": {
+    "added": 313,
+    "removed": 313,
+    "retained": 2687
+   }
+  },
+  {
+   "quarter_end": "2021-06-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 851,
+   "top10_by_rank": [
+    "AMZN",
+    "NVDA",
+    "GOOGL",
+    "GOOG",
+    "TSLA",
+    "CMG",
+    "BKNG",
+    "NFLX",
+    "AAPL",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 227,
+    "removed": 227,
+    "retained": 2773
+   }
+  },
+  {
+   "quarter_end": "2021-09-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 796,
+   "top10_by_rank": [
+    "AMZN",
+    "GOOGL",
+    "NVDA",
+    "GOOG",
+    "TSLA",
+    "CMG",
+    "BKNG",
+    "NFLX",
+    "AAPL",
+    "HAI"
+   ],
+   "churn_vs_prior": {
+    "added": 204,
+    "removed": 204,
+    "retained": 2796
+   }
+  },
+  {
+   "quarter_end": "2021-12-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 712,
+   "top10_by_rank": [
+    "AMZN",
+    "NVDA",
+    "GOOGL",
+    "TSLA",
+    "GOOG",
+    "NFLX",
+    "BKNG",
+    "CMG",
+    "AAPL",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 205,
+    "removed": 205,
+    "retained": 2795
+   }
+  },
+  {
+   "quarter_end": "2022-03-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 665,
+   "top10_by_rank": [
+    "AMZN",
+    "NVDA",
+    "GOOGL",
+    "GOOG",
+    "TSLA",
+    "BKNG",
+    "CMG",
+    "NFLX",
+    "AAPL",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 160,
+    "removed": 160,
+    "retained": 2840
+   }
+  },
+  {
+   "quarter_end": "2022-06-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 628,
+   "top10_by_rank": [
+    "AMZN",
+    "NVDA",
+    "GOOGL",
+    "TSLA",
+    "GOOG",
+    "BKNG",
+    "NFLX",
+    "CMG",
+    "AAPL",
+    "AVGO"
+   ],
+   "churn_vs_prior": {
+    "added": 122,
+    "removed": 122,
+    "retained": 2878
+   }
+  },
+  {
+   "quarter_end": "2022-09-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 598,
+   "top10_by_rank": [
+    "NVDA",
+    "TSLA",
+    "NFLX",
+    "BKNG",
+    "CMG",
+    "AAPL",
+    "AVGO",
+    "AMZN",
+    "AMD",
+    "MSFT"
+   ],
+   "churn_vs_prior": {
+    "added": 115,
+    "removed": 115,
+    "retained": 2885
+   }
+  },
+  {
+   "quarter_end": "2022-12-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 553,
+   "top10_by_rank": [
+    "NVDA",
+    "NFLX",
+    "CMG",
+    "TSLA",
+    "BKNG",
+    "AAPL",
+    "AVGO",
+    "LRCX",
+    "AMZN",
+    "MSFT"
+   ],
+   "churn_vs_prior": {
+    "added": 128,
+    "removed": 128,
+    "retained": 2872
+   }
+  },
+  {
+   "quarter_end": "2023-03-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 523,
+   "top10_by_rank": [
+    "NVDA",
+    "TSLA",
+    "NFLX",
+    "CMG",
+    "BKNG",
+    "AVGO",
+    "AAPL",
+    "MSFT",
+    "LRCX",
+    "AMZN"
+   ],
+   "churn_vs_prior": {
+    "added": 121,
+    "removed": 121,
+    "retained": 2879
+   }
+  },
+  {
+   "quarter_end": "2023-06-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 474,
+   "top10_by_rank": [
+    "NVDA",
+    "CMG",
+    "TSLA",
+    "NFLX",
+    "BKNG",
+    "AVGO",
+    "AAPL",
+    "MSFT",
+    "AMD",
+    "LRCX"
+   ],
+   "churn_vs_prior": {
+    "added": 127,
+    "removed": 127,
+    "retained": 2873
+   }
+  },
+  {
+   "quarter_end": "2023-09-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 440,
+   "top10_by_rank": [
+    "NVDA",
+    "TSLA",
+    "CMG",
+    "NFLX",
+    "BKNG",
+    "AVGO",
+    "AAPL",
+    "SMCI",
+    "MSFT",
+    "LRCX"
+   ],
+   "churn_vs_prior": {
+    "added": 124,
+    "removed": 124,
+    "retained": 2876
+   }
+  },
+  {
+   "quarter_end": "2023-12-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 407,
+   "top10_by_rank": [
+    "NVDA",
+    "TSLA",
+    "AVGO",
+    "CMG",
+    "NFLX",
+    "BKNG",
+    "AAPL",
+    "MSFT",
+    "SMCI",
+    "AMZN"
+   ],
+   "churn_vs_prior": {
+    "added": 110,
+    "removed": 110,
+    "retained": 2890
+   }
+  },
+  {
+   "quarter_end": "2024-03-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 374,
+   "top10_by_rank": [
+    "NVDA",
+    "SMCI",
+    "AVGO",
+    "CMG",
+    "BKNG",
+    "TSLA",
+    "NFLX",
+    "MSTR",
+    "AMD",
+    "AAPL"
+   ],
+   "churn_vs_prior": {
+    "added": 110,
+    "removed": 110,
+    "retained": 2890
+   }
+  },
+  {
+   "quarter_end": "2024-06-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 330,
+   "top10_by_rank": [
+    "NVDA",
+    "SMCI",
+    "CMG",
+    "AVGO",
+    "MSTR",
+    "BKNG",
+    "NFLX",
+    "TSLA",
+    "AAPL",
+    "LRCX"
+   ],
+   "churn_vs_prior": {
+    "added": 114,
+    "removed": 114,
+    "retained": 2886
+   }
+  },
+  {
+   "quarter_end": "2024-09-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 300,
+   "top10_by_rank": [
+    "SMCI",
+    "NVDA",
+    "BKNG",
+    "NFLX",
+    "TSLA",
+    "AAPL",
+    "LRCX",
+    "MSFT",
+    "AMZN",
+    "AMD"
+   ],
+   "churn_vs_prior": {
+    "added": 129,
+    "removed": 129,
+    "retained": 2871
+   }
+  },
+  {
+   "quarter_end": "2024-12-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 257,
+   "top10_by_rank": [
+    "NVDA",
+    "TSLA",
+    "NFLX",
+    "BKNG",
+    "ESSA",
+    "AAPL",
+    "MSFT",
+    "AMZN",
+    "KLAC",
+    "MSTR"
+   ],
+   "churn_vs_prior": {
+    "added": 116,
+    "removed": 116,
+    "retained": 2884
+   }
+  },
+  {
+   "quarter_end": "2025-03-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 212,
+   "top10_by_rank": [
+    "NFLX",
+    "NVDA",
+    "BKNG",
+    "TSLA",
+    "AAPL",
+    "META",
+    "MSFT",
+    "AMZN",
+    "PLTR",
+    "KLAC"
+   ],
+   "churn_vs_prior": {
+    "added": 126,
+    "removed": 126,
+    "retained": 2874
+   }
+  },
+  {
+   "quarter_end": "2025-06-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 187,
+   "top10_by_rank": [
+    "NFLX",
+    "TSLA",
+    "BKNG",
+    "NVDA",
+    "AAPL",
+    "PLTR",
+    "KLAC",
+    "MSFT",
+    "META",
+    "AMZN"
+   ],
+   "churn_vs_prior": {
+    "added": 117,
+    "removed": 117,
+    "retained": 2883
+   }
+  },
+  {
+   "quarter_end": "2025-09-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 141,
+   "top10_by_rank": [
+    "NFLX",
+    "NVDA",
+    "TSLA",
+    "BKNG",
+    "AAPL",
+    "PLTR",
+    "MSFT",
+    "AMZN",
+    "KLAC",
+    "META"
+   ],
+   "churn_vs_prior": {
+    "added": 147,
+    "removed": 147,
+    "retained": 2853
+   }
+  },
+  {
+   "quarter_end": "2025-12-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 87,
+   "top10_by_rank": [
+    "TSLA",
+    "NVDA",
+    "BKNG",
+    "NFLX",
+    "AAPL",
+    "KLAC",
+    "MSFT",
+    "AMD",
+    "AMZN",
+    "META"
+   ],
+   "churn_vs_prior": {
+    "added": 136,
+    "removed": 136,
+    "retained": 2864
+   }
+  },
+  {
+   "quarter_end": "2026-03-31",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 45,
+   "top10_by_rank": [
+    "BKNG",
+    "NVDA",
+    "TSLA",
+    "KLAC",
+    "MU",
+    "MSFT",
+    "AAPL",
+    "SNDK",
+    "AMZN",
+    "GOOGL"
+   ],
+   "churn_vs_prior": {
+    "added": 133,
+    "removed": 133,
+    "retained": 2867
+   }
+  },
+  {
+   "quarter_end": "2026-06-30",
+   "counts_per_tier": {
+    "tier1": 500,
+    "tier2": 1000,
+    "tier3": 1500
+   },
+   "n_ranked": 3000,
+   "n_delisted_included": 0,
+   "top10_by_rank": [
+    "MU",
+    "NVDA",
+    "TSLA",
+    "SNDK",
+    "KLAC",
+    "AMD",
+    "MSFT",
+    "INTC",
+    "AAPL",
+    "AMZN"
+   ],
+   "churn_vs_prior": {
+    "added": 140,
+    "removed": 140,
+    "retained": 2860
+   }
+  }
+ ]
+}

@@ -11,7 +11,7 @@ external market data. It composes provider clients behind structural Protocols:
 
 Every fetch goes through a process-wide `SharedCache` (`connectors/cache.py`):
 
-- **TTL per category** (configurable, see `docs/ENVIRONMENT.md`).
+- **TTL per category** (configurable, see `docs/platform/ENVIRONMENT.md`).
 - **Single-flight coalescing** — concurrent requests for the same key trigger one
   upstream call; the rest receive that result. Thread-safe (sync path) and
   async-safe (async path), sharing one store.

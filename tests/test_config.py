@@ -50,7 +50,7 @@ def test_defaults_match_prior():
 
 
 def test_recalibrated_defaults():
-    # The institutional-grade recalibration values (see docs/parameter_rationale.md).
+    # The institutional-grade recalibration values (see docs/platform/parameter_rationale.md).
     _clear(
         "RISK_NET_EXPOSURE_LIMIT",
         "RISK_MAX_POSITIONS_PER_STRATEGY",

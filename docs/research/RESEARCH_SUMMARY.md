@@ -1,0 +1,106 @@
+# Edge research — executive summary
+
+One-page verdict on the systematic-edge search: **11 completed pre-registered
+family tests** — six on a closed ~455-name US large-cap universe (2022-2026),
+then replications, a survivorship-delta experiment, and two new hypotheses on a
+survivorship-free point-in-time universe (2015-2026) under the Deflated-Sharpe
+anti-p-hacking rule. Full narrative + evidence:
+[`edge-research-log.md`](edge-research-log.md) (sections 1-14); every number
+traces to a committed JSON in [`../../results/`](../../results/).
+
+## Verdict table
+
+| strategy | pre-registered bars | headline result (net of costs) | verdict |
+|---|---|---|---|
+| **Pairs** — z-score reversion, 20 hand-picked pairs | Sharpe > 0.3 · PF > 1.05 · %pos > 60 · maxDD ≤ 25% | walk-forward **Sharpe −0.87**, PF 0.48, −2.0% (negative **in-sample too**) | **NO EDGE** |
+| **Stat-arb** — PCA residual reversal, dollar-neutral | + gross Sharpe > 0.5 · maxDD ≤ 15% | walk-forward **net −0.99 / gross −0.72** Sharpe, 42% positive windows (IS folds collapsed OOS) | **NO-GO** (overfit) |
+| **PEAD long** — signed EPS-surprise drift, diversified WF | + **must survive net of market** | unhedged **GO (Sharpe 1.14)** → hedged **−0.56** (+42% → −15%) | **NO-GO net of market** (bull beta) |
+| **PEAD short** — negative-surprise names, SPY-hedged | + must survive net of market | bull-window OOS **GO (Sharpe 1.32)**, borrow-robust to ≥750 bps; but **−1.58 Sharpe in the 2022 bear**, filter salvage rejected | **GO but bull-conditional** — not all-weather |
+| **Betting-against-beta (H1)** -- sector-neutral, ex-ante beta-neutral low-beta | Sharpe > 0.3, PF > 1.05, %pos > 60, maxDD <= 15%, aligned \|beta\| < 0.15, regime gate | walk-forward **Sharpe -0.59**, PF 0.90, maxDD 32%, **beta leaked -0.28 short-market every fold** (the "hedge" failed ex-post); no gross alpha underneath | **NO-GO** (all five bars fail) |
+| **Residual momentum (H2)** -- sector- + market-residualized 12-2/6-1, dollar-neutral | same bars + worst OOS month > -8% tripwire | walk-forward **Sharpe 0.23**, PF 1.03, maxDD 17.4% (3/6 bars fail; %pos 71%, beta -0.13 and tripwire pass); **raw-momentum control matched the residual book** -- the idiosyncratic thesis unsupported; no cost headroom (300 bps borrow -> 0.03) | **NO-GO** (positive but sub-bar) |
+| **PEAD short REPLICATION** (EODHD split_only, unseen 2015-2021 PRIMARY; 2015-2026 secondary diag) -- ruling R1-R4, `replication_registration_2026-07.json` | same section-4 bars, unchanged | headline (market-neutral, hold 40) **Sharpe -0.05 primary** (NO-GO); secondary hold-60 0.41 GO is diagnostic-only and cannot upgrade a primary fail; **R4 SPY-below-200dMA gate NEGATIVE both windows (-0.15 / -0.49)** -- bull-conditional reconfirmed | **NO-GO** (sec. 10) |
+| **Residual momentum (H2) replication** (same source/windows) -- `replication_registration_2026-07.json` | same section-9 bars, unchanged | **Sharpe -0.27 primary** (5/6 bars fail; **raw BEATS residual** -0.20 vs -0.27), -0.10 secondary; counter-cyclical (R4 all-weather label) but bars fail; low-n 2020 leg flips sign +3.77 -> -2.41 | **NO-GO** (sec. 11) |
+| **Defensive low-volatility (C1 / H1b)** -- PIT tier1+2 total-return 2015-2026, total-vol sort, dollar-neutral, `|beta|` gate, DSR N=10 (`lowvol/params.py`) | Sharpe > 0.3 - PF > 1.05 - %pos > 60 - maxDD <= 15% - `\|beta\|` < 0.15 - DSR >= 0.95 | **Sharpe 0.15**, PF 0.83, %pos 24%, maxDD -94.6%, **aligned beta -0.53 (short-beta EVERY fold -- the section-8 leak signature)**; all-weather gate passes (+0.57) but the book is short-market, not market-neutral; 5/5 bars + DSR fail | **NO-GO** (sec. 13) |
+| **Small/mid-cap PEAD (C2, tier2/3)** -- PIT tier2/3 total-return 2015-2026, hedged-long, **ADV cost model** + 10% participation cap, 1.0x gross cap, DSR N=11 (`peadmc/params.py`) | Sharpe > 0.3 - PF > 1.05 - %pos > 60 - maxDD <= 15% - `\|beta\|` < 0.15 (NET of ADV costs) - DSR >= 0.95 | **drift is real GROSS (Sharpe 0.30, +41%) but realistic ADV costs HALVE it to net Sharpe 0.14 (+10%)** -- the gross-to-net gap IS the finding (Chordia et al. 2009 confirmed); 4/5 bars fail (beta -0.01 passes, hedge clean), DSR 0.00, 2x-cost stress negative; participation cap never binds at $100k (costs not capacity) | **NO-GO** (sec. 14) |
+
+**Bottom line: no validated all-weather deployable edge -- six families tested, zero
+survivors.** The only survivor net of market (the short-hedged PEAD book) is real but
+**bull-conditional** and cannot be OOS-validated in this sample (the walk-forward OOS
+contains no bear). Both July-2026 committee hypotheses (betting-against-beta / H1, residual momentum / H2) ran
+fully pre-registered -- window fixed by a committed Polygon-depth probe (plan serves 2022+
+only), bars in `params.py` before any run, stopping rules honored (no sweeps, no re-runs)
+-- and both are honest NO-GOs. The remaining directions all need data the platform lacks
+(a second bear of history, point-in-time fundamentals, or volume/ADV), so the next step
+is a **data-capability decision, not another closes-only hypothesis.**
+
+**Replication update (2026-07-03, sections 10-11).** With the EODHD entitlement the two
+deployable-adjacent books were re-run pre-registered on STRICTLY UNSEEN 2015-2021 data
+(split_only pricing, rulings R1-R4). Both are NO-GO and both are WORSE than their original
+2022-2026 runs: PEAD-short's headline market-neutral Sharpe falls to -0.05 and the new R4
+SPY-below-200dMA regime gate is negative in both windows (bull-conditionality confirmed on
+a second sample, not just inferred); residual momentum falls to -0.27 with the raw-momentum
+control now BEATING the residual book. The unseen window did not rescue either edge -- it
+weakened both. Verdicts above are unchanged; the replications add out-of-sample evidence,
+they do not edit any prior section.
+
+**Next phase.** Research continues on a **point-in-time investable universe** (delisted
+names included; dollar-volume tiers -- [`pit-universe.md`](pit-universe.md)) with the
+**Deflated Sharpe Ratio anti-p-hacking rule in force** (every verdict reports DSR vs the
+trial ledger; a GO requires DSR >= 0.95 -- [`dsr-rule.md`](dsr-rule.md)).
+
+**First PIT result (family test #9, log section 12).** The survivorship-delta experiment
+re-ran PEAD-short on the survivorship-free PIT universe vs a survivor-only control: the
+primary-window survivorship delta is **IMMATERIAL** (dS = -0.068, both NO-GO), and its sign
+is a mild survivorship-*flatter* (the delisted losers add gross P&L but more tail risk),
+the OPPOSITE of the hypothesis. **Survivorship is not the lever for PEAD-short** -- the
+large-cap null generalizes -- so the program deprioritizes universe expansion for this book.
+
+## Three findings worth remembering
+
+1. **The long "edge" was bull-market beta — and we only caught it by fixing a bug.** The
+   walk-forward reported beta ≈ 0 (reassuring). That was a `benchmark_comparison`
+   **alignment artifact** — it positionally zipped two de-phased date series and destroyed
+   the covariance. Re-computing beta with point-in-time SPY aligned to each stitched date
+   gave **+0.34**; hedging the market turned the +42% GO into a −15% **NO-GO**. The "alpha"
+   was the bull carrying a net-long book.
+
+2. **The short drift is genuine market-adjusted alpha — but only in up-trends.** Event-level
+   market-adjusted CAR for negative-surprise names is **+1.35% (t ≈ 5.0)** at hold 40; the
+   hedged short book is a Sharpe-1.3 GO in the bull-window OOS and **robust to borrow** (net
+   Sharpe survives to ≥ 750 bps flat; the *borrowable* subset alone is GO). **But** it
+   **lost money in the 2022 bear (Sharpe −1.58)** and below SPY's 200-day MA (−0.58): the
+   alpha reverses sign when beaten-down names squeeze in a falling market.
+
+3. **The honesty machinery forced the right "no".** The obvious salvage — a 200-day MA
+   risk-off filter — was tested with the anti-cherry-pick guards built in: the pre-declared
+   200-day window barely moved Sharpe (0.67 → 0.71), 250-day made it **worse** (0.53), only
+   150-day helped (1.07 → window-luck), the lift is in-sample day-removal, and the identical
+   mask helped **passive SPY more** (0.64 → 0.74) than our book. A pre-committed stopping
+   rule turned that into a documented **NO — stop and pivot**, not another tuning loop.
+
+## How this was tested
+
+> - **Pre-registered bars**, fixed before each run, never moved (net Sharpe > 0.3 · PF > 1.05
+>   · %positive windows > 60 · maxDD ≤ 25%; the short book adds *survive net of market*).
+> - **Walk-forward, no look-ahead** — IS picks params, OOS judges; leakage controlled by
+>   entry-date fold assignment + full-hold attribution; point-in-time prices. (Folds are
+>   calendar-contiguous — no formal purge/embargo; the entry-date attribution is what stops a
+>   trade being scored twice.)
+> - **No fabricated numbers** — all figures from pure code; unavailable data (real borrow,
+>   dollar-ADV/capacity, VIX) reported **"unavailable"** or as a **labelled proxy/assumption**,
+>   never invented.
+> - **Net of costs** (commission + slippage; shorts also net of a disclosed borrow haircut).
+> - **Additive & offline** — new module + dev script + network-free tests per experiment; the
+>   live pipeline is never touched and no prior verdict is edited to fit a later result.
+> - **Evidence:** every table → a committed JSON in `results/` with its exact reproduce
+>   command (`results/README.md`); key charts in `docs/figures/`.
+
+*Caveats that qualify every "GO": single bull regime with one in-sample bear (2022, n≈259
+days); EPS-surprise only (no revenue in the feed); survivorship in the 455-name list; small
+short sample (~1.5k events); deployable capacity unmeasured (no volume/ADV feed).*
+
+*Pricing convention: all sections 1-9 use SPLIT-ONLY prices (Polygon adjusted=true), so
+returns EXCLUDE dividends -- long legs understated, shorts undercharged, partly netting in
+dollar-neutral books; this may somewhat flatter the section-4 short-PEAD GO (short names'
+yield vs SPY). Disclosure, not a recomputation -- see the 2026-07 dividend-treatment methods
+addendum in the research log.*

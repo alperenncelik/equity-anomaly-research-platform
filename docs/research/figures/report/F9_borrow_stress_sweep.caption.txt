@@ -1,0 +1,3 @@
+F9. The section-5 flat borrow-haircut sweep for the market-neutral short-PEAD book: net Sharpe stays above the 0.3 bar out to >=750 bps/yr. Borrow cost is survivable; the unresolved risk is capacity (no ADV feed at the time), not financing.
+
+Source JSON: pead_short_borrow_stress.json

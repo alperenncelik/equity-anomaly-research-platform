@@ -263,12 +263,14 @@ def _get_sentiment(ticker: str, text: str, md=None) -> Optional[float]:
     try:
         if md is None:
             from connectors.market_data import get_market_data_service
+
             md = get_market_data_service()
         news = md.get_news(ticker, limit=s.sentiment_max_headlines)
     except Exception as e:
         log.warning("[pead] news fetch failed for %s: %s", ticker, e)
         return None
     from ai.news_sentiment import score_news
+
     return score_news(news)
 
 

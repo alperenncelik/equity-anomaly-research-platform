@@ -65,9 +65,7 @@ def test_alpaca_map_portfolio_history_native_no_fabrication():
     from connectors.alpaca_connector import _map_portfolio_history
 
     # equity series with a None gap and a non-finite point → dropped, rest native
-    h = _map_portfolio_history(
-        SimpleNamespace(equity=["100", 101.5, None, float("inf"), 103])
-    )
+    h = _map_portfolio_history(SimpleNamespace(equity=["100", 101.5, None, float("inf"), 103]))
     ok = h == [100.0, 101.5, 103.0] and all(type(v) is float for v in h)
     # no usable series → None (fall back to journal, never an empty/fake curve)
     ok = ok and _map_portfolio_history(SimpleNamespace(equity=[])) is None

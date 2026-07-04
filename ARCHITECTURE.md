@@ -9,7 +9,7 @@
 2. **Everything pluggable is a registered provider/adapter.** Data providers,
    feature providers, brokers, and agents each sit behind an interface + registry
    and are selected by config. Adding an integration = implement + register +
-   set an env flag (see `docs/cookbooks.md`).
+   set an env flag (see `docs/platform/cookbooks.md`).
 3. **No fabrication.** Unimplemented sources expose the interface and report
    *unavailable*; they never return fake values.
 4. **JSON / checkpoint safe.** Every value written to graph state is a native
@@ -35,7 +35,10 @@ research_node → strategies_node → portfolio_node → risk_node
 - **portfolio_node** → `agents/portfolio_agent`: deterministic two-leg pair
   sizing + LLM-reasoned PEAD sizing within caps (deterministic fallback).
 - **risk_node** → `risk/rule_engine` (hard rules; LLM only explains breaches).
-- **human_gate_node** → Telegram ✅/❌; the graph pauses here.
+- **human_gate_node** → operator approval via the transport-agnostic
+  `ControlChannel` (`control/channel.py`; Telegram is the default transport:
+  ✅/❌ buttons, per-position approve/reject, /halt kill switch); the graph
+  pauses here.
 - **execute_node** → compliance check → `connectors/order_builder` → `get_broker()`
   → trade journal.
 
@@ -45,15 +48,17 @@ State schema: `graph/state.py` (TypedDicts). Topology: `graph/pipeline.py`.
 
 | Subsystem | Module | Doc |
 |-----------|--------|-----|
-| Data layer (cache, rate-limit, providers) | `connectors/market_data.py`, `connectors/{polygon,eodhd,fred}_connector.py`, `connectors/cache.py`, `connectors/rate_limiter.py` | [data](docs/data-layer.md) |
+| Data layer (cache, rate-limit, providers) | `connectors/market_data.py`, `connectors/{polygon,eodhd,fred}_connector.py`, `connectors/cache.py`, `connectors/rate_limiter.py` | [data](docs/platform/data-layer.md) |
 | Strategies | `strategies/` | see code docstrings |
-| AI reasoning layer | `ai/features.py`, `ai/providers/` | [ai](docs/ai-layer.md) |
+| AI reasoning layer | `ai/features.py`, `ai/providers/` | [ai](docs/platform/ai-layer.md) |
 | Agents | `agents/` | — |
-| Risk | `risk/rule_engine.py`, `risk/config.py`, `risk/{sectors,sizing,live_monitor}.py` | [risk](docs/risk-management.md) |
-| Brokers | `connectors/brokers/` | [brokers](docs/brokers.md) |
-| Analytics | `analytics/` | [analytics](docs/analytics.md) |
-| Backtest (offline, dev-only) | `backtest/`, `scripts/backtest_pairs.py` | [backtest](docs/backtest.md) |
-| Config & logging | `config/settings.py`, `config/logging_setup.py` | [env](docs/ENVIRONMENT.md) |
+| Risk | `risk/rule_engine.py`, `risk/config.py`, `risk/{sectors,sizing,live_monitor}.py` | [risk](docs/platform/risk-management.md) |
+| Brokers | `connectors/brokers/` | [brokers](docs/platform/brokers.md) |
+| Analytics | `analytics/` | [analytics](docs/platform/analytics.md) |
+| Operator control | `control/` (ControlChannel, kill switch, health), `connectors/telegram_connector.py` | see code docstrings |
+| Backtest (offline, dev-only) | `backtest/`, `scripts/backtest_pairs.py` | [backtest](docs/platform/backtest.md) |
+| Research harnesses (offline, dev-only) | `statarb/`, `peadbt/`, `lowbeta/`, `resmom/`, `lowvol/`, `peadmc/`, `pituniverse/`, `stats/` | [strategy register](docs/README.md), [research docs](docs/research/) |
+| Config & logging | `config/settings.py`, `config/logging_setup.py` | [env](docs/platform/ENVIRONMENT.md) |
 
 ## Data flow (one trading day)
 

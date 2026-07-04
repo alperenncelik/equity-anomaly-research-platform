@@ -55,7 +55,7 @@ class DiskCachedPriceProvider:
             log.warning("[backtest-cache] unreadable %s (%s) — refetching", path, e)
             return False, None
         if raw is None:
-            return True, []  # cached empty sentinel
+            return True, []
         return True, [float(x) for x in raw]
 
     def _store(self, path: str, value) -> None:
@@ -66,7 +66,46 @@ class DiskCachedPriceProvider:
             json.dump(payload, f)
         os.replace(tmp, path)  # atomic — a crash mid-write never leaves a partial file
 
+    # -- raw-JSON load/store (bars: dict rows, not float lists) ----------------
+    def _load_raw(self, path: str):
+        if not os.path.exists(path):
+            return False, None
+        try:
+            with open(path) as f:
+                raw = json.load(f)
+        except (OSError, ValueError) as e:
+            log.warning("[backtest-cache] unreadable %s (%s) -- refetching", path, e)
+            return False, None
+        return True, ([] if raw is None else raw)
+
+    def _store_raw(self, path: str, value) -> None:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        payload = None if not value else value
+        tmp = path + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(payload, f)
+        os.replace(tmp, path)
+
     # ── cached PriceProvider methods ─────────────────────────────────────────
+    def get_bars_asof(self, ticker: str, end_date, lookback_days: int = 60):
+        """Cached raw daily bars (incl. VOLUME): the full provider payload is
+        persisted, so volume stays in the cached payload even before anything
+        consumes it. Provider without bars support -> [] (unavailable, not
+        fabricated)."""
+        fetch = getattr(self._wrapped, "get_bars_asof", None)
+        if fetch is None:
+            log.warning("[backtest-cache] wrapped provider has no get_bars_asof -- returning []")
+            return []
+        path = self._path(ticker, f"bars_{end_date}_{lookback_days}.json")
+        found, val = self._load_raw(path)
+        if found:
+            self.hits += 1
+            return val
+        self.misses += 1
+        result = fetch(ticker, end_date, lookback_days)
+        self._store_raw(path, result)
+        return list(result) if result else []
+
     def get_closes_asof(self, ticker: str, end_date, lookback_days: int = 60):
         path = self._path(ticker, f"{end_date}_{lookback_days}.json")
         found, val = self._load(path)
@@ -109,5 +148,20 @@ class DiskCachedPriceProvider:
 def wrap_if_enabled(provider, cache_dir: str = DEFAULT_CACHE_DIR, enabled: bool = True):
     """Return a DiskCachedPriceProvider wrapping `provider`, or `provider`
     unchanged when caching is disabled (--no-cache). Keeps the wiring decision in
-    one testable place."""
-    return DiskCachedPriceProvider(provider, cache_dir) if enabled else provider
+    one testable place.
+
+    If the provider declares a non-polygon `price_asof_tag` (the additive
+    backtest price source + adjustment mode, e.g. "eodhd_split_only"), the
+    DEFAULT cache dir gets a `_<tag>` suffix so files fetched under a different
+    source OR adjustment mode can never be served for one another. The
+    historical polygon layout (tag "polygon") is byte-for-byte unchanged."""
+    if not enabled:
+        return provider
+    tag = str(
+        getattr(provider, "price_asof_tag", None)
+        or getattr(provider, "price_asof_source", "polygon")
+        or "polygon"
+    ).lower()
+    if cache_dir == DEFAULT_CACHE_DIR and tag != "polygon":
+        cache_dir = f"{DEFAULT_CACHE_DIR}_{tag}"
+    return DiskCachedPriceProvider(provider, cache_dir)

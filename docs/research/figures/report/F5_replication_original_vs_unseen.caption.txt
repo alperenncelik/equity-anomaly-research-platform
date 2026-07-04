@@ -1,0 +1,3 @@
+F5. Net Sharpe of the two deployable-adjacent books on their original 2022-2026 window vs the strictly-unseen 2015-2021 replication (sections 10-11). Both fall below the 0.3 bar out of sample; the unseen window did not rescue either edge, it weakened both.
+
+Source JSON: pead_short_walkforward.json, pead_short_primary_2015_2021.json, resmom_walkforward.json, resmom_primary_2015_2021.json

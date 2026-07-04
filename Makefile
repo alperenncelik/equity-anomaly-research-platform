@@ -2,8 +2,11 @@
 VENV ?= venv
 PY   ?= $(VENV)/bin/python
 PIP  ?= $(VENV)/bin/pip
-RUFF ?= $(VENV)/bin/ruff
-BLACK ?= $(VENV)/bin/black
+# Invoke tools as modules via $(PY): the venv/bin/* console scripts carry a
+# hardcoded shebang that breaks if the project folder is renamed/moved, but
+# $(PY) -m still works. See CONTRIBUTING.md (Dev setup).
+RUFF ?= $(PY) -m ruff
+BLACK ?= $(PY) -m black
 
 .PHONY: help install install-dev test test-live lint format run clean
 

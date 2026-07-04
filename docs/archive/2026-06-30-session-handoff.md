@@ -1,7 +1,7 @@
 # Session Handoff — 2026-06-30
 
 Quick-start context for a new chat. Read this + `CLAUDE.md` + `ARCHITECTURE.md`.
-To resume in a new chat, say: *"Read SESSION_HANDOFF.md and docs/ml_phase0_brief.md,
+To resume in a new chat, say: *"Read SESSION_HANDOFF.md and docs/ml/ml-phase0-brief.md,
 we're continuing the hedge_fund project."*
 
 ## System & deployment
@@ -61,7 +61,7 @@ we're continuing the hedge_fund project."*
     PEAD `sentiment_score` stays `None` (never 0). ML capture's `sentiment_score` fills in
     automatically once enabled. Network-free tests added (`tests/test_news_sentiment.py`,
     sentiment cases in `tests/test_ai.py` + `tests/test_strategy_layer.py`). Docs:
-    `docs/ai-layer.md`, `docs/ENVIRONMENT.md`. Scope = sentiment feature only (briefing-news +
+    `docs/platform/ai-layer.md`, `docs/platform/ENVIRONMENT.md`. Scope = sentiment feature only (briefing-news +
     event/catalyst extraction remain later phases). **To activate**: set
     `FEATURE_SENTIMENT_ENABLED=true` in `.env` and redeploy.
 
@@ -76,7 +76,7 @@ we're continuing the hedge_fund project."*
   per-strategy X/y, NaN-preserving), `walk_forward.py` (purge+embargo leak-free CV),
   `meta_label.py` (sklearn trainer, lazy import, insufficient-data/single-class guards, OOS
   metrics). sklearn/joblib are in `requirements-dev.txt` only — the live image stays lean.
-  Doc: `docs/ml-phase1.md`. The trainer refuses to fit below `ML_MIN_TRAIN_OBS=60` closed
+  Doc: `docs/ml/ml-phase1.md`. The trainer refuses to fit below `ML_MIN_TRAIN_OBS=60` closed
   obs, so it's harmless to run now; it trains for real as live capture accumulates.
 - **ML Phase 2 — shadow-mode scoring**: DONE (code committed; verify `make test` on the Mac).
   Live `execute_node` stores each signal's decision-time `P(win)` in a new
@@ -86,7 +86,7 @@ we're continuing the hedge_fund project."*
   offline (`ml/meta_label.export_logistic_card`, `scripts/train_meta_models.py`) — so the live
   image still has no scikit-learn. `ml/shadow.py` evaluates stored scores vs realized labels
   (pure-numpy AUC/precision). Cards live under `<analytics DB dir>/meta_models` →
-  `/app/data/meta_models` on the appdata volume. Doc: `docs/ml-phase2.md`.
+  `/app/data/meta_models` on the appdata volume. Doc: `docs/ml/ml-phase2.md`.
   - **To activate**: (1) offline `python scripts/train_meta_models.py` once ≥`ML_MIN_TRAIN_OBS=60`
     closed obs exist, (2) copy the `{pairs,pead}.json` cards into the server volume
     (`/root/hedge_fund/data/meta_models/`), (3) scorer picks them up — still shadow-only.

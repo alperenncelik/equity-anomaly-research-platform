@@ -1,0 +1,36 @@
+{
+ "program_rule": {
+  "name": "Deflated Sharpe Ratio (DSR) anti-p-hacking rule",
+  "reference": "Bailey & Lopez de Prado (2014), The Deflated Sharpe Ratio",
+  "implementation": "stats/deflated_sharpe.py",
+  "rule": "Every future pre-registered verdict MUST report the DSR computed against this ledger's trial count AT REGISTRATION TIME -- using the strategy's OOS returns (per-observation Sharpe, skewness, kurtosis, T = number of OOS observations) and N = trial count. A GO additionally requires DSR >= 0.95.",
+  "dsr_go_threshold": 0.95,
+  "increment_timing": "The ledger increments at REGISTRATION of a pre-registered family test, NOT at result time. This blocks the dodge of registering many variants and reporting only the winners.",
+  "trial_count_semantics": "A newly registered family counts ITSELF: on registration the ledger increments, and that family's DSR uses the post-increment total as N (so registering the Kth family means N=K).",
+  "sharpe_std_guidance": "sharpe_std (cross-trial Sharpe dispersion) may be estimated from the observed_oos_sharpe_annual values below, de-annualized to per-observation (divide by sqrt(periods_per_year)); when uncertain use a conservative (larger) estimate. Never fabricate.",
+  "de_annualize_note": "stats/deflated_sharpe.py takes PER-OBSERVATION Sharpe: sr_per_obs = sr_annual / sqrt(periods_per_year)."
+ },
+ "initialized_at": "2026-07-03",
+ "initialized_from": "docs/edge-research-log.md sections 1-11",
+ "counting_note": "Sections 5-7 are robustness sub-analyses of the section-4 book (borrow/capacity stress, regime robustness, regime-filter salvage), NOT separate pre-registered families -- they do not increment the count. Sections 10-11 are separately-registered replications and DO count.",
+ "n_completed_family_tests": 11,
+ "n_registered_family_tests": 11,
+ "next_registration_trial_count": 12,
+ "registration_note": "C2 (small/mid-cap PEAD tier2/3) COMPLETE 2026-07-03 (log section 14): NO-GO -- the drift is real GROSS (Sharpe 0.30, +41%) but realistic ADV costs halve it to net Sharpe 0.14 (4/5 bars + DSR fail); Chordia et al. confirmed. n_completed now 11. Zero all-weather deployable survivors across 11 family tests. Next registration (e.g. C3) uses N=12.",
+ "entries": [
+  {"section": 1, "name": "Pairs trading (z-score reversion)", "verdict": "NO EDGE", "counts_as_family_test": true, "observed_oos_sharpe_annual": -0.87},
+  {"section": 2, "name": "Stat-arb (PCA residual reversal)", "verdict": "NO-GO", "counts_as_family_test": true, "observed_oos_sharpe_annual": -0.99},
+  {"section": 3, "name": "PEAD long (diversified WF)", "verdict": "NO-GO net of market", "counts_as_family_test": true, "observed_oos_sharpe_annual": -0.56},
+  {"section": 4, "name": "PEAD short (market-neutral)", "verdict": "GO but bull-conditional", "counts_as_family_test": true, "observed_oos_sharpe_annual": 1.32},
+  {"section": 5, "name": "Borrow & capacity stress (of section 4)", "verdict": "sub-analysis", "counts_as_family_test": false},
+  {"section": 6, "name": "Regime robustness (of section 4)", "verdict": "sub-analysis (RED FLAG)", "counts_as_family_test": false},
+  {"section": 7, "name": "Regime filter salvage (of section 4)", "verdict": "sub-analysis (rejected)", "counts_as_family_test": false},
+  {"section": 8, "name": "Betting-Against-Beta H1", "verdict": "NO-GO", "counts_as_family_test": true, "observed_oos_sharpe_annual": -0.59},
+  {"section": 9, "name": "Residual momentum H2", "verdict": "NO-GO", "counts_as_family_test": true, "observed_oos_sharpe_annual": 0.23},
+  {"section": 10, "name": "PEAD-short replication (EODHD 2015-2021 unseen)", "verdict": "NO-GO", "counts_as_family_test": true, "observed_oos_sharpe_annual": -0.05},
+  {"section": 11, "name": "Residual momentum H2 replication (EODHD 2015-2021 unseen)", "verdict": "NO-GO", "counts_as_family_test": true, "observed_oos_sharpe_annual": -0.27},
+  {"section": "exp-1", "name": "Survivorship-delta experiment (PEAD-short: PIT survivorship-free vs biased)", "registered": "2026-07-03", "completed": "2026-07-03", "verdict": "IMMATERIAL -- survivorship is not the lever (primary hold-40 dS = -0.068; both NO-GO; direction is a mild survivorship-flatter, opposite of hypothesis)", "counts_as_family_test": true, "dsr_trial_count_N": 9, "memo": "docs/survivorship-delta-experiment-2026-07.md", "log_section": 12},
+  {"section": "C1", "name": "Defensive low-volatility cross-section (H1b): PIT tier1+2, total-vol sort, dollar-neutral, |beta| gate", "registered": "2026-07-03", "completed": "2026-07-03", "verdict": "NO-GO -- short-beta in disguise (aligned beta -0.53, negative every fold; 5/5 bars fail; DSR 0.00 at N=10; all-weather gate passes but the book is short-market, not market-neutral)", "counts_as_family_test": true, "dsr_trial_count_N": 10, "observed_oos_sharpe_annual": 0.15, "params": "lowvol/params.py", "memo": "docs/hypothesis-proposals-2026-07b.md", "log_section": 13},
+  {"section": "C2", "name": "Small/mid-cap PEAD (tier2/3): does the drift survive a realistic ADV-participation-capped cost model? hedged-long headline", "registered": "2026-07-03", "completed": "2026-07-03", "verdict": "NO-GO -- tier2/3 PEAD drift is real GROSS (Sharpe 0.30, +41%) but realistic ADV costs halve it to net Sharpe 0.14 (+10%); 4/5 bars fail (beta -0.01 passes), DSR 0.00 at N=11; 2x-cost stress goes negative; participation cap never binds at $100k (costs not capacity). Chordia et al. 2009 confirmed.", "observed_oos_sharpe_annual": 0.14, "log_section": 14, "counts_as_family_test": true, "dsr_trial_count_N": 11, "params": "peadmc/params.py", "memo": "docs/hypothesis-proposals-2026-07b.md", "window": ["2015-01-01", "2026-06-30"], "prerequisite": "results/eodhd_earnings_tier23_audit.json -- every year clears the 70% actual+estimate floor; no year trimmed; full window registered", "registration_diagnostics": ["gross-of-cost curve alongside net (the gross-to-net gap is the finding)", "events per listed name-quarter coverage (tier2/3 earnings density, reported never selected on)"], "amendment": "2026-07-03 (director-approved, both values recorded): added MAX_GROSS_EXPOSURE=1.0 (was uncapped/None, mirroring peadbt default) after the first run showed ~8x unintended leverage on the ~80k-event tier2/3 universe; a deployable hedged-long book is fully invested. Does NOT move any verdict bar; NO-GO unchanged (gross-of-cost already negative)."}
+ ]
+}

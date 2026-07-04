@@ -1,0 +1,33 @@
+{
+ "registration": "pit_universe_build_2026-07",
+ "registered_at": "2026-07-03",
+ "author": "orchestrator (Fable)",
+ "status": "PRE-REGISTERED build plan for the PIT universe. Committed BEFORE the download/build run. Membership rule is fixed in pituniverse/params.py (pre-registered); this record fixes the WINDOW and the DATA-ACQUISITION METHOD.",
+ "membership_rule_source": "pituniverse/params.py (unchanged): US common stocks (delisted included; ETF/FUND/Preferred/etc. excluded by symbol-list Type; ADRs remain, disclosed) with >= 63 trading days through quarter end Q, ranked by trailing 63-day MEDIAN dollar volume (raw close x raw volume). Snapshot dated Q effective for Q+1. Tiers 1..500 / 501..1500 / 1501..3000. Tie-break dv desc, code asc.",
+ "window": {
+  "start": "2015-01-01",
+  "end": "2026-06-30",
+  "quarters": "calendar quarter ends 2015-03-31 .. 2026-06-30 (~46 quarters)"
+ },
+ "data_acquisition": {
+  "method": "eodhd_bulk_eod_by_day",
+  "endpoint": "/eod-bulk-last-day/US?date=YYYY-MM-DD",
+  "rationale": "One call returns all US symbols' EOD for a date (including names that later delisted, with raw volume) -- verified 2026-07-03 (results probe: 2022-06-30 -> 51,381 rows incl. TWTR/SIVB/BBBY). ~2,900 trading-day calls for the window vs ~50,379 per-name calls (~17x cheaper).",
+  "dollar_volume_definition": "raw close x raw volume (actual dollars traded); NOT split-adjusted -> no /splits calls in this phase.",
+  "trading_calendar": "derived from SPY /eod over the window (1 call); bulk fetched only on those dates.",
+  "symbol_universe": "current EODHD active + delisted US symbol lists (2 calls), filtered to Type=Common Stock; delisted flag carried per code.",
+  "estimated_api_calls": "~2,900 bulk-day + 1 SPY calendar + 2 symbol-list = ~2,903 (vs 100,000/day quota; ~93k remaining at registration).",
+  "caching": "each bulk day cached to data/eodhd_bulk_eod/{date}.json (gzip) so the build is re-runnable without re-fetching."
+ },
+ "known_approximations": [
+  "Symbol universe is TODAY's active+delisted snapshot (not PIT): a 2015-era name absent from EODHD's current lists would be missed. EODHD's delisted coverage is broad; disclosed.",
+  "Type is today's snapshot; ADRs remain (no ADR Type). Disclosed (pituniverse/params.py).",
+  "A name present in a day's bulk with 0 volume contributes a 0 dollar-volume observation; illiquid tail ranks low by construction.",
+  "Delisting-proceeds rule for future backtests declared in pituniverse/params.py (exit at last close; proceeds never fabricated; flatters shorts, hurts longs)."
+ ],
+ "outputs": {
+  "snapshots": "data/universes/{quarter_end}.json (per-quarter members with rank/tier/dollar_volume/delisted)",
+  "manifest": "results/universe_manifest.json (per-quarter: counts per tier, delisted-included, churn, top-10 fingerprint)"
+ },
+ "program_rule_note": "This phase builds infrastructure only -- no strategy, no verdict. Any future strategy verdict on this universe is subject to the DSR anti-p-hacking rule (results/test_ledger.json, docs/dsr-rule.md): DSR vs the trial ledger at registration, GO requires DSR >= 0.95."
+}

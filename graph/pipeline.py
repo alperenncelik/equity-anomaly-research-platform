@@ -45,9 +45,6 @@ def approval_router(state: HedgeFundState) -> str:
     return "abort"
 
 
-# ── Graph builder ─────────────────────────────────────────────────────────────
-
-
 def build_graph(redis_url: str = "redis://localhost:6379") -> StateGraph:
     """
     Build and compile the LangGraph pipeline.
@@ -61,7 +58,6 @@ def build_graph(redis_url: str = "redis://localhost:6379") -> StateGraph:
     """
     builder = StateGraph(HedgeFundState)
 
-    # ── Register nodes ────────────────────────────────────────────────────────
     builder.add_node("research_node", research_node)
     builder.add_node("strategies_node", strategies_node)
     builder.add_node("portfolio_node", portfolio_node)
@@ -69,7 +65,6 @@ def build_graph(redis_url: str = "redis://localhost:6379") -> StateGraph:
     builder.add_node("human_gate_node", human_gate_node)
     builder.add_node("execute_node", execute_node)
 
-    # ── Entry point ───────────────────────────────────────────────────────────
     builder.set_entry_point("research_node")
 
     # ── Linear edges ─────────────────────────────────────────────────────────

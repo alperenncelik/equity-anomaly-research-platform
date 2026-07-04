@@ -1,6 +1,7 @@
 """
 test_news_sentiment.py — shared news → sentiment scorer, network-free (fake LLM).
 """
+
 import sys
 
 from ai.news_sentiment import score_news
@@ -15,15 +16,18 @@ def check(name: str, ok: bool, detail: str = "") -> None:
     assert ok, f"{name}: {detail}"
 
 
-reload_settings()   # defaults: min_headlines 1, max 10
-_NEWS = [{"title": "Company beats earnings, raises guidance"},
-         {"title": "Analysts upgrade the stock"}]
+reload_settings()  # defaults: min_headlines 1, max 10
+_NEWS = [
+    {"title": "Company beats earnings, raises guidance"},
+    {"title": "Analysts upgrade the stock"},
+]
 
 
 def _chat_returning(payload):
     def _fake(**kwargs):
         _fake.kwargs = kwargs
         return payload
+
     return _fake
 
 
@@ -48,7 +52,11 @@ def test_no_headlines_returns_none_no_call():
 
     out = score_news([], chat_fn=_fake)
     # below min_headlines → None, and we should not even call the LLM
-    check("no_headlines_returns_none_no_call", out is None and called["n"] == 0, f"out={out} calls={called['n']}")
+    check(
+        "no_headlines_returns_none_no_call",
+        out is None and called["n"] == 0,
+        f"out={out} calls={called['n']}",
+    )
 
 
 def test_parse_failure_returns_none():
@@ -59,6 +67,7 @@ def test_parse_failure_returns_none():
 def test_backend_error_returns_none_no_raise():
     def _boom(**k):
         raise RuntimeError("LLM down")
+
     out = score_news(_NEWS, chat_fn=_boom)
     check("backend_error_returns_none_no_raise", out is None, f"out={out}")
 

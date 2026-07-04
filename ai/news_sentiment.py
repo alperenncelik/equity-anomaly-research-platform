@@ -13,6 +13,7 @@ DEFENSIVE by contract: no/too-few headlines, a parse failure, a non-finite or
 out-of-range value, or any backend error → None (never fabricate, never raise
 into callers). The returned value is a native Python float, clamped to [-1, +1].
 """
+
 from __future__ import annotations
 
 import json
@@ -80,4 +81,4 @@ def score_news(headlines: list[dict] | None, *, chat_fn=None) -> Optional[float]
 
     if not math.isfinite(score):
         return None
-    return max(-1.0, min(1.0, score))   # clamp to the documented range
+    return max(-1.0, min(1.0, score))  # clamp to the documented range

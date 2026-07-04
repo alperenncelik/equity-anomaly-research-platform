@@ -8,6 +8,12 @@ make install-dev
 cp .env.example .env        # fill in keys for live work; offline tests need none
 ```
 
+If you rename or move the project folder, recreate the venv
+(`python -m venv venv && make install-dev`) or rely on the module-invoking
+Makefile: the `venv/bin/black`/`ruff`/`pytest` console scripts carry a stale
+absolute-path shebang after a rename, so the Makefile invokes them as
+`$(PY) -m <tool>` instead.
+
 ## Workflow
 
 - `make test` — offline suite (pytest; `tests/live/` excluded). Must stay green.
@@ -33,6 +39,12 @@ secret/whitespace guards on every commit (`.pre-commit-config.yaml`).
 5. **Config through `config/settings.py`.** Don't sprinkle `os.getenv`; add a
    typed field and read it from settings.
 6. **Move files with `git mv`** (preserve history) and update imports.
+7. **Research discipline is house law.** Backtest pass/fail bars are
+   pre-registered in a committed `params.py` BEFORE the first run and never
+   moved after results; registered `params.py` files stay byte-identical; the
+   trial ledger (`results/test_ledger.json`) increments at registration and a
+   GO requires DSR >= 0.95; stopping rules are binding (no sweeps, no re-runs
+   after a FAIL). See `CLAUDE.md` rule 3 and `docs/research/dsr-rule.md`.
 
 ## Testing conventions
 
@@ -57,5 +69,5 @@ secret guards are a backstop, not a substitute for care.
 
 ## Extending the platform
 
-See **[docs/cookbooks.md](docs/cookbooks.md)** for step-by-step recipes:
+See **[docs/platform/cookbooks.md](docs/platform/cookbooks.md)** for step-by-step recipes:
 add a data provider, add a broker, add a feature provider or agent.

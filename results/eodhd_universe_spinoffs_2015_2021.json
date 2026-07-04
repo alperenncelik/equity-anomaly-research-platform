@@ -1,0 +1,757 @@
+{
+ "enumerated_at": "2026-07-02T23:08:59.238857+00:00",
+ "window": [
+  "2015-01-01",
+  "2021-12-31"
+ ],
+ "universe_file": "data/statarb_universe.txt",
+ "n_names_requested": 457,
+ "n_names_ok": 454,
+ "classification_bands": {
+  "forward_split": "ratio >= 2.0",
+  "reverse_split": "ratio <= 0.5",
+  "spinoff_like": "0.5 < ratio < 1.0",
+  "other": "1.0 <= ratio < 2.0"
+ },
+ "spinoff_like_names": [
+  "CHTR",
+  "DLR",
+  "JCI",
+  "VTR"
+ ],
+ "n_spinoff_like_names": 4,
+ "fetch_errors": {
+  "BF.B": "fetch/non-json error (see log)"
+ },
+ "per_name_events": {
+  "GOOG": [
+   {
+    "date": "2015-04-27",
+    "ratio": 1.0027455,
+    "split": "10027455.000000/10000000.000000",
+    "kind": "other"
+   }
+  ],
+  "NFLX": [
+   {
+    "date": "2015-07-15",
+    "ratio": 7.0,
+    "split": "7.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "CMCSA": [
+   {
+    "date": "2017-02-21",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "CHTR": [
+   {
+    "date": "2016-05-18",
+    "ratio": 0.904,
+    "split": "113.000000/125.000000",
+    "kind": "spinoff_like"
+   }
+  ],
+  "MTCH": [
+   {
+    "date": "2020-07-01",
+    "ratio": 3.502,
+    "split": "1751.000000/500.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "TSLA": [
+   {
+    "date": "2020-08-31",
+    "ratio": 5.0,
+    "split": "5.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "SBUX": [
+   {
+    "date": "2015-04-09",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "NKE": [
+   {
+    "date": "2015-12-24",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "TJX": [
+   {
+    "date": "2018-11-07",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "ROST": [
+   {
+    "date": "2015-06-12",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "HLT": [
+   {
+    "date": "2017-01-04",
+    "ratio": 0.4873294346978557,
+    "split": "1000.000000/2052.000000",
+    "kind": "reverse_split"
+   }
+  ],
+  "YUM": [
+   {
+    "date": "2016-11-01",
+    "ratio": 1.391,
+    "split": "1391.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "LEN": [
+   {
+    "date": "2017-11-09",
+    "ratio": 1.017,
+    "split": "1017.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "EBAY": [
+   {
+    "date": "2015-07-20",
+    "ratio": 2.376,
+    "split": "2376.000000/1000.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "APTV": [
+   {
+    "date": "2017-12-05",
+    "ratio": 1.193,
+    "split": "1193.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "DRI": [
+   {
+    "date": "2015-11-10",
+    "ratio": 1.1186933661483387,
+    "split": "10000.000000/8939.000000",
+    "kind": "other"
+   }
+  ],
+  "MNST": [
+   {
+    "date": "2016-11-10",
+    "ratio": 3.0,
+    "split": "3.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "KR": [
+   {
+    "date": "2015-07-14",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "HRL": [
+   {
+    "date": "2016-02-10",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "MKC": [
+   {
+    "date": "2020-12-01",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "CHD": [
+   {
+    "date": "2016-09-02",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "CAG": [
+   {
+    "date": "2016-11-10",
+    "ratio": 1.285,
+    "split": "257.000000/200.000000",
+    "kind": "other"
+   }
+  ],
+  "MPC": [
+   {
+    "date": "2015-06-11",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "KMI": [
+   {
+    "date": "2015-01-20",
+    "ratio": 10.0,
+    "split": "10.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "EQT": [
+   {
+    "date": "2018-11-13",
+    "ratio": 1.837,
+    "split": "1837.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "ICE": [
+   {
+    "date": "2016-11-04",
+    "ratio": 5.0,
+    "split": "5.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "MET": [
+   {
+    "date": "2017-08-07",
+    "ratio": 1.122,
+    "split": "1122.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "AFL": [
+   {
+    "date": "2018-03-19",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "FISV": [
+   {
+    "date": "2018-03-20",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "GPN": [
+   {
+    "date": "2015-11-03",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "WTW": [
+   {
+    "date": "2016-01-05",
+    "ratio": 0.37750111160515787,
+    "split": "849.000000/2249.000000",
+    "kind": "reverse_split"
+   }
+  ],
+  "BRO": [
+   {
+    "date": "2018-03-29",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "RJF": [
+   {
+    "date": "2021-09-22",
+    "ratio": 1.5,
+    "split": "3.000000/2.000000",
+    "kind": "other"
+   }
+  ],
+  "MRK": [
+   {
+    "date": "2021-06-03",
+    "ratio": 1.048,
+    "split": "1048.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "PFE": [
+   {
+    "date": "2020-11-17",
+    "ratio": 1.054,
+    "split": "527.000000/500.000000",
+    "kind": "other"
+   }
+  ],
+  "DHR": [
+   {
+    "date": "2016-07-05",
+    "ratio": 1.319,
+    "split": "1319.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "ISRG": [
+   {
+    "date": "2017-10-06",
+    "ratio": 3.0000031260061832,
+    "split": "959692.000000/319897.000000",
+    "kind": "forward_split"
+   },
+   {
+    "date": "2021-10-05",
+    "ratio": 3.0000031260061832,
+    "split": "959692.000000/319897.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "CNC": [
+   {
+    "date": "2015-02-20",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   },
+   {
+    "date": "2019-02-07",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "IDXX": [
+   {
+    "date": "2015-06-16",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "BAX": [
+   {
+    "date": "2015-07-01",
+    "ratio": 1.841,
+    "split": "1841.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "HON": [
+   {
+    "date": "2016-10-03",
+    "ratio": 1.0053282396702523,
+    "split": "10000.000000/9947.000000",
+    "kind": "other"
+   },
+   {
+    "date": "2018-10-01",
+    "ratio": 1.011,
+    "split": "1011.000000/1000.000000",
+    "kind": "other"
+   },
+   {
+    "date": "2018-10-29",
+    "ratio": 1.032,
+    "split": "1032.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "GE": [
+   {
+    "date": "2019-02-26",
+    "ratio": 1.04,
+    "split": "104.000000/100.000000",
+    "kind": "other"
+   },
+   {
+    "date": "2021-08-02",
+    "ratio": 0.125,
+    "split": "1.000000/8.000000",
+    "kind": "reverse_split"
+   }
+  ],
+  "RTX": [
+   {
+    "date": "2020-04-03",
+    "ratio": 1.589,
+    "split": "15890.000000/10000.000000",
+    "kind": "other"
+   }
+  ],
+  "CSX": [
+   {
+    "date": "2021-06-29",
+    "ratio": 3.0000031260061832,
+    "split": "959692.000000/319897.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "TT": [
+   {
+    "date": "2020-03-02",
+    "ratio": 1.289,
+    "split": "1289.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "FAST": [
+   {
+    "date": "2019-05-23",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "DOV": [
+   {
+    "date": "2018-05-09",
+    "ratio": 1.238,
+    "split": "619.000000/500.000000",
+    "kind": "other"
+   }
+  ],
+  "FTV": [
+   {
+    "date": "2020-10-09",
+    "ratio": 1.195,
+    "split": "1195.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "HWM": [
+   {
+    "date": "2016-10-06",
+    "ratio": 0.3333333333333333,
+    "split": "1.000000/3.000000",
+    "kind": "reverse_split"
+   },
+   {
+    "date": "2016-11-01",
+    "ratio": 1.334,
+    "split": "667.000000/500.000000",
+    "kind": "other"
+   }
+  ],
+  "ODFL": [
+   {
+    "date": "2020-03-25",
+    "ratio": 1.5,
+    "split": "3.000000/2.000000",
+    "kind": "other"
+   }
+  ],
+  "J": [
+   {
+    "date": "2017-02-15",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "PNR": [
+   {
+    "date": "2018-05-01",
+    "ratio": 1.489,
+    "split": "1489.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "MAS": [
+   {
+    "date": "2015-07-01",
+    "ratio": 1.138,
+    "split": "1138.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "JCI": [
+   {
+    "date": "2016-09-06",
+    "ratio": 0.955,
+    "split": "191.000000/200.000000",
+    "kind": "spinoff_like"
+   }
+  ],
+  "ROL": [
+   {
+    "date": "2015-03-11",
+    "ratio": 1.5,
+    "split": "3.000000/2.000000",
+    "kind": "other"
+   },
+   {
+    "date": "2018-12-11",
+    "ratio": 1.5,
+    "split": "3.000000/2.000000",
+    "kind": "other"
+   },
+   {
+    "date": "2020-12-11",
+    "ratio": 1.5,
+    "split": "3.000000/2.000000",
+    "kind": "other"
+   }
+  ],
+  "AAPL": [
+   {
+    "date": "2020-08-31",
+    "ratio": 4.0,
+    "split": "4.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "NVDA": [
+   {
+    "date": "2021-07-20",
+    "ratio": 4.0,
+    "split": "4.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "IBM": [
+   {
+    "date": "2021-11-04",
+    "ratio": 1.046,
+    "split": "1046.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "ANET": [
+   {
+    "date": "2021-11-18",
+    "ratio": 4.0,
+    "split": "4.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "MCHP": [
+   {
+    "date": "2021-10-13",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "APH": [
+   {
+    "date": "2021-03-05",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "HPQ": [
+   {
+    "date": "2015-11-02",
+    "ratio": 2.202,
+    "split": "2202.000000/1000.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "HPE": [
+   {
+    "date": "2017-04-03",
+    "ratio": 1.3348,
+    "split": "13348.000000/10000.000000",
+    "kind": "other"
+   },
+   {
+    "date": "2017-09-01",
+    "ratio": 1.289,
+    "split": "1289.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "DELL": [
+   {
+    "date": "2018-12-28",
+    "ratio": 1.806,
+    "split": "1806.000000/1000.000000",
+    "kind": "other"
+   },
+   {
+    "date": "2021-11-02",
+    "ratio": 1.973,
+    "split": "1973.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "QRVO": [
+   {
+    "date": "2015-01-02",
+    "ratio": 0.25,
+    "split": "1.000000/4.000000",
+    "kind": "reverse_split"
+   }
+  ],
+  "APD": [
+   {
+    "date": "2016-10-03",
+    "ratio": 1.081,
+    "split": "1081.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "SHW": [
+   {
+    "date": "2021-04-01",
+    "ratio": 3.0000031260061832,
+    "split": "959692.000000/319897.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "DD": [
+   {
+    "date": "2019-06-03",
+    "ratio": 0.4725190839694656,
+    "split": "619.000000/1310.000000",
+    "kind": "reverse_split"
+   }
+  ],
+  "PPG": [
+   {
+    "date": "2015-06-15",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "CF": [
+   {
+    "date": "2015-06-18",
+    "ratio": 5.0,
+    "split": "5.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "STLA": [
+   {
+    "date": "2016-01-04",
+    "ratio": 1.52,
+    "split": "38.000000/25.000000",
+    "kind": "other"
+   }
+  ],
+  "IP": [
+   {
+    "date": "2021-10-01",
+    "ratio": 1.056,
+    "split": "1056.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "BALL": [
+   {
+    "date": "2017-05-17",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "FMC": [
+   {
+    "date": "2019-03-04",
+    "ratio": 1.153,
+    "split": "1153.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "O": [
+   {
+    "date": "2021-11-15",
+    "ratio": 1.032,
+    "split": "1032.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "DLR": [
+   {
+    "date": "2015-01-14",
+    "ratio": 0.9950248756218906,
+    "split": "1000.000000/1005.000000",
+    "kind": "spinoff_like"
+   }
+  ],
+  "VTR": [
+   {
+    "date": "2015-08-18",
+    "ratio": 0.8757,
+    "split": "8757.000000/10000.000000",
+    "kind": "spinoff_like"
+   }
+  ],
+  "DOC": [
+   {
+    "date": "2016-11-01",
+    "ratio": 1.098,
+    "split": "1098.000000/1000.000000",
+    "kind": "other"
+   }
+  ],
+  "NEE": [
+   {
+    "date": "2020-10-27",
+    "ratio": 4.0,
+    "split": "4.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "DTE": [
+   {
+    "date": "2021-07-01",
+    "ratio": 1.175,
+    "split": "47.000000/40.000000",
+    "kind": "other"
+   }
+  ],
+  "PPL": [
+   {
+    "date": "2015-06-02",
+    "ratio": 1.0736525660296328,
+    "split": "10000.000000/9314.000000",
+    "kind": "other"
+   }
+  ],
+  "LNT": [
+   {
+    "date": "2016-05-20",
+    "ratio": 2.0,
+    "split": "2.000000/1.000000",
+    "kind": "forward_split"
+   }
+  ],
+  "NI": [
+   {
+    "date": "2015-07-02",
+    "ratio": 2.545,
+    "split": "2545.000000/1000.000000",
+    "kind": "forward_split"
+   }
+  ]
+ },
+ "notes": [
+  "Best-effort. Classification is a ratio-only heuristic; raw events recorded for review.",
+  "Names with a fetch error are excluded and listed in fetch_errors -- never guessed.",
+  "Point-in-time: to=end bounds the /splits fetch."
+ ]
+}

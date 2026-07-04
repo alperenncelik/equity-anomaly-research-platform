@@ -102,7 +102,7 @@ def test_oos_excludes_seed_block_no_leak():
     res = train_meta_model(ds, n_splits=4, min_train_obs=60)
     # OOS predictions never cover the whole sample (the seed block is never tested)
     ok = 0 < res.oof_index.shape[0] < ds.n and res.oof_index.max() < ds.n
-    ok &= len(set(res.oof_index.tolist())) == res.oof_index.shape[0]  # no dup
+    ok &= len(set(res.oof_index.tolist())) == res.oof_index.shape[0]
     check("oos_excludes_seed_block_no_leak", bool(ok), f"oos={res.oof_index.shape[0]}/{ds.n}")
 
 

@@ -43,7 +43,7 @@ python -m venv venv && source venv/bin/activate
 make install-dev                       # runtime + dev deps
 
 # 2. Configure
-cp .env.example .env                    # then fill in keys (see docs/ENVIRONMENT.md)
+cp .env.example .env                    # then fill in keys (see docs/platform/ENVIRONMENT.md)
 
 # 3. Redis Stack (the checkpointer needs RediSearch, not plain Redis)
 docker run -d -p 6379:6379 --name hedge-redis redis/redis-stack-server:latest
@@ -80,7 +80,7 @@ Common tasks: `make lint`, `make format`, `make test`, `make run` (see `make hel
 
 Everything pluggable is a **registered provider/adapter** selected by config:
 data providers, feature providers, brokers, agents. Adding one = implement the
-interface + register + set an env flag. See **[docs/cookbooks.md](docs/cookbooks.md)**.
+interface + register + set an env flag. See **[docs/platform/cookbooks.md](docs/platform/cookbooks.md)**.
 
 ---
 
@@ -88,7 +88,7 @@ interface + register + set an env flag. See **[docs/cookbooks.md](docs/cookbooks
 
 1. **Stay on paper first.** `ALPACA_PAPER=true`, `BROKER=alpaca`. Run for several
    sessions; confirm the daily report and the trade journal look right.
-2. **Tighten risk** in `.env` (see [docs/risk-management.md](docs/risk-management.md)):
+2. **Tighten risk** in `.env` (see [docs/platform/risk-management.md](docs/platform/risk-management.md)):
    gross/net/sector/pair caps, VaR limit, max drawdown, intraday stops.
 3. **Dry-run the gate.** Confirm the 08:30 Telegram approval and ✅/❌ resume work
    end-to-end; an unapproved run must NOT execute.
@@ -102,7 +102,7 @@ interface + register + set an env flag. See **[docs/cookbooks.md](docs/cookbooks
 - **✅ / ❌** approval buttons resume / cancel the day's run at the human gate.
 - **`/why`** — per-position rationale for today's brief: real figures (from
   graph state) + a one-sentence LLM explanation each (see
-  [docs/ai-layer.md](docs/ai-layer.md#why-command-telegram)).
+  [docs/platform/ai-layer.md](docs/platform/ai-layer.md#why-command-telegram)).
 - **`/status`** — on-demand LIVE portfolio snapshot pulled straight from the
   broker (equity, total/daily return in %+$, per-position since-entry & today
   P&L). Independent of the scheduled jobs; reflects "right now".
@@ -132,21 +132,45 @@ interface + register + set an env flag. See **[docs/cookbooks.md](docs/cookbooks
 | `connectors/` | market data (cache/rate-limit), brokers, telegram, order builder |
 | `analytics/` | trade journal, metrics, performance report |
 | `config/` | unified settings + logging setup |
+| `control/` | operator control: ControlChannel abstraction, kill switch, health checks |
+| `ml/` | offline ML meta-labeling track (shadow mode; never imported live) |
+| `backtest/` | offline point-in-time pairs backtester (dev-only) |
+| `peadbt/` | offline PEAD event backtests + walk-forward (dev-only) |
+| `statarb/` | offline PCA stat-arb backtests + walk-forward (dev-only) |
+| `lowbeta/` `resmom/` `lowvol/` `peadmc/` | pre-registered research harnesses (BAB, residual momentum, low-volatility, small/mid-cap PEAD) — see the [strategy register](docs/README.md) |
+| `pituniverse/` | survivorship-free point-in-time universe (episode-keyed membership) |
+| `stats/` | deflated Sharpe ratio (anti-p-hacking gate) |
+| `scripts/` | standalone operational/diagnostic + backtest entrypoints ([index](scripts/README.md)) |
+| `results/` | committed evidence JSONs for the research program ([index](results/README.md)) |
+| `data/` | committed backtest universes; local price/earnings caches (gitignored) |
 | `tests/` | offline suites (`tests/live/` = network suites, excluded from CI) |
-| `docs/` | environment reference, subsystem docs, extensibility cookbooks |
+| `docs/` | documentation ([index](docs/README.md)); `docs/archive/` = historical notes |
+| `archive/` | archived local material, e.g. raw backtest run outputs (gitignored) |
+
+## Research program (edge search, concluded)
+
+Eleven pre-registered family tests were run on this platform in two phases: six
+on a closed 455-name large-cap universe (pairs, PCA stat-arb, PEAD long/short,
+betting-against-beta, residual momentum), then — on a survivorship-free
+point-in-time universe with a Deflated-Sharpe anti-p-hacking gate — two
+strictly-unseen replications, a survivorship-delta experiment, and two new
+hypotheses (defensive low-volatility; small/mid-cap PEAD under a realistic ADV
+cost model). Method: pre-registered pass/fail bars, embargoed walk-forward, net
+of costs, no fabricated numbers, every figure traceable to a committed JSON.
+Outcome: **zero all-weather deployable survivors** — recorded, not hidden.
+
+- **[docs/research/RESEARCH_SUMMARY.md](docs/research/RESEARCH_SUMMARY.md)** — the one-page verdict
+- [docs/research/edge-research-log.md](docs/research/edge-research-log.md) — the full narrative (sections 1–14)
+- [results/](results/README.md) — evidence artifacts + exact reproduce commands
+- [docs/research/hypothesis-proposals-2026-07.md](docs/research/hypothesis-proposals-2026-07.md) and [-2026-07b.md](docs/research/hypothesis-proposals-2026-07b.md) — the two committee pre-registration memos (all candidates tested or rejected)
+- **[docs/research/PROJECT_REPORT.md](docs/research/PROJECT_REPORT.md)** -- end-of-phase thesis report: all 11 pre-registered family tests (sections 1-14), zero all-weather deployable survivors, the three failure archetypes, and the measured cost frontier
+- [Interactive results gallery](docs/research/showcase/index.html) -- self-contained 3D showcase of every family's result (presentation supplement; canonical record is the log)
 
 ## Documentation
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — components, data flow, design principles
-- [CONTRIBUTING.md](CONTRIBUTING.md) — dev workflow, testing, conventions
-- [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) — complete env-var reference
-- [docs/cookbooks.md](docs/cookbooks.md) — add a data provider / broker / feature / agent
-- [docs/pead-data-quality.md](docs/pead-data-quality.md) — PEAD earnings data-quality rules
-- [docs/ml-capture.md](docs/ml-capture.md) — ML data capture (Phase 0): leak-free dataset
-- [docs/ml-phase1.md](docs/ml-phase1.md) — ML Phase 1: offline meta-labeling harness (dataset, walk-forward, trainer)
-- [docs/ml-phase2.md](docs/ml-phase2.md) — ML Phase 2: shadow-mode scoring (model card + pure-numpy live scorer)
-- Subsystems: [data](docs/data-layer.md) · [risk](docs/risk-management.md) ·
-  [analytics](docs/analytics.md) · [ai](docs/ai-layer.md) · [brokers](docs/brokers.md)
+- **[docs/README.md](docs/README.md)** — the full documentation index (platform · research · ML · archive).
+- [ARCHITECTURE.md](ARCHITECTURE.md) — components, data flow, design principles.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — dev workflow, testing, conventions.
 
 ## Dependency note
 

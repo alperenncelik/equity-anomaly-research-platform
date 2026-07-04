@@ -61,6 +61,22 @@ class Settings(BaseSettings):
     risk_single_position_stop: float = 0.08
     risk_liquidate_on_breach: bool = False
 
+    # ── control (global kill switch — control/switch.py) ────────────────────────
+    # Redis connection for the transport-agnostic control plane (kill switch).
+    # Maps from the REDIS_URL env var (case-insensitive); same default the graph
+    # checkpointer uses, so both point at one Redis.
+    redis_url: str = "redis://localhost:6379"
+    # Redis key holding the active/inactive flag ({"active", "reason", "changed_at"}).
+    control_redis_key: str = "hedge_fund:control:active"
+    # Operator surface transport (registry-selected, like broker/data providers).
+    control_channel: str = "telegram"
+    # Prefix for control-store heartbeat keys (liveness of loops/pipeline).
+    control_heartbeat_prefix: str = "hedge_fund:control:heartbeat:"
+    # Health: a heartbeat older than this is "stale". The live loop ticks every ~60s
+    # (3 missed ticks → stale); the pipeline runs daily (26h → a missed daily run).
+    health_live_loop_max_age_sec: float = 180.0
+    health_pipeline_max_age_sec: float = 93600.0
+
     # ── status command ──────────────────────────────────────────────────────────
     # Baseline equity for the /status total-return figure. Set to the paper
     # account's starting value; for a live account set it to your funding amount.
@@ -102,6 +118,19 @@ class Settings(BaseSettings):
     # Data-quality plausibility bound: an |EPS surprise| above this is treated as
     # a data artifact (e.g. EODHD's actual=0 placeholder → ±100%) and skipped.
     pead_max_abs_surprise: float = 1.0  # 100% — beyond this is almost certainly bad data
+    # OFFLINE proof-of-edge (peadbt/) only: minimum |EPS surprise| to take a signed
+    # trade. 0.0 = trade every plausible signed surprise (the base-edge default);
+    # raise it to test whether a bigger-surprise subset drifts harder. Not read by
+    # the live strategy (which uses its own SURPRISE_THRESHOLD on a blended signal).
+    pead_surprise_threshold: float = 0.0
+    # OFFLINE proof-of-edge (peadbt/) risk control: cap TOTAL marked GROSS exposure
+    # of the overlapping book to this multiple of capital (e.g. 1.5 = 150%). When a
+    # new entry would breach the cap it is SIZED DOWN to the remaining headroom (and
+    # skipped if none remains) — no look-ahead, uses only the current book. None =
+    # UNCAPPED (the base-edge default; a large universe then floats to huge leverage,
+    # which is exactly what this bounds). Scale-like: caps drawdown magnitude while
+    # leaving the risk-adjusted edge (Sharpe/PF/hit-rate) essentially intact.
+    pead_max_gross_exposure: float | None = None
 
     # ── macro regime ──────────────────────────────────────────────────────────
     # Growth signal for the regime overlay. ISM/NAPM PMI series were removed from
@@ -162,6 +191,40 @@ class Settings(BaseSettings):
     backtest_min_commission: float = 0.0  # floor per fill
     # Safety cap so a non-reverting spread can't be held forever (trading days).
     backtest_max_hold_days: int = 60
+    # Price source for the OFFLINE backtest point-in-time fetches
+    # (get_closes_asof / get_bars_asof): "polygon" (default) or "eodhd" (needs
+    # the EOD entitlement -- see results/eodhd_capability_probe.json). The live
+    # get_closes()/news path stays Polygon regardless of this flag.
+    backtest_price_source: str = "polygon"
+    # Adjustment convention for the EODHD backtest price source:
+    # "split_only" (default) back-adjusts raw closes by SPLITS only, matching
+    # Polygon's adjusted=true so windows are the only variable in a
+    # replication; "total_return" uses EODHD adjusted_close (splits AND
+    # dividends). Ignored when backtest_price_source != "eodhd" (Polygon is
+    # always split-only). Caches are namespaced by mode so the two never mix.
+    backtest_price_adjustment: str = "split_only"
+
+    # ── statistical-arbitrage backtest (OFFLINE / dev-only — PCA residual reversal)
+    # PHASE 0 proof-of-edge for an Avellaneda-Lee (2010) style residual-reversal
+    # book. Like backtest_*, these knobs live here so a run is reproducible from
+    # config; the scheduler never imports the statarb/ package. Costs reuse the
+    # backtest_* CostModel fields (commission/slippage bps); sizing is Phase-0
+    # simple (equal-weight, dollar-neutral) — no optimizer yet.
+    statarb_initial_capital: float = 100000.0
+    # Trailing window (trading days) of the cross-section used at each rebalance to
+    # fit the PCA factors + per-stock residuals. ~1y is the Avellaneda-Lee default.
+    statarb_lookback_days: int = 252
+    # Number of principal components kept as risk factors; the rest is idiosyncratic
+    # residual we trade. 15 ≈ the AL "market + sectors" factor count.
+    statarb_n_factors: int = 15
+    # s-score entry/exit thresholds (standardized OU residual). Open a MEAN-REVERSION
+    # bet when |s| exceeds s_open (short if s>+s_open, long if s<-s_open); close once
+    # the residual has reverted to |s| < s_close. AL use ~1.25 open / ~0.5 close.
+    statarb_s_open: float = 1.25
+    statarb_s_close: float = 0.50
+    # Gross leverage cap: sum of |target weights| = gross_leverage (× capital). The
+    # book is scaled DOLLAR-NEUTRAL within this cap (sum longs = sum shorts).
+    statarb_gross_leverage: float = 1.0
 
     # ── ai feature flags (providers stay inert without a real backend) ────────
     feature_sentiment_enabled: bool = False
@@ -220,6 +283,10 @@ class Settings(BaseSettings):
     @property
     def backtest(self) -> dict:
         return {k: v for k, v in self.model_dump().items() if k.startswith("backtest_")}
+
+    @property
+    def statarb(self) -> dict:
+        return {k: v for k, v in self.model_dump().items() if k.startswith("statarb_")}
 
 
 # ── documented singleton ────────────────────────────────────────────────────────

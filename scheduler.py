@@ -45,7 +45,10 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from connectors.brokers import get_broker
-from connectors.telegram_connector import send_briefing_with_approval, send_message
+from control.alerts import notify_alert
+from control.channel import get_control_channel
+from control.store import record_heartbeat
+from control.switch import is_active
 from graph.pipeline import get_graph
 from graph.state import HedgeFundState
 from risk.live_monitor import run_live_risk_check
@@ -85,6 +88,9 @@ async def job_morning_pipeline():
     Start the pipeline. Graph runs until interrupt_before=["human_gate_node"].
     Stores checkpoint in Redis. job_premarket() picks it up at 08:30.
     """
+    if not is_active():
+        log.warning("Kill switch active — halted; skipping morning run.")
+        return
     set_correlation_id(_thread_id())  # tag this run's logs
     log.info("=== 06:00 Morning pipeline starting ===")
 
@@ -124,10 +130,18 @@ async def job_morning_pipeline():
         async for event in GRAPH.astream(initial_state, config=config):
             node = list(event.keys())[0] if event else "?"
             log.info("  completed: %s", node)
-        log.info("=== Pipeline paused at human_gate — waiting for approval ===")
+        # Only genuinely paused at human_gate if the graph is interrupted there
+        # (snapshot.next non-empty). If risk aborted, the graph ran to END — say so
+        # instead of the misleading "paused at human_gate" (Defect B).
+        snapshot = await GRAPH.aget_state(config)
+        if snapshot.next:
+            log.info("=== Pipeline paused at human_gate — waiting for approval ===")
+        else:
+            log.warning("=== Aborted at risk gate — no approval will be requested ===")
+        record_heartbeat("pipeline")  # freshness signal for /health (run completed)
     except Exception as e:
         log.error("Pipeline error at 06:00: %s", e, exc_info=True)
-        await send_message(f"⚠️ Morning pipeline ERROR: {e}")
+        await notify_alert(f"⚠️ Morning pipeline ERROR: {e}")
 
 
 # ── Job: 08:30 — Send Telegram briefing + approval buttons ───────────────────
@@ -145,22 +159,40 @@ async def job_premarket():
     config = {"configurable": {"thread_id": _thread_id()}}
 
     try:
-        state = (await GRAPH.aget_state(config)).values
+        snapshot = await GRAPH.aget_state(config)
+        state = (snapshot.values if snapshot else None) or {}
         if not state:
-            await send_message("⚠️ 08:30 job: no checkpoint found — did 06:00 pipeline run?")
+            await get_control_channel().notify(
+                "⚠️ 08:30 job: no checkpoint found — did 06:00 pipeline run?"
+            )
             return
 
-        await send_briefing_with_approval(
-            briefing=state.get("briefing", ""),
-            risk_check=state.get("risk_check", {}),
-            portfolio_signals=state.get("portfolio_signals", []),
-            macro_regime=state.get("macro_regime", {}),
-            thread_id=_thread_id(),
+        # Defect B: only send the approval UI if the graph is genuinely paused at
+        # human_gate (snapshot.next non-empty). If risk aborted, the graph ran to END —
+        # sending buttons would resume a finished graph and execute nothing. Instead,
+        # report the risk failure clearly.
+        if not snapshot.next:
+            violations = (state.get("risk_check") or {}).get("violations") or []
+            reasons = "; ".join(violations) if violations else "see logs"
+            await get_control_channel().notify(
+                f"⚠️ Risk FAILED — no trades today. Reason(s): {reasons}"
+            )
+            log.warning("=== 08:30: risk aborted — approval UI suppressed ===")
+            return
+
+        await get_control_channel().present_approval(
+            {
+                "briefing": state.get("briefing", ""),
+                "risk_check": state.get("risk_check", {}),
+                "macro_regime": state.get("macro_regime", {}),
+                "thread_id": _thread_id(),
+            },
+            state.get("portfolio_signals", []),
         )
         log.info("=== 08:30 approval request sent to Telegram ===")
     except Exception as e:
         log.error("08:30 job error: %s", e, exc_info=True)
-        await send_message(f"⚠️ Pre-market job ERROR: {e}")
+        await get_control_channel().notify(f"⚠️ Pre-market job ERROR: {e}")
 
 
 # ── Fill reconciliation ──────────────────────────────────────────────────────
@@ -196,7 +228,7 @@ async def job_midday():
     for p in positions:
         pnl = float(p.unrealized_pl)
         lines.append(f"  {p.symbol}: ${float(p.market_value):,.0f} | P&L ${pnl:+,.0f}")
-    await send_message("\n".join(lines))
+    await get_control_channel().notify("\n".join(lines))
 
 
 # ── Job: 15:30 — Closing prep ────────────────────────────────────────────────
@@ -207,7 +239,7 @@ async def job_closing():
     broker = get_broker()
     positions = broker.get_positions()
     total_pnl = sum(float(p.unrealized_pl) for p in positions)
-    await send_message(
+    await get_control_channel().notify(
         f"🔔 **Closing Prep — {date.today().isoformat()}**\n"
         f"Open positions: {len(positions)}\n"
         f"Total unrealised P&L: ${total_pnl:+,.0f}"
@@ -229,7 +261,7 @@ async def job_closing():
             market_data=get_market_data_service(),
             alpaca=broker,
         ).build()
-        await send_message(format_report_summary(report))
+        await get_control_channel().notify(format_report_summary(report))
     except Exception as e:
         log.warning("Closing analytics report failed (non-fatal): %s", e)
 
@@ -249,15 +281,33 @@ async def _run_position_exits() -> None:
         broker = get_broker()
         report = manage_exits(broker)  # market_data + journal default to singletons
         for alert in report.get("alerts", []):
-            await send_message(alert)
+            await get_control_channel().notify(alert)
         # ML capture: label any observation whose position just closed (no-op
         # until the closing fills reconcile; idempotent).
         get_journal().update_outcomes(broker)
     except Exception as e:
         log.error("Position exit cycle error: %s", e, exc_info=True)
+        await notify_alert(f"⚠️ Position exit cycle ERROR: {e}")
 
 
 # ── Live risk monitor — runs every 60s during market hours ───────────────────
+
+
+async def _run_risk_and_exits() -> None:
+    """One live-monitor cycle: risk check + position exits. When the kill switch is
+    active, skip BOTH (no new stop/exit orders) — existing positions/orders are left
+    exactly as-is; the loop keeps running so /resume takes effect on the next tick."""
+    if not is_active():
+        log.info("Kill switch active — halted; skipping live risk + exit cycle.")
+        return
+    try:
+        await run_live_risk_check()
+    except Exception as e:
+        log.error("Live risk check error: %s", e, exc_info=True)
+        await notify_alert(f"⚠️ Live risk check ERROR: {e}")
+    # Profit/holding exits — separate try so a failure here can't affect the risk
+    # check (and vice-versa).
+    await _run_position_exits()
 
 
 async def live_risk_loop():
@@ -267,18 +317,20 @@ async def live_risk_loop():
     every minute during US market hours (13:30–20:00 UTC).
     """
     while True:
-        now = datetime.utcnow()
-        market_open = now.replace(hour=13, minute=30, second=0, microsecond=0)
-        market_close = now.replace(hour=20, minute=0, second=0, microsecond=0)
+        try:
+            # Liveness: written every tick (even off-hours) so /health can detect a
+            # wedged/stalled loop via heartbeat staleness. Best-effort (never raises).
+            record_heartbeat("live_risk_loop")
 
-        if market_open <= now <= market_close and now.weekday() < 5:  # Mon–Fri
-            try:
-                await run_live_risk_check()
-            except Exception as e:
-                log.error("Live risk check error: %s", e, exc_info=True)
-            # Profit/holding exits — separate try so a failure here can't affect
-            # the risk check (and vice-versa).
-            await _run_position_exits()
+            now = datetime.utcnow()
+            market_open = now.replace(hour=13, minute=30, second=0, microsecond=0)
+            market_close = now.replace(hour=20, minute=0, second=0, microsecond=0)
+
+            if market_open <= now <= market_close and now.weekday() < 5:  # Mon–Fri
+                await _run_risk_and_exits()
+        except Exception as e:  # a bad tick must not kill the loop — alert and continue
+            log.error("Live risk loop iteration error: %s", e, exc_info=True)
+            await notify_alert(f"⚠️ Live risk loop ERROR: {e}")
 
         await asyncio.sleep(60)
 
@@ -308,10 +360,8 @@ async def main():
     scheduler.start()
     log.info("Scheduler started. Live risk monitor running.")
 
-    # ── Start Telegram bot polling (receives ✅/❌ button callbacks) ──────────
-    from connectors.telegram_connector import build_bot_app
-
-    bot_app = build_bot_app()
+    # ── Start the control-channel runtime (Telegram: receives ✅/❌ callbacks) ──
+    bot_app = get_control_channel().build_app()
     await bot_app.initialize()
     await bot_app.start()
     await bot_app.updater.start_polling()

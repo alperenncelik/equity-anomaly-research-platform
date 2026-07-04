@@ -1,0 +1,283 @@
+{
+  "config": {
+    "start": "2015-01-01",
+    "end": "2026-06-30",
+    "notional_pct": 0.01,
+    "holds": [
+      40,
+      60
+    ],
+    "borrow_bps": 50.0,
+    "max_dd": 0.25,
+    "surprise_threshold": 0.0,
+    "universe_size": 455
+  },
+  "by_hold": {
+    "40": {
+      "borrow_bps": 50.0,
+      "short_only": {
+        "n_short_trades": 3294,
+        "n_windows": 21,
+        "gross_of_borrow_market_exposed": {
+          "net_sharpe": -0.14347244023176534,
+          "sortino": -0.2164083993142669,
+          "net_return": -0.291030038639675,
+          "max_drawdown": 0.4284424783648232,
+          "profit_factor": 0.946492992768592,
+          "pct_positive_windows": 33.333333333333336,
+          "n_oos_days": 2692,
+          "final_equity": 70896.9961360325,
+          "beta": -0.6385928809003111
+        },
+        "net_of_borrow_market_exposed": {
+          "net_sharpe": -0.1617526675985342,
+          "sortino": -0.2436556594421379,
+          "net_return": -0.31782646721110974,
+          "max_drawdown": 0.44496472949522203,
+          "profit_factor": 0.9417193756091392,
+          "pct_positive_windows": 33.333333333333336,
+          "n_oos_days": 2692,
+          "final_equity": 68217.35327888903,
+          "beta": -0.6504283704638927
+        },
+        "market_neutral": {
+          "net_sharpe": 0.29674708474668,
+          "sortino": 0.42345431910438114,
+          "net_return": 0.17489426125806862,
+          "max_drawdown": 0.16762471961654013,
+          "profit_factor": 1.064021843683929,
+          "pct_positive_windows": 52.38095238095238,
+          "n_oos_days": 2692,
+          "final_equity": 117489.42612580687,
+          "beta": 0.07335745390381998
+        },
+        "verdict": {
+          "checks": [
+            {
+              "name": "OOS net Sharpe",
+              "actual": 0.29674708474668,
+              "direction": ">",
+              "threshold": 0.3,
+              "passed": false
+            },
+            {
+              "name": "OOS profit factor",
+              "actual": 1.064021843683929,
+              "direction": ">",
+              "threshold": 1.05,
+              "passed": true
+            },
+            {
+              "name": "Positive OOS windows %",
+              "actual": 52.38095238095238,
+              "direction": ">",
+              "threshold": 60.0,
+              "passed": false
+            },
+            {
+              "name": "Max drawdown (net)",
+              "actual": 0.16762471961654013,
+              "direction": "<=",
+              "threshold": 0.25,
+              "passed": true
+            }
+          ],
+          "go": false
+        }
+      },
+      "dollar_neutral": {
+        "n_long_trades": 13162,
+        "n_short_trades": 3294,
+        "n_windows": 21,
+        "gross_of_borrow": {
+          "net_sharpe": 0.005783965790925344,
+          "sortino": 0.00757735344206095,
+          "net_return": -0.023560899109575262,
+          "max_drawdown": 0.1838930178986361,
+          "profit_factor": 0.9928629462569318,
+          "pct_positive_windows": 57.142857142857146,
+          "n_oos_days": 2692,
+          "final_equity": 97643.91008904247,
+          "beta": 0.015769081030976434
+        },
+        "net_of_borrow": {
+          "net_sharpe": -0.03673105688336251,
+          "sortino": -0.04811462874513872,
+          "net_return": -0.05639820069664003,
+          "max_drawdown": 0.18546235202328498,
+          "profit_factor": 0.9830002603888556,
+          "pct_positive_windows": 47.61904761904762,
+          "n_oos_days": 2692,
+          "final_equity": 94360.179930336,
+          "beta": 0.016255618394420742
+        },
+        "verdict": {
+          "checks": [
+            {
+              "name": "OOS net Sharpe",
+              "actual": -0.03673105688336251,
+              "direction": ">",
+              "threshold": 0.3,
+              "passed": false
+            },
+            {
+              "name": "OOS profit factor",
+              "actual": 0.9830002603888556,
+              "direction": ">",
+              "threshold": 1.05,
+              "passed": false
+            },
+            {
+              "name": "Positive OOS windows %",
+              "actual": 47.61904761904762,
+              "direction": ">",
+              "threshold": 60.0,
+              "passed": false
+            },
+            {
+              "name": "Max drawdown (net)",
+              "actual": 0.18546235202328498,
+              "direction": "<=",
+              "threshold": 0.25,
+              "passed": true
+            }
+          ],
+          "go": false
+        }
+      }
+    },
+    "60": {
+      "borrow_bps": 50.0,
+      "short_only": {
+        "n_short_trades": 3294,
+        "n_windows": 21,
+        "gross_of_borrow_market_exposed": {
+          "net_sharpe": -0.29025598156839694,
+          "sortino": -0.42896925675092445,
+          "net_return": -0.7577525310766061,
+          "max_drawdown": 0.7800112682432472,
+          "profit_factor": 0.9054808313091828,
+          "pct_positive_windows": 28.571428571428573,
+          "n_oos_days": 2712,
+          "final_equity": 24224.74689233939,
+          "beta": -1.3323682359410962
+        },
+        "net_of_borrow_market_exposed": {
+          "net_sharpe": -0.3008001172305005,
+          "sortino": -0.4437234740281701,
+          "net_return": -0.7976203882194595,
+          "max_drawdown": 0.818640564169786,
+          "profit_factor": 0.9007811053676883,
+          "pct_positive_windows": 28.571428571428573,
+          "n_oos_days": 2712,
+          "final_equity": 20237.961178054058,
+          "beta": -1.4116667840946961
+        },
+        "market_neutral": {
+          "net_sharpe": 0.40653270743004555,
+          "sortino": 0.5871951176821155,
+          "net_return": 0.3069685708604777,
+          "max_drawdown": 0.15365585131897375,
+          "profit_factor": 1.079751666654657,
+          "pct_positive_windows": 76.19047619047619,
+          "n_oos_days": 2712,
+          "final_equity": 130696.85708604778,
+          "beta": 0.09333878248479009
+        },
+        "verdict": {
+          "checks": [
+            {
+              "name": "OOS net Sharpe",
+              "actual": 0.40653270743004555,
+              "direction": ">",
+              "threshold": 0.3,
+              "passed": true
+            },
+            {
+              "name": "OOS profit factor",
+              "actual": 1.079751666654657,
+              "direction": ">",
+              "threshold": 1.05,
+              "passed": true
+            },
+            {
+              "name": "Positive OOS windows %",
+              "actual": 76.19047619047619,
+              "direction": ">",
+              "threshold": 60.0,
+              "passed": true
+            },
+            {
+              "name": "Max drawdown (net)",
+              "actual": 0.15365585131897375,
+              "direction": "<=",
+              "threshold": 0.25,
+              "passed": true
+            }
+          ],
+          "go": true
+        }
+      },
+      "dollar_neutral": {
+        "n_long_trades": 13162,
+        "n_short_trades": 3294,
+        "n_windows": 21,
+        "gross_of_borrow": {
+          "net_sharpe": 0.14147630813328238,
+          "sortino": 0.17781568057294483,
+          "net_return": 0.09792281267245229,
+          "max_drawdown": 0.3166087658835577,
+          "profit_factor": 1.02890199327348,
+          "pct_positive_windows": 61.904761904761905,
+          "n_oos_days": 2712,
+          "final_equity": 109792.28126724523,
+          "beta": 0.01340386543348121
+        },
+        "net_of_borrow": {
+          "net_sharpe": 0.10659757428414728,
+          "sortino": 0.13415774929203259,
+          "net_return": 0.06091884441875184,
+          "max_drawdown": 0.3187371752901126,
+          "profit_factor": 1.017883592520791,
+          "pct_positive_windows": 61.904761904761905,
+          "n_oos_days": 2712,
+          "final_equity": 106091.88444187518,
+          "beta": 0.0137380391398705
+        },
+        "verdict": {
+          "checks": [
+            {
+              "name": "OOS net Sharpe",
+              "actual": 0.10659757428414728,
+              "direction": ">",
+              "threshold": 0.3,
+              "passed": false
+            },
+            {
+              "name": "OOS profit factor",
+              "actual": 1.017883592520791,
+              "direction": ">",
+              "threshold": 1.05,
+              "passed": false
+            },
+            {
+              "name": "Positive OOS windows %",
+              "actual": 61.904761904761905,
+              "direction": ">",
+              "threshold": 60.0,
+              "passed": true
+            },
+            {
+              "name": "Max drawdown (net)",
+              "actual": 0.3187371752901126,
+              "direction": "<=",
+              "threshold": 0.25,
+              "passed": false
+            }
+          ],
+          "go": false
+        }
+      }
+    }
+  }
+}

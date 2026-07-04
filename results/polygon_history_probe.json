@@ -1,0 +1,31 @@
+{
+  "probed_at": "2026-07-02T18:07:57.395264+00:00",
+  "tickers": [
+    {
+      "ticker": "SPY",
+      "earliest_confirmed_bar": "2022-01-03",
+      "probe_window": "2022-01-01",
+      "plan_denied_through_year": 2021
+    },
+    {
+      "ticker": "AAPL",
+      "earliest_confirmed_bar": "2022-01-03",
+      "probe_window": "2022-01-01",
+      "plan_denied_through_year": 2021
+    },
+    {
+      "ticker": "JPM",
+      "earliest_confirmed_bar": "2022-01-03",
+      "probe_window": "2022-01-01",
+      "plan_denied_through_year": 2021
+    },
+    {
+      "ticker": "XOM",
+      "earliest_confirmed_bar": "2022-01-03",
+      "probe_window": "2022-01-01",
+      "plan_denied_through_year": 2021
+    }
+  ],
+  "registered_window_start_rule": "max(per-ticker earliest confirmed bar); if later than 2022-01-01, fall back to 2022-01-01 per lowbeta/params.py",
+  "registered_window_start": "2022-01-01"
+}

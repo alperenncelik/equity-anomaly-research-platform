@@ -1,0 +1,3 @@
+F3. Stitched OOS equity of the PEAD long book, unhedged vs a beta-1 SPY hedge. The unhedged GO (net Sharpe 1.14) collapses to a NO-GO once market exposure is removed -- the return was net-long beta, not alpha (section 3).
+
+Source JSON: pead_long_walkforward_hedged.json

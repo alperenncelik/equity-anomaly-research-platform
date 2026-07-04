@@ -17,7 +17,7 @@ from __future__ import annotations
 import logging
 
 from connectors.brokers import get_broker
-from connectors.telegram_connector import send_message
+from control.channel import get_control_channel
 from risk.config import get_risk_limits
 
 log = logging.getLogger(__name__)
@@ -82,7 +82,7 @@ async def _handle_portfolio_breach(drawdown: float, equity: float) -> None:
         msg += "\nPositions left open — manual review required."
 
     log.error("[live_risk] %s", msg.replace("\n", " "))
-    await send_message(msg)
+    await get_control_channel().notify(msg)
 
 
 async def _handle_position_stop(position, unrealized_pct: float) -> None:
@@ -98,10 +98,12 @@ async def _handle_position_stop(position, unrealized_pct: float) -> None:
             f"Position closed at market."
         )
         log.warning("[live_risk] %s", msg.replace("\n", " "))
-        await send_message(msg)
+        await get_control_channel().notify(msg)
     except Exception as e:
         log.error("[live_risk] Failed to close %s on stop: %s", symbol, e)
-        await send_message(f"⚠️ Stop-loss on {symbol} triggered but close FAILED: {e}")
+        await get_control_channel().notify(
+            f"⚠️ Stop-loss on {symbol} triggered but close FAILED: {e}"
+        )
 
 
 def reset_session() -> None:

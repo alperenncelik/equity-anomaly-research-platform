@@ -1,0 +1,3 @@
+F1. The pre-registration ledger's 11 completed family tests (counts_as_family_test=true), each a square at its recorded verdict; green = the single (bull-conditional) GO, red = NO-GO/NO EDGE/IMMATERIAL. Sections 5-7 are robustness sub-analyses and do not count.
+
+Source JSON: test_ledger.json

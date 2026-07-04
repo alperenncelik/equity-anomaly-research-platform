@@ -33,6 +33,18 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+# Relative tolerance on the exposure-limit boundary comparisons. Absorbs sub-cent
+# float/rounding noise (e.g. a 10% position on a non-round equity landing at
+# 10.0000005% after cent rounding) so a position sized AT a limit is not spuriously
+# flagged — the abort seen in the run-2026-07-02 log. Deliberately tiny: it only
+# swallows rounding, never a real loosening of the limit (a genuine 10.1% still breaches).
+LIMIT_TOLERANCE = 1e-6
+
+
+def _exceeds(value: float, limit: float) -> bool:
+    """True when `value` is over `limit` by more than the rounding tolerance."""
+    return value > limit * (1.0 + LIMIT_TOLERANCE)
+
 
 def _to_float(value) -> float:
     """
@@ -76,7 +88,7 @@ def evaluate_risk(
     # ── 1. Gross exposure ─────────────────────────────────────────────────────
     gross = sum(abs(s["size_usd"]) for s in portfolio_signals)
     gross_pct = gross / cap if cap else 0.0
-    if gross_pct > limits.gross_exposure_limit:
+    if _exceeds(gross_pct, limits.gross_exposure_limit):
         violations.append(
             f"Gross exposure {gross_pct:.1%} exceeds limit {limits.gross_exposure_limit:.0%}"
         )
@@ -84,7 +96,7 @@ def evaluate_risk(
     # ── 2. Net exposure ───────────────────────────────────────────────────────
     net = sum(_signed(s) for s in portfolio_signals)
     net_pct = abs(net) / cap if cap else 0.0
-    if net_pct > limits.net_exposure_limit:
+    if _exceeds(net_pct, limits.net_exposure_limit):
         violations.append(
             f"Net exposure {net_pct:.1%} exceeds limit {limits.net_exposure_limit:.0%}"
         )
@@ -92,7 +104,7 @@ def evaluate_risk(
     # ── 3. Single position limit ──────────────────────────────────────────────
     for sig in portfolio_signals:
         pos_pct = abs(sig["size_usd"]) / cap if cap else 0.0
-        if pos_pct > limits.single_position_limit:
+        if _exceeds(pos_pct, limits.single_position_limit):
             violations.append(
                 f"{sig['ticker']}: position size {pos_pct:.1%} exceeds limit "
                 f"{limits.single_position_limit:.0%}"
@@ -108,7 +120,7 @@ def evaluate_risk(
 
     # ── 5. Sector exposure (net, directional) ─────────────────────────────────
     for sector, exposure in _sector_net_exposures(portfolio_signals, cap, price_provider).items():
-        if abs(exposure) > limits.sector_net_exposure_limit:
+        if _exceeds(abs(exposure), limits.sector_net_exposure_limit):
             violations.append(
                 f"Sector '{sector}' net exposure {exposure:.1%} exceeds limit "
                 f"{limits.sector_net_exposure_limit:.0%}"
@@ -116,13 +128,13 @@ def evaluate_risk(
 
     # ── 6. Pair exposure (per-pair gross + total pairs gross) ─────────────────
     pair_grosses, pairs_total_pct = _pair_grosses(portfolio_signals, cap)
-    if pairs_total_pct > limits.pair_total_exposure_limit:
+    if _exceeds(pairs_total_pct, limits.pair_total_exposure_limit):
         violations.append(
             f"Total pairs exposure {pairs_total_pct:.1%} exceeds limit "
             f"{limits.pair_total_exposure_limit:.0%}"
         )
     for pair_id, gpct in pair_grosses.items():
-        if gpct > limits.max_pair_gross:
+        if _exceeds(gpct, limits.max_pair_gross):
             violations.append(
                 f"Pair '{pair_id}' gross {gpct:.1%} exceeds per-pair limit "
                 f"{limits.max_pair_gross:.0%}"
@@ -330,8 +342,8 @@ def compute_portfolio_var(
         return _var_fixed(signals)
     tickers, R = loaded
 
-    sigma = _ewma_vol(R)  # EWMA per-asset daily vol
-    cov_lw = _ledoit_wolf_cov(R)  # robust (shrunk) covariance
+    sigma = _ewma_vol(R)
+    cov_lw = _ledoit_wolf_cov(R)
     # Rebuild Σ from EWMA vols on the Ledoit-Wolf correlation structure.
     diag = np.sqrt(np.maximum(np.diag(cov_lw), 1e-300))
     corr = cov_lw / np.outer(diag, diag)

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from datetime import date, timedelta
 
 import requests
@@ -22,6 +23,25 @@ import requests
 log = logging.getLogger(__name__)
 
 BASE_URL = "https://api.polygon.io"
+
+# Network resilience defaults. A single transient Polygon hiccup (timeout, reset,
+# truncated chunked body) must NOT crash a long backtest or a live scheduler run,
+# so we retry those EXCEPTIONS with exponential backoff. HTTP status errors
+# (401/403/429/5xx surfaced by raise_for_status) are NOT retried — they don't fix
+# themselves on retry — and a genuine EMPTY result is still returned as empty
+# (only exceptions are retried; the no-fabrication contract is unchanged).
+DEFAULT_TIMEOUT_SEC = 30  # was 15 — Polygon aggs for wide ranges can be slow
+DEFAULT_MAX_RETRIES = 4  # 4 retries after the first try (5 attempts total)
+DEFAULT_BACKOFF_SEC = 1.0  # base; delay before retry N (0-indexed) = base * 2**N → 1s,2s,4s,8s
+
+# Transient network exceptions worth retrying. `Timeout` covers ReadTimeout +
+# ConnectTimeout; ConnectionError covers resets/DNS blips; ChunkedEncodingError is a
+# truncated streamed body. All are subclasses of RequestException but caught FIRST.
+_TRANSIENT_EXCEPTIONS = (
+    requests.exceptions.Timeout,
+    requests.exceptions.ConnectionError,
+    requests.exceptions.ChunkedEncodingError,
+)
 
 
 def _as_date(value) -> date:
@@ -40,12 +60,59 @@ class PolygonClient:
         api_key: str | None = None,
         base_url: str = BASE_URL,
         session: requests.Session | None = None,
-        timeout: int = 15,
+        timeout: int = DEFAULT_TIMEOUT_SEC,
+        max_retries: int = DEFAULT_MAX_RETRIES,
+        backoff_sec: float = DEFAULT_BACKOFF_SEC,
+        sleep=time.sleep,
     ) -> None:
         self.api_key = api_key if api_key is not None else os.getenv("POLYGON_API_KEY", "")
         self.base_url = base_url
         self._session = session or requests.Session()
         self.timeout = timeout
+        self.max_retries = max_retries
+        self.backoff_sec = backoff_sec
+        # Injectable so tests can retry without real sleeps (DI, not a global patch).
+        self._sleep = sleep
+
+    def _request_json(self, url: str, ctx: str) -> dict:
+        """GET `url` and return parsed JSON, RETRYING transient network exceptions
+        (timeouts / connection resets / truncated bodies) with exponential backoff
+        (1s, 2s, 4s, 8s) before giving up. HTTP status errors are NOT retried. Raises
+        RuntimeError on permanent failure. `ctx` is a short label for logs/errors,
+        e.g. 'get_closes(AAPL)'. Never fabricates — callers still see real JSON."""
+        last: Exception | None = None
+        for attempt in range(self.max_retries + 1):
+            try:
+                resp = self._session.get(url, timeout=self.timeout)
+                resp.raise_for_status()
+                return resp.json()
+            except requests.exceptions.HTTPError as e:
+                status = getattr(e.response, "status_code", "?")
+                body = e.response.text[:200] if e.response is not None else ""
+                log.error("[polygon] %s HTTP %s: %s", ctx, status, body)
+                raise RuntimeError(f"Polygon {ctx} failed (HTTP {status})") from e
+            except _TRANSIENT_EXCEPTIONS as e:
+                last = e
+                if attempt < self.max_retries:
+                    delay = self.backoff_sec * (2**attempt)
+                    log.warning(
+                        "[polygon] %s transient error (attempt %d/%d): %s — retrying in %.0fs",
+                        ctx,
+                        attempt + 1,
+                        self.max_retries + 1,
+                        e,
+                        delay,
+                    )
+                    self._sleep(delay)
+                    continue
+                log.error("[polygon] %s failed after %d attempts: %s", ctx, self.max_retries + 1, e)
+                raise RuntimeError(f"Polygon {ctx} failed after retries: {e}") from e
+            except requests.exceptions.RequestException as e:
+                # Non-transient request error (bad URL, TooManyRedirects, …) — no retry.
+                log.error("[polygon] %s request error: %s", ctx, e)
+                raise RuntimeError(f"Polygon {ctx} failed: {e}") from e
+        # Loop always returns or raises; this satisfies type-checkers only.
+        raise RuntimeError(f"Polygon {ctx} failed: {last}")
 
     def get_closes(self, ticker: str, lookback_days: int = 60) -> list[float]:
         """
@@ -65,20 +132,7 @@ class PolygonClient:
             f"?adjusted=true&sort=asc&limit=5000&apiKey={self.api_key}"
         )
 
-        try:
-            resp = self._session.get(url, timeout=self.timeout)
-            resp.raise_for_status()
-        except requests.exceptions.HTTPError as e:
-            # Surface the HTTP status (e.g. 401/403 bad key, 429 rate limit) with context
-            status = getattr(e.response, "status_code", "?")
-            body = e.response.text[:200] if e.response is not None else ""
-            log.error("[polygon] get_closes(%s) HTTP %s: %s", ticker, status, body)
-            raise RuntimeError(f"Polygon get_closes failed for {ticker} (HTTP {status})") from e
-        except requests.exceptions.RequestException as e:
-            log.error("[polygon] get_closes(%s) request error: %s", ticker, e)
-            raise RuntimeError(f"Polygon get_closes failed for {ticker}: {e}") from e
-
-        results = resp.json().get("results", [])
+        results = self._request_json(url, f"get_closes({ticker})").get("results", [])
 
         closes = [bar["c"] for bar in results if "c" in bar]
         if not closes:
@@ -106,19 +160,7 @@ class PolygonClient:
             f"{start.isoformat()}/{end.isoformat()}"
             f"?adjusted=true&sort=asc&limit=5000&apiKey={self.api_key}"
         )
-        try:
-            resp = self._session.get(url, timeout=self.timeout)
-            resp.raise_for_status()
-        except requests.exceptions.HTTPError as e:
-            status = getattr(e.response, "status_code", "?")
-            body = e.response.text[:200] if e.response is not None else ""
-            log.error("[polygon] _aggs_closes(%s) HTTP %s: %s", ticker, status, body)
-            raise RuntimeError(f"Polygon aggs failed for {ticker} (HTTP {status})") from e
-        except requests.exceptions.RequestException as e:
-            log.error("[polygon] _aggs_closes(%s) request error: %s", ticker, e)
-            raise RuntimeError(f"Polygon aggs failed for {ticker}: {e}") from e
-
-        results = resp.json().get("results", [])
+        results = self._request_json(url, f"aggs({ticker})").get("results", [])
         closes = [bar["c"] for bar in results if "c" in bar]
         return closes[-lookback_days:]
 
@@ -155,14 +197,7 @@ class PolygonClient:
             f"{self.base_url}/v2/reference/news"
             f"?ticker={ticker}&limit={limit}&order=desc&apiKey={self.api_key}"
         )
-        try:
-            resp = self._session.get(url, timeout=self.timeout)
-            resp.raise_for_status()
-        except requests.exceptions.RequestException as e:
-            status = getattr(getattr(e, "response", None), "status_code", "?")
-            log.error("[polygon] get_news(%s) failed (HTTP %s): %s", ticker, status, e)
-            raise RuntimeError(f"Polygon get_news failed for {ticker}: {e}") from e
-        return resp.json().get("results", [])
+        return self._request_json(url, f"get_news({ticker})").get("results", [])
 
 
 # ── Backward-compatible module-level functions ───────────────────────────────

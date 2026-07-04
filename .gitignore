@@ -23,7 +23,19 @@ env/
 *.sqlite3
 
 # ── Local data: trade DB volume + offline backtest price cache ───────────────
-data/
+# Ignore everything under data/ EXCEPT the committed, static backtest universes
+# (checked-in artifacts the offline statarb/PEAD backtests load by default).
+data/*
+!data/statarb_universe.txt
+!data/pead_universe.txt
+
+# ── Regenerable backtest run outputs ─────────────────────────────────────────
+# scripts/backtest_*.py write raw JSON/PNG outputs to the CWD (repo root).
+# Curated, committed copies of the evidence live in results/; raw local runs
+# are kept (untracked) under archive/run-artifacts/. Never commit either.
+/*.json
+/*.png
+archive/run-artifacts/
 
 # ── OS / editor cruft ────────────────────────────────────────────────────────
 .DS_Store
@@ -32,5 +44,6 @@ data/
 .idea/
 .vscode/
 
-# ── Claude Code machine-local settings (do not commit) ───────────────────────
+# ── Claude Code machine-local settings + third-party skills (do not commit) ──
 .claude/settings.local.json
+.claude/skills/

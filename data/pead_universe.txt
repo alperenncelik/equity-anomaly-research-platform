@@ -1,0 +1,56 @@
+# peadbt universe — the ~30 sector-diverse liquid names sampled by the PEAD data
+# audit (scripts/audit_pead_feasibility.py). Bundled/committed so an OFFLINE PEAD
+# backtest is reproducible; override with --universe-file. One symbol per line.
+# SURVIVORSHIP BIAS: current-ish survivors only (no delisted/acquired names, no
+# point-in-time index membership) — disclosed in every summary, never hidden.
+
+# Information Technology / Communication Services
+AAPL
+MSFT
+NVDA
+GOOGL
+AMZN
+META
+NFLX
+DIS
+
+# Financials
+JPM
+BAC
+GS
+V
+MA
+
+# Health Care
+JNJ
+UNH
+PFE
+ABBV
+
+# Energy
+XOM
+CVX
+
+# Consumer Discretionary / Staples retail
+WMT
+COST
+HD
+MCD
+
+# Consumer Staples
+PG
+KO
+
+# Industrials
+CAT
+BA
+HON
+
+# Utilities
+NEE
+
+# Materials
+LIN
+
+# Real Estate
+AMT

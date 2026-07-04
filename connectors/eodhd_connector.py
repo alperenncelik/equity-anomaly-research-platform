@@ -1,14 +1,18 @@
 """
 connectors/eodhd_connector.py
 
-EODHD REST client — earnings calendar.
+EODHD REST clients — earnings calendar (EODHDClient) and, since the EOD price
+entitlement was purchased (verified 2026-07-02, see
+results/eodhd_capability_probe.json), EOD prices (EODHDPriceProvider).
 
 Holds the HTTP + normalization logic that previously lived inside
 strategies/pead_strategy.py. Strategies now go through
 connectors.market_data.MarketDataService instead of talking to EODHD directly.
 
-The $59.99 "Fundamentals Data Feed" plan includes the calendar/earnings
-endpoint (it does NOT include the EOD price endpoint).
+EODHDPriceProvider is ADDITIVE and backtest-facing: it is selected as the
+OFFLINE backtest price source only via BACKTEST_PRICE_SOURCE=eodhd
+(config/settings.py); the default source stays Polygon and the live
+get_closes()/news path is Polygon regardless.
 """
 
 from __future__ import annotations
@@ -24,11 +28,34 @@ log = logging.getLogger(__name__)
 BASE_URL = "https://eodhd.com/api"
 
 
+def _as_date(value) -> date:
+    return value if isinstance(value, date) else date.fromisoformat(str(value))
+
+
 def _safe_float(value) -> float | None:
     try:
         return float(value) if value is not None else None
     except (TypeError, ValueError):
         return None
+
+
+def _parse_split_ratio(value) -> float | None:
+    """EODHD encodes a split as 'new/old' (e.g. '4.000000/1.000000' = 4:1
+    forward). Return new/old as a float, or None if unparseable/degenerate."""
+    try:
+        num_s, den_s = str(value).split("/")
+        num, den = float(num_s), float(den_s)
+    except (TypeError, ValueError, AttributeError):
+        return None
+    if den == 0.0 or not (num > 0.0):
+        return None
+    return num / den
+
+
+# Valid backtest price-adjustment modes (see EODHDPriceProvider).
+PRICE_ADJ_SPLIT_ONLY = "split_only"
+PRICE_ADJ_TOTAL_RETURN = "total_return"
+PRICE_ADJUSTMENTS = (PRICE_ADJ_SPLIT_ONLY, PRICE_ADJ_TOTAL_RETURN)
 
 
 class EODHDClient:
@@ -107,6 +134,63 @@ class EODHDClient:
         log.info("[eodhd] returned %d US earnings rows", len(earnings))
         return earnings
 
+    def get_earnings_history(self, symbol: str, from_date: str, to_date: str) -> list[dict]:
+        """HISTORICAL earnings for a SINGLE symbol over [from_date, to_date] via the
+        EODHD calendar/earnings endpoint's `symbols` filter.
+
+        Additive OFFLINE-audit helper (scripts/audit_pead_feasibility.py); the LIVE
+        PEAD path still uses get_earnings_calendar(). Same EPS normalization, PLUS
+        the fields a point-in-time audit needs: the announcement `report_date`, the
+        fiscal-period `period_date`, and the before/after-market `timing`. Revenue
+        actual/estimate are passed through when the plan/feed provides them (None
+        otherwise — the $59.99 calendar feed is EPS-only). Returns [] on any error.
+        """
+        if not self.api_key:
+            log.warning("[eodhd] EODHD_API_KEY not set — returning no earnings history")
+            return []
+
+        sym = symbol if "." in symbol else f"{symbol}.US"
+        url = (
+            f"{self.base_url}/calendar/earnings"
+            f"?from={from_date}&to={to_date}"
+            f"&symbols={sym}&api_token={self.api_key}&fmt=json"
+        )
+        try:
+            resp = self._session.get(url, timeout=self.timeout)
+            resp.raise_for_status()
+            raw = resp.json().get("earnings", [])
+        except requests.exceptions.HTTPError as e:
+            status = getattr(e.response, "status_code", "?")
+            body = e.response.text[:200] if e.response is not None else ""
+            log.error("[eodhd] earnings-history HTTP %s for %s: %s", status, sym, body)
+            return []
+        except requests.exceptions.RequestException as e:
+            log.error("[eodhd] earnings-history request failed for %s: %s", sym, e)
+            return []
+        except ValueError as e:
+            log.error("[eodhd] earnings-history non-JSON for %s: %s", sym, e)
+            return []
+
+        out: list[dict] = []
+        for row in raw:
+            code = str(row.get("code", ""))
+            out.append(
+                {
+                    "ticker": code.replace(".US", ""),
+                    "report_date": row.get("report_date"),  # announcement date
+                    "period_date": row.get("date"),  # fiscal-period end
+                    "timing": row.get("before_after_market"),  # BeforeMarket/AfterMarket/None
+                    "actual_eps": _safe_float(row.get("actual")),
+                    "consensus_eps": _safe_float(row.get("estimate")),
+                    "revenue_actual": _safe_float(row.get("revenue_actual")),
+                    "revenue_estimate": _safe_float(row.get("revenue_estimate")),
+                }
+            )
+        log.info(
+            "[eodhd] %s: %d historical earnings rows %s..%s", sym, len(out), from_date, to_date
+        )
+        return out
+
     def get_fundamentals(self, ticker: str) -> dict:
         """
         Fetch a small normalized slice of EODHD fundamentals for a ticker:
@@ -142,3 +226,203 @@ class EODHDClient:
             "pe_ratio": _safe_float(highlights.get("PERatio")),
             "sector": str(sector) if sector else None,
         }
+
+
+class EODHDPriceProvider:
+    """EODHD EOD daily-price provider with an explicit ADJUSTMENT MODE.
+
+    Two modes (fixed by config; default split_only for backtests):
+      * "split_only"    -- back-adjust the RAW `close` by split ratios ONLY
+        (EODHD /splits endpoint); dividends are NOT removed. This matches
+        Polygon's `adjusted=true` convention, so the two sources are
+        comparable and prior split-only results stay the reference.
+      * "total_return"  -- use EODHD's `adjusted_close` directly (splits AND
+        dividends, i.e. total return).
+    The active mode's value is exposed per-bar as `adj_close` and is what
+    get_closes_asof returns; the RAW `close`/`adjusted_close`/`volume` are
+    always kept in the bar so volume stays in the cached payload and the two
+    conventions are both inspectable.
+
+    `price_asof_tag` = "eodhd_<mode>" -- callers namespace caches by it so the
+    two modes can NEVER share a cache entry (see MarketDataService /
+    backtest.cache).
+
+    Conforms to the PriceProvider shape used by the OFFLINE backtest path
+    (get_closes_asof / get_closes / get_bars_asof); news is NOT served here
+    (returns [], logged) -- the live news path stays Polygon.
+
+    Requires the EOD entitlement (verified by scripts/diagnose_eodhd_eod.py;
+    depth >= 1995, delisted names covered). No fabrication: HTTP errors,
+    non-JSON bodies and empty windows return [] and are logged, never guessed.
+    Back-adjustment caveat (both modes, same as Polygon): adjustments apply
+    corporate actions that occurred AFTER the as-of date (documented
+    limitation); the splits fetch is bounded by to=end so it is point-in-time.
+    """
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        base_url: str = BASE_URL,
+        session: requests.Session | None = None,
+        timeout: int = 15,
+        adjustment: str = PRICE_ADJ_SPLIT_ONLY,
+    ) -> None:
+        self.api_key = api_key if api_key is not None else os.getenv("EODHD_API_KEY", "")
+        self.base_url = base_url
+        self._session = session or requests.Session()
+        self.timeout = timeout
+        adj = str(adjustment).lower()
+        if adj not in PRICE_ADJUSTMENTS:
+            log.warning(
+                "[eodhd-prices] unknown adjustment %r -- using %s",
+                adjustment,
+                PRICE_ADJ_SPLIT_ONLY,
+            )
+            adj = PRICE_ADJ_SPLIT_ONLY
+        self.adjustment = adj
+
+    @property
+    def price_asof_tag(self) -> str:
+        """Cache-namespace token: modes must never share a cache entry."""
+        return f"eodhd_{self.adjustment}"
+
+    # -- window helper ---------------------------------------------------------
+    @staticmethod
+    def _window(end_date, lookback_days: int) -> tuple[date, date]:
+        end = _as_date(end_date)
+        start = end - timedelta(days=int(lookback_days * 1.6) + 5)  # weekend/holiday buffer
+        return start, end
+
+    def _get_json(self, url: str, sym: str, what: str):
+        """GET -> parsed JSON, or None on any error (logged, never guessed)."""
+        try:
+            resp = self._session.get(url, timeout=self.timeout)
+            resp.raise_for_status()
+            return resp.json()
+        except requests.exceptions.HTTPError as e:
+            status = getattr(e.response, "status_code", "?")
+            body = e.response.text[:200] if e.response is not None else ""
+            log.error("[eodhd-prices] %s HTTP %s for %s: %s", what, status, sym, body)
+        except requests.exceptions.RequestException as e:
+            log.error("[eodhd-prices] %s request failed for %s: %s", what, sym, e)
+        except ValueError as e:
+            log.error("[eodhd-prices] %s non-JSON for %s: %s", what, sym, e)
+        return None
+
+    # -- splits (for split_only back-adjustment) -------------------------------
+    def _fetch_splits(self, sym: str, start: date, end: date) -> list[dict]:
+        """Split events in [start, end] as [{date, ratio}], ratio = new/old.
+        Point-in-time: to=end, so a split with an ex-date after `end` is not
+        seen. [] on any error or when the endpoint has no splits."""
+        url = (
+            f"{self.base_url}/splits/{sym}"
+            f"?from={start.isoformat()}&to={end.isoformat()}"
+            f"&api_token={self.api_key}&fmt=json"
+        )
+        raw = self._get_json(url, sym, "splits")
+        if not isinstance(raw, list):
+            return []
+        out: list[dict] = []
+        for row in raw:
+            ratio = _parse_split_ratio(row.get("split"))
+            d = row.get("date")
+            if ratio is not None and d:
+                out.append({"date": str(d), "ratio": ratio})
+        return out
+
+    @staticmethod
+    def _split_factor(bar_date: str, splits: list[dict]) -> float:
+        """Cumulative back-adjust factor for `bar_date`: product of split ratios
+        whose ex-date is STRICTLY AFTER the bar (ISO date strings sort as dates).
+        A bar on/after the most recent split has factor 1.0 (unchanged)."""
+        factor = 1.0
+        for s in splits:
+            if s["date"] > bar_date:
+                factor *= s["ratio"]
+        return factor
+
+    # -- raw bars + mode-adjusted close (volume always kept) -------------------
+    def get_bars_asof(self, ticker: str, end_date, lookback_days: int = 60) -> list[dict]:
+        """The last `lookback_days` daily bars on/before `end_date` (ascending),
+        each {date, open, high, low, close, adjusted_close, volume, adj_close,
+        split_factor} with native floats (None where the feed omits a field).
+        `adj_close` is the ACTIVE-MODE adjusted close: raw close / split_factor
+        in split_only, or `adjusted_close` in total_return. [] on any error."""
+        if not self.api_key:
+            log.warning("[eodhd-prices] EODHD_API_KEY not set -- returning no bars")
+            return []
+        start, end = self._window(end_date, lookback_days)
+        sym = ticker if "." in ticker else f"{ticker}.US"
+        url = (
+            f"{self.base_url}/eod/{sym}"
+            f"?from={start.isoformat()}&to={end.isoformat()}"
+            f"&api_token={self.api_key}&fmt=json&order=a"
+        )
+        raw = self._get_json(url, sym, "EOD")
+        if not isinstance(raw, list):
+            if raw is not None:
+                log.error("[eodhd-prices] unexpected EOD payload type %s for %s", type(raw), sym)
+            return []
+
+        splits = (
+            self._fetch_splits(sym, start, end) if self.adjustment == PRICE_ADJ_SPLIT_ONLY else []
+        )
+
+        bars: list[dict] = []
+        for row in raw:
+            d = row.get("date")
+            close = _safe_float(row.get("close"))
+            adjusted_close = _safe_float(row.get("adjusted_close"))
+            if self.adjustment == PRICE_ADJ_SPLIT_ONLY:
+                factor = self._split_factor(str(d), splits) if d else 1.0
+                adj_close = close / factor if close is not None else None
+            else:
+                factor = None
+                adj_close = adjusted_close
+            bars.append(
+                {
+                    "date": d,
+                    "open": _safe_float(row.get("open")),
+                    "high": _safe_float(row.get("high")),
+                    "low": _safe_float(row.get("low")),
+                    "close": close,
+                    "adjusted_close": adjusted_close,
+                    "volume": _safe_float(row.get("volume")),
+                    "adj_close": adj_close,
+                    "split_factor": factor,
+                }
+            )
+        return bars[-int(lookback_days) :]
+
+    # -- PriceProvider surface ---------------------------------------------------
+    def get_closes_asof(self, ticker: str, end_date, lookback_days: int = 60) -> list[float]:
+        """POINT-IN-TIME closes in the ACTIVE ADJUSTMENT MODE: the last
+        `lookback_days` `adj_close` values on/before `end_date` (ascending).
+        Rows without a finite adj_close are dropped and logged -- never guessed."""
+        bars = self.get_bars_asof(ticker, end_date, lookback_days)
+        closes = [b["adj_close"] for b in bars if b.get("adj_close") is not None]
+        if len(closes) != len(bars):
+            log.warning(
+                "[eodhd-prices] %s: dropped %d bar(s) without adj_close (%s) as-of %s",
+                ticker,
+                len(bars) - len(closes),
+                self.adjustment,
+                end_date,
+            )
+        if not bars:
+            log.warning(
+                "[eodhd-prices] %s returned no bars as-of %s (check ticker/plan/range)",
+                ticker,
+                end_date,
+            )
+        return closes
+
+    def get_closes(self, ticker: str, lookback_days: int = 60) -> list[float]:
+        """Latest `lookback_days` active-mode adjusted closes (as-of today)."""
+        return self.get_closes_asof(ticker, date.today(), lookback_days)
+
+    def get_news(self, ticker: str, limit: int = 10) -> list[dict]:
+        """News is not served by this provider (the live news path is Polygon);
+        reported unavailable, never fabricated."""
+        log.debug("[eodhd-prices] news unavailable via EODHD price provider (%s)", ticker)
+        return []
