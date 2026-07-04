@@ -48,6 +48,9 @@ Rebuild the figures, report tables, gallery, and PDF from `../results/*.json`:
 `python scripts/make_report_figures.py` (figures) · `--tables` (report tables) · `--showcase`
 (gallery) · `bash scripts/render_report.sh` (PDF).
 
+Note: registered `params.py` docstrings and historical log text may reference pre-2026-07 doc
+paths; registered artifacts are kept byte-identical after registration by design.
+
 ## ml/ — meta-labeling track (shadow mode)
 
 | doc | covers |
