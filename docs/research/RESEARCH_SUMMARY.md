@@ -1,8 +1,12 @@
 # Edge research — executive summary
 
-One-page verdict on a six-strategy systematic-edge search (2022-01-01 → 2026-06-30,
-~455 US large-caps). Full narrative + evidence: [`edge-research-log.md`](edge-research-log.md);
-every number traces to a committed JSON in [`../results/`](../../results/).
+One-page verdict on the systematic-edge search: **11 completed pre-registered
+family tests** — six on a closed ~455-name US large-cap universe (2022-2026),
+then replications, a survivorship-delta experiment, and two new hypotheses on a
+survivorship-free point-in-time universe (2015-2026) under the Deflated-Sharpe
+anti-p-hacking rule. Full narrative + evidence:
+[`edge-research-log.md`](edge-research-log.md) (sections 1-14); every number
+traces to a committed JSON in [`../../results/`](../../results/).
 
 ## Verdict table
 

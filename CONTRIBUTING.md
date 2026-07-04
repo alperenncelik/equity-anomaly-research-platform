@@ -33,6 +33,12 @@ secret/whitespace guards on every commit (`.pre-commit-config.yaml`).
 5. **Config through `config/settings.py`.** Don't sprinkle `os.getenv`; add a
    typed field and read it from settings.
 6. **Move files with `git mv`** (preserve history) and update imports.
+7. **Research discipline is house law.** Backtest pass/fail bars are
+   pre-registered in a committed `params.py` BEFORE the first run and never
+   moved after results; registered `params.py` files stay byte-identical; the
+   trial ledger (`results/test_ledger.json`) increments at registration and a
+   GO requires DSR >= 0.95; stopping rules are binding (no sweeps, no re-runs
+   after a FAIL). See `CLAUDE.md` rule 3 and `docs/research/dsr-rule.md`.
 
 ## Testing conventions
 

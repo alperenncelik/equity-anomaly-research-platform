@@ -132,10 +132,14 @@ interface + register + set an env flag. See **[docs/platform/cookbooks.md](docs/
 | `connectors/` | market data (cache/rate-limit), brokers, telegram, order builder |
 | `analytics/` | trade journal, metrics, performance report |
 | `config/` | unified settings + logging setup |
+| `control/` | operator control: ControlChannel abstraction, kill switch, health checks |
 | `ml/` | offline ML meta-labeling track (shadow mode; never imported live) |
 | `backtest/` | offline point-in-time pairs backtester (dev-only) |
 | `peadbt/` | offline PEAD event backtests + walk-forward (dev-only) |
 | `statarb/` | offline PCA stat-arb backtests + walk-forward (dev-only) |
+| `lowbeta/` `resmom/` `lowvol/` `peadmc/` | pre-registered research harnesses (BAB, residual momentum, low-volatility, small/mid-cap PEAD) — see the [strategy register](docs/README.md) |
+| `pituniverse/` | survivorship-free point-in-time universe (episode-keyed membership) |
+| `stats/` | deflated Sharpe ratio (anti-p-hacking gate) |
 | `scripts/` | standalone operational/diagnostic + backtest entrypoints ([index](scripts/README.md)) |
 | `results/` | committed evidence JSONs for the research program ([index](results/README.md)) |
 | `data/` | committed backtest universes; local price/earnings caches (gitignored) |
@@ -145,15 +149,20 @@ interface + register + set an env flag. See **[docs/platform/cookbooks.md](docs/
 
 ## Research program (edge search, concluded)
 
-A four-strategy pre-registered edge search (2022-01 → 2026-06) was run on this
-platform: pairs mean-reversion, PCA residual stat-arb, PEAD long, PEAD short.
-Method: pre-registered pass/fail bars, walk-forward with no look-ahead, net of
-costs, no fabricated numbers, every figure traceable to a committed JSON.
+Eleven pre-registered family tests were run on this platform in two phases: six
+on a closed 455-name large-cap universe (pairs, PCA stat-arb, PEAD long/short,
+betting-against-beta, residual momentum), then — on a survivorship-free
+point-in-time universe with a Deflated-Sharpe anti-p-hacking gate — two
+strictly-unseen replications, a survivorship-delta experiment, and two new
+hypotheses (defensive low-volatility; small/mid-cap PEAD under a realistic ADV
+cost model). Method: pre-registered pass/fail bars, embargoed walk-forward, net
+of costs, no fabricated numbers, every figure traceable to a committed JSON.
+Outcome: **zero all-weather deployable survivors** — recorded, not hidden.
 
 - **[docs/research/RESEARCH_SUMMARY.md](docs/research/RESEARCH_SUMMARY.md)** — the one-page verdict
-- [docs/research/edge-research-log.md](docs/research/edge-research-log.md) — the full narrative (§1–§7)
+- [docs/research/edge-research-log.md](docs/research/edge-research-log.md) — the full narrative (sections 1–14)
 - [results/](results/README.md) — evidence artifacts + exact reproduce commands
-- [docs/research/hypothesis-proposals-2026-07.md](docs/research/hypothesis-proposals-2026-07.md) — next-hypothesis pre-registration memo
+- [docs/research/hypothesis-proposals-2026-07.md](docs/research/hypothesis-proposals-2026-07.md) and [-2026-07b.md](docs/research/hypothesis-proposals-2026-07b.md) — the two committee pre-registration memos (all candidates tested or rejected)
 - **[docs/research/PROJECT_REPORT.md](docs/research/PROJECT_REPORT.md)** -- end-of-phase thesis report: all 11 pre-registered family tests (sections 1-14), zero all-weather deployable survivors, the three failure archetypes, and the measured cost frontier
 - [Interactive results gallery](docs/research/showcase/index.html) -- self-contained 3D showcase of every family's result (presentation supplement; canonical record is the log)
 

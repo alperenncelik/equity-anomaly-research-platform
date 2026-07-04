@@ -44,5 +44,6 @@ archive/run-artifacts/
 .idea/
 .vscode/
 
-# ── Claude Code machine-local settings (do not commit) ───────────────────────
+# ── Claude Code machine-local settings + third-party skills (do not commit) ──
 .claude/settings.local.json
+.claude/skills/
