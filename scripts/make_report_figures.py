@@ -26,6 +26,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -616,12 +617,194 @@ def build_blob() -> dict:
         )
     s5_grid = d["grid"]
 
+    # ==================================================================================
+    # S6-S10 (SHOWCASE v2) -- dense panels. A: rolling fields computed from committed daily
+    # series (dense by computation, no interpolation of sparse grids). B: closed-form model
+    # surfaces with recorded data points overlaid. Labeled visualization transforms; no verdicts.
+    # ==================================================================================
+    import sys as _sys
+
+    _sys.path.insert(0, ROOT)
+    import peadmc.params as _pp
+    from stats.deflated_sharpe import deflated_sharpe_ratio as _dsr
+
+    WINDOWS = list(range(21, 253, 7))  # rolling window lengths 21..252 step 7
+
+    def _returns(js):
+        dd = load(js)
+        if dd.get("stitched_net_return"):
+            return dd["stitched_dates"], [float(x) for x in dd["stitched_net_return"]]
+        eq = dd["stitched_equity_net"]
+        r = [0.0] + [eq[i] / eq[i - 1] - 1.0 for i in range(1, len(eq))]
+        return dd["stitched_dates"], r
+
+    def _roll_sharpe(r, w):
+        a = np.asarray(r, float)
+        cs = np.concatenate([[0.0], np.cumsum(a)])
+        css = np.concatenate([[0.0], np.cumsum(a * a)])
+        out = np.full(len(a), np.nan)
+        for t in range(w - 1, len(a)):
+            m = (cs[t + 1] - cs[t + 1 - w]) / w
+            var = (css[t + 1] - css[t + 1 - w] - w * m * m) / (w - 1)
+            if var > 1e-18:
+                out[t] = m / np.sqrt(var) * np.sqrt(252.0)
+        return out
+
+    def _roll_maxdd(r, w):
+        a = np.asarray(r, float)
+        out = np.full(len(a), np.nan)
+        for t in range(w - 1, len(a)):
+            eq = np.cumprod(1.0 + a[t - w + 1 : t + 1])
+            out[t] = float((eq / np.maximum.accumulate(eq) - 1.0).min())
+        return out
+
+    def _surface(js, metric):
+        dates, r = _returns(js)
+        n = len(r)
+        stride = max(1, n // 160)
+        tix = list(range(0, n, stride))
+        fn = _roll_sharpe if metric == "sharpe" else _roll_maxdd
+        z = [
+            [None if np.isnan(c[t]) else round(float(c[t]), 3) for t in tix]
+            for c in (fn(r, w) for w in WINDOWS)
+        ]
+        return {"x": [dates[t] for t in tix], "y": WINDOWS, "z": z, "stride": stride, "n_days": n}
+
+    FLAG = [
+        ("PEAD long (WF, sec.3)", "pead_long_walkforward_hedged.json"),
+        ("C1 low-vol (sec.13)", "lowvol_wf.json"),
+        ("C2 tier2/3 PEAD (sec.14)", "peadmc_wf.json"),
+    ]
+    s6 = [{"label": lab, "source": js, **_surface(js, "sharpe")} for lab, js in FLAG]
+    s7 = [{"label": lab, "source": js, **_surface(js, "maxdd")} for lab, js in FLAG]
+
+    # S8 -- per-fold aligned beta ribbons (committed per-fold values; daily rolling beta would
+    # need a committed SPY series, which the artifacts do not include -- disclosed in the caption)
+    S8SRC = [
+        ("H1 BAB (sec.8)", "lowbeta_bab_walkforward.json"),
+        ("H2 resid-mom (sec.9)", "resmom_walkforward.json"),
+        ("C1 low-vol (sec.13)", "lowvol_wf.json"),
+    ]
+    s8 = [
+        {
+            "label": lab,
+            "source": js,
+            "beta": [f["oos"].get("aligned_beta") for f in load(js)["folds"]],
+        }
+        for lab, js in S8SRC
+    ]
+
+    def _frange(a, b, step):
+        out, x = [], a
+        while x <= b + 1e-9:
+            out.append(round(x, 4))
+            x += step
+        return out
+
+    # S9 -- ADV cost model surface (closed-form) + C2 per-tier operating points (recorded)
+    spreads = _frange(0.0, 50.0, 2.0)
+    parts = _frange(0.0, _pp.ADV_PARTICIPATION_CAP, 0.005)
+    z9 = [[round(sp + _pp.IMPACT_K_BPS * (p**0.5), 3) for sp in spreads] for p in parts]
+    avg_part = load("peadmc_wf.json")["participation"]["avg_participation"]
+    m9 = [
+        {
+            "tier": t,
+            "half_spread": _pp.HALF_SPREAD_BPS[t],
+            "participation": avg_part,
+            "cost": round(_pp.HALF_SPREAD_BPS[t] + _pp.IMPACT_K_BPS * (avg_part**0.5), 3),
+        }
+        for t in sorted(_pp.HALF_SPREAD_BPS)
+    ]
+    s9 = {
+        "spreads": spreads,
+        "parts": parts,
+        "z": z9,
+        "markers": m9,
+        "k": _pp.IMPACT_K_BPS,
+        "cap": _pp.ADV_PARTICIPATION_CAP,
+        "avg_participation": avg_part,
+    }
+
+    # S10 -- DSR surface (model; normal-return assumptions) + the 11 completed trials overlaid
+    fam = [
+        ("pairs (sec.1)", load("pairs_walkforward.json")["stitched_summary"]["sharpe"], 1),
+        ("stat-arb (sec.2)", load("statarb_walkforward.json")["stitched_summary"]["net_sharpe"], 2),
+        (
+            "PEAD long (sec.3)",
+            load("pead_long_walkforward_hedged.json")["hedged_summary"]["net_sharpe"],
+            3,
+        ),
+        (
+            "PEAD short (sec.4)",
+            load("pead_short_walkforward.json")["by_hold"]["40"]["short_only"]["market_neutral"][
+                "net_sharpe"
+            ],
+            4,
+        ),
+        (
+            "H1 BAB (sec.8)",
+            load("lowbeta_bab_walkforward.json")["stitched_summary"]["net_sharpe"],
+            5,
+        ),
+        ("H2 resmom (sec.9)", load("resmom_walkforward.json")["stitched_summary"]["net_sharpe"], 6),
+        (
+            "PEAD-short repl (sec.10)",
+            load("pead_short_primary_2015_2021.json")["by_hold"]["40"]["short_only"][
+                "market_neutral"
+            ]["net_sharpe"],
+            7,
+        ),
+        (
+            "resmom repl (sec.11)",
+            load("resmom_primary_2015_2021.json")["stitched_summary"]["net_sharpe"],
+            8,
+        ),
+        (
+            "survivorship (sec.12)",
+            load("pit_pead_short_S_primary.json")["by_hold"]["40"]["market_neutral"]["net_sharpe"],
+            9,
+        ),
+        ("C1 low-vol (sec.13)", load("lowvol_wf.json")["stitched_summary"]["net_sharpe"], 10),
+        ("C2 PEAD (sec.14)", load("peadmc_wf.json")["stitched_summary"]["net_sharpe"], 11),
+    ]
+    rt = 252.0**0.5
+    sharpe_std = float(np.std([s / rt for _, s, _ in fam], ddof=1))
+    T = 2000
+    sh_grid = _frange(0.0, 1.5, 0.05)
+    N_grid = list(range(1, 21))
+    z10 = [
+        [round(float(_dsr(sh / rt, T, 0.0, 3.0, N, sharpe_std)), 3) for sh in sh_grid]
+        for N in N_grid
+    ]
+    m10 = [
+        {
+            "label": lab,
+            "sharpe": round(s, 3),
+            "N": N,
+            "dsr": round(float(_dsr(s / rt, T, 0.0, 3.0, N, sharpe_std)), 3),
+        }
+        for lab, s, N in fam
+    ]
+    s10 = {
+        "sharpe": sh_grid,
+        "N": N_grid,
+        "z": z10,
+        "markers": m10,
+        "T": T,
+        "sharpe_std": round(sharpe_std, 4),
+    }
+
     return {
         "S1": {"series": s1, "missing": s1_missing},
         "S2": {"cells": s2},
         "S3": {"cells": s3, "buckets": buckets},
         "S4": {"cells": s4},
         "S5": {"points": s5, "grid": s5_grid},
+        "S6": {"books": s6},
+        "S7": {"books": s7},
+        "S8": {"books": s8},
+        "S9": s9,
+        "S10": s10,
     }
 
 
@@ -643,52 +826,71 @@ _SHOWCASE_HTML = r"""<!doctype html>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
 <style>
   :root{--bg:#0b0f14;--panel:#121822;--ink:#e8edf2;--mut:#8aa0b4;--pass:#3ad29f;--fail:#ff6b6b;--line:#243244}
-  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);
+  *{box-sizing:border-box} body{margin:0;background:radial-gradient(1200px 600px at 30% -10%,#16202c,#0b0f14);color:var(--ink);
     font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
   header{padding:34px 26px 10px} h1{margin:0;font-size:24px;letter-spacing:.3px}
-  .sub{color:var(--mut);max-width:900px;margin-top:8px;line-height:1.5;font-size:14px}
-  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:22px;overflow:hidden}
-  .ph{padding:16px 20px 4px} .ph h2{margin:0;font-size:18px} .ph p{color:var(--mut);margin:6px 0 0;font-size:13px;line-height:1.5}
-  .plot{width:100%;height:560px} .foot{padding:8px 20px 16px;color:var(--mut);font-size:12px;border-top:1px solid var(--line);font-family:ui-monospace,Menlo,monospace}
+  .sub{color:var(--mut);max-width:940px;margin-top:8px;line-height:1.55;font-size:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:22px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+  .ph{padding:16px 20px 4px} .ph h2{margin:0;font-size:18px} .ph p{color:var(--mut);margin:6px 0 0;font-size:13px;line-height:1.55}
+  .plot{width:100%;height:580px}
+  .plots{display:flex;flex-wrap:wrap;gap:6px;padding:6px} .plot-sm{flex:1 1 320px;min-width:320px;height:460px}
+  .foot{padding:8px 20px 16px;color:var(--mut);font-size:12px;border-top:1px solid var(--line);font-family:ui-monospace,Menlo,monospace}
   a{color:#7cc4ff}
 </style></head>
 <body>
 <header>
   <h1>The graveyard &mdash; an interactive 3D gallery of 11 pre-registered negative results</h1>
   <div class="sub">A systematic edge search: eleven pre-registered family tests, zero all-weather deployable survivors.
-  Every value below is read from a committed <code>results/*.json</code> artifact and plotted at its actual data point &mdash;
-  no surfaces, no smoothing, no interpolation. This is a <b>presentation supplement</b>; the canonical record is
+  Panels come from two honest sources: (A) fields <b>computed</b> from committed daily series (rolling Sharpe / drawdown /
+  per-fold beta -- dense by computation, never by interpolating a sparse grid), and (B) two closed-form <b>model surfaces</b>
+  (labeled as formulas) with the recorded runs overlaid as markers. The sparse experiment grids (S2-S5) stay 3D bars at
+  actual points only. This is a <b>presentation supplement</b>; the canonical record is
   <code>docs/research/edge-research-log.md</code>. Drag to rotate, scroll to zoom, hover for values.</div>
 </header>
 <div id="app"></div>
 <script id="blob" type="application/json">/*__BLOB__*/</script>
 <script>
 const D = JSON.parse(document.getElementById('blob').textContent);
-const DARK = {paper_bgcolor:'#121822',plot_bgcolor:'#121822',font:{color:'#e8edf2'}};
-const PASS='#3ad29f', FAIL='#ff6b6b';
-const LANE=['#4f9dff','#ff6b6b','#3ad29f','#ffb454','#b088ff','#22c3c6','#c98a5a','#9aa7b3'];
+const DARK = {paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#e8edf2'},showlegend:false};
+const PASS='#3ad29f', FAIL='#ff6b6b', GOLD='#ffd166';
+const VIR=['#440154','#46327e','#365c8d','#277f8e','#1fa187','#4ac16d','#a0da39','#fde725','#7ad151','#22a884','#414487'];
+const LIGHT={ambient:0.65,diffuse:0.85,specular:0.30,roughness:0.5,fresnel:0.2};
 const app=document.getElementById('app');
+const AXB={gridcolor:'#22303f',zerolinecolor:'#3a5068',backgroundcolor:'#0d131b',showbackground:true};
+function ax(title,extra){return Object.assign({title:title},AXB,extra||{});}
+function scene(xt,yt,zt,cam,ar,xe,ye){return {xaxis:ax(xt,xe),yaxis:ax(yt,ye),zaxis:ax(zt),
+  camera:{eye:cam},aspectratio:ar||{x:1.5,y:1.2,z:0.8}};}
 function panel(id,title,desc,src){
   const p=document.createElement('div');p.className='panel';
   p.innerHTML=`<div class="ph"><h2>${title}</h2><p>${desc}</p></div><div class="plot" id="${id}"></div>`+
     `<div class="foot">source: ${src} &nbsp;|&nbsp; presentation supplement -- canonical record is edge-research-log.md</div>`;
   app.appendChild(p);return id;
 }
+function multipanel(ids,title,desc,src){
+  const p=document.createElement('div');p.className='panel';
+  p.innerHTML=`<div class="ph"><h2>${title}</h2><p>${desc}</p></div><div class="plots">`+
+    ids.map(i=>`<div class="plot-sm" id="${i}"></div>`).join('')+`</div>`+
+    `<div class="foot">source: ${src} &nbsp;|&nbsp; presentation supplement -- canonical record is edge-research-log.md</div>`;
+  app.appendChild(p);
+}
 function stems(xs,ys,zs,color){ // vertical 3D bars as stems (actual points only, no interpolation)
   const t=[];for(let i=0;i<xs.length;i++){t.push({x:[xs[i],xs[i]],y:[ys[i],ys[i]],z:[0,zs[i]],
-    mode:'lines',type:'scatter3d',line:{width:7,color:Array.isArray(color)?color[i]:color},hoverinfo:'skip',showlegend:false});}
+    mode:'lines',type:'scatter3d',line:{width:8,color:Array.isArray(color)?color[i]:color},hoverinfo:'skip',showlegend:false});}
   return t;
 }
-// S1 -- ribbons
+function surf(x,y,z,cbar){return {type:'surface',x:x,y:y,z:z,colorscale:'Viridis',showscale:true,
+  colorbar:{title:cbar,thickness:11,len:0.62,x:0.98},lighting:LIGHT,lightposition:{x:120,y:220,z:340},
+  opacity:0.98,contours:{z:{show:true,usecolormap:true,width:1,project:{z:false}}}};}
+const CFG={responsive:true,displaylogo:false};
+// S1 -- ribbons (viridis lanes)
 (function(){const id=panel('s1','S1 &middot; The graveyard: 11 stitched OOS equity ribbons',
   'Each ribbon is one family\'s stitched out-of-sample equity curve (x=time, y=strategy lane, z=equity). '+D.S1.missing.length+' event-based families have no committed equity time-series and are omitted (not fabricated): '+D.S1.missing.join('; ')+'.',
   D.S1.series.map(s=>s.source).join(', '));
   const tr=D.S1.series.map((s,i)=>({type:'scatter3d',mode:'lines',name:s.label,
-    x:s.dates,y:s.dates.map(()=>i),z:s.equity,line:{width:4,color:LANE[i%LANE.length]},
+    x:s.dates,y:s.dates.map(()=>i),z:s.equity,line:{width:5,color:VIR[i%VIR.length]},
     hovertemplate:'%{text}<br>%{x}<br>$%{z:,.0f}<extra></extra>',text:s.dates.map(()=>s.label)}));
-  Plotly.newPlot(id,tr,{...DARK,margin:{l:0,r:0,t:6,b:0},scene:{xaxis:{title:'date'},
-    yaxis:{title:'strategy',tickvals:D.S1.series.map((_,i)=>i),ticktext:D.S1.series.map(s=>s.label)},
-    zaxis:{title:'equity ($)'},camera:{eye:{x:1.9,y:-1.5,z:0.8}}}},{responsive:true});})();
+  Plotly.newPlot(id,tr,{...DARK,margin:{l:0,r:0,t:6,b:0},scene:scene('date','strategy','equity ($)',{x:1.9,y:-1.5,z:0.8},{x:1.8,y:1.1,z:0.7},{},
+    {tickvals:D.S1.series.map((_,i)=>i),ticktext:D.S1.series.map(s=>s.label)})},CFG);})();
 // S2 -- verdict wall
 (function(){const id=panel('s2','S2 &middot; Verdict wall: actual / threshold per pre-registered bar',
   'z = actual/threshold ratio for each committed bar (|beta| shown as |actual|/threshold); green=PASS, red=FAIL from verdict.checks[].passed. A pass sits on the correct side of 1.0.',
@@ -698,12 +900,9 @@ function stems(xs,ys,zs,color){ // vertical 3D bars as stems (actual points only
   D.S2.cells.forEach(c=>{xs.push(fams.indexOf(c.family));ys.push(bars.indexOf(c.bar));zs.push(c.ratio);
     col.push(c.passed?PASS:FAIL);tx.push(c.family+'<br>'+c.bar+'<br>actual '+c.actual+' / thr '+c.threshold+'<br>'+(c.passed?'PASS':'FAIL'));});
   const tr=stems(xs,ys,zs,col);
-  tr.push({type:'scatter3d',mode:'markers',x:xs,y:ys,z:zs,marker:{size:5,color:col},
-    hovertemplate:'%{text}<extra></extra>',text:tx,showlegend:false});
-  Plotly.newPlot(id,tr,{...DARK,margin:{l:0,r:0,t:6,b:0},scene:{
-    xaxis:{title:'family',tickvals:fams.map((_,i)=>i),ticktext:fams},
-    yaxis:{title:'pre-registered bar',tickvals:bars.map((_,i)=>i),ticktext:bars},
-    zaxis:{title:'actual / threshold'},camera:{eye:{x:1.9,y:-1.6,z:0.7}}}},{responsive:true});})();
+  tr.push({type:'scatter3d',mode:'markers',x:xs,y:ys,z:zs,marker:{size:5,color:col},hovertemplate:'%{text}<extra></extra>',text:tx,showlegend:false});
+  Plotly.newPlot(id,tr,{...DARK,margin:{l:0,r:0,t:6,b:0},scene:scene('family','pre-registered bar','actual / threshold',{x:1.9,y:-1.6,z:0.7},null,
+    {tickvals:fams.map((_,i)=>i),ticktext:fams},{tickvals:bars.map((_,i)=>i),ticktext:bars})},CFG);})();
 // S3 -- regime landscape
 (function(){const id=panel('s3','S3 &middot; Regime landscape: net Sharpe per regime bucket',
   'z = net Sharpe in each regime bucket; a missing bar means that bucket is outside the family\'s window (no data point invented). PEAD-short/resmom (2015-2021) have no 2022-bear bucket.',
@@ -714,10 +913,8 @@ function stems(xs,ys,zs,color){ // vertical 3D bars as stems (actual points only
     col.push(c.sharpe>=0?PASS:FAIL);tx.push(c.family+'<br>'+c.bucket+'<br>net Sharpe '+c.sharpe.toFixed(2));});
   const tr=stems(xs,ys,zs,col);
   tr.push({type:'scatter3d',mode:'markers',x:xs,y:ys,z:zs,marker:{size:5,color:col},hovertemplate:'%{text}<extra></extra>',text:tx,showlegend:false});
-  Plotly.newPlot(id,tr,{...DARK,margin:{l:0,r:0,t:6,b:0},scene:{
-    xaxis:{title:'family',tickvals:fams.map((_,i)=>i),ticktext:fams},
-    yaxis:{title:'regime bucket',tickvals:bks.map((_,i)=>i),ticktext:bks},
-    zaxis:{title:'net Sharpe'},camera:{eye:{x:1.9,y:-1.6,z:0.7}}}},{responsive:true});})();
+  Plotly.newPlot(id,tr,{...DARK,margin:{l:0,r:0,t:6,b:0},scene:scene('family','regime bucket','net Sharpe',{x:1.9,y:-1.6,z:0.7},null,
+    {tickvals:fams.map((_,i)=>i),ticktext:fams},{tickvals:bks.map((_,i)=>i),ticktext:bks})},CFG);})();
 // S4 -- fold field
 (function(){const id=panel('s4','S4 &middot; Fold field: OOS net Sharpe per fold',
   'z = out-of-sample net Sharpe at each walk-forward fold (C2 uses the long-book Sharpe, its committed key). The spread and sign-changes across folds are the IS->OOS decay made visible.',
@@ -728,24 +925,68 @@ function stems(xs,ys,zs,color){ // vertical 3D bars as stems (actual points only
     col.push(c.sharpe>=0?PASS:FAIL);tx.push(c.family+'<br>fold '+c.fold+'<br>OOS Sharpe '+c.sharpe.toFixed(2));});
   const tr=stems(xs,ys,zs,col);
   tr.push({type:'scatter3d',mode:'markers',x:xs,y:ys,z:zs,marker:{size:4,color:col},hovertemplate:'%{text}<extra></extra>',text:tx,showlegend:false});
-  Plotly.newPlot(id,tr,{...DARK,margin:{l:0,r:0,t:6,b:0},scene:{
-    xaxis:{title:'family',tickvals:fams.map((_,i)=>i),ticktext:fams},
-    yaxis:{title:'fold index'},zaxis:{title:'OOS net Sharpe'},camera:{eye:{x:1.9,y:-1.6,z:0.7}}}},{responsive:true});})();
+  Plotly.newPlot(id,tr,{...DARK,margin:{l:0,r:0,t:6,b:0},scene:scene('family','fold index','OOS net Sharpe',{x:1.9,y:-1.6,z:0.7},null,
+    {tickvals:fams.map((_,i)=>i),ticktext:fams})},CFG);})();
 // S5 -- C2 cost grid
 (function(){const id=panel('s5','S5 &middot; C2 cost grid: hold x threshold x net Sharpe (gross ghosted)',
   'Each point is a walk-forward fold\'s IS-selected combo at its actual (hold, threshold); z = OOS long-book Sharpe, net (solid) with gross ghosted behind. Only the 4 registered grid combos appear -- no interpolation.',
   'peadmc_wf.json');
-  const P=D.S5.points;
-  const xs=P.map(p=>p.hold), ys=P.map(p=>p.threshold);
-  const trN=stems(xs,ys,P.map(p=>p.net),'#4f9dff');
-  const trG=stems(xs.map(h=>h+2),ys,P.map(p=>p.gross),'rgba(154,167,179,0.35)');
-  const tr=trG.concat(trN);
-  tr.push({type:'scatter3d',mode:'markers',x:xs,y:ys,z:P.map(p=>p.net),marker:{size:5,color:'#4f9dff'},
+  const P=D.S5.points, xs=P.map(p=>p.hold), ys=P.map(p=>p.threshold);
+  const tr=stems(xs.map(h=>h+2),ys,P.map(p=>p.gross),'rgba(154,167,179,0.35)').concat(stems(xs,ys,P.map(p=>p.net),'#4ac16d'));
+  tr.push({type:'scatter3d',mode:'markers',x:xs,y:ys,z:P.map(p=>p.net),marker:{size:5,color:'#4ac16d'},
     text:P.map(p=>'fold '+p.fold+'<br>hold '+p.hold+' thr '+p.threshold+'<br>net '+p.net.toFixed(2)+' / gross '+p.gross.toFixed(2)),
     hovertemplate:'%{text}<extra></extra>',showlegend:false});
-  Plotly.newPlot(id,tr,{...DARK,margin:{l:0,r:0,t:6,b:0},scene:{
-    xaxis:{title:'hold days'},yaxis:{title:'surprise threshold'},zaxis:{title:'OOS Sharpe (net solid / gross ghost)'},
-    camera:{eye:{x:1.9,y:-1.6,z:0.7}}}},{responsive:true});})();
+  Plotly.newPlot(id,tr,{...DARK,margin:{l:0,r:0,t:6,b:0},scene:scene('hold days','surprise threshold','OOS Sharpe (net solid / gross ghost)',{x:1.9,y:-1.6,z:0.7})},CFG);})();
+// S6 -- rolling-Sharpe landscape (computed surfaces, one per flagship book)
+(function(){const ids=D.S6.books.map((_,i)=>'s6_'+i);
+  multipanel(ids,'S6 &middot; Rolling-Sharpe landscape (computed)',
+   'For each flagship book: x=time (sampled every '+D.S6.books[0].stride+'-'+D.S6.books[2].stride+' trading days), y=rolling window (21..252d step 7), z=annualized rolling net Sharpe -- every vertex computed from the committed daily returns (no interpolation of a sparse grid). PEAD-short original has no committed daily series, so PEAD long (WF) stands in.',
+   D.S6.books.map(b=>b.source).join(', '));
+  D.S6.books.forEach((b,i)=>Plotly.newPlot('s6_'+i,[surf(b.x,b.y,b.z,'Sharpe')],
+    {...DARK,margin:{l:0,r:0,t:26,b:0},title:{text:b.label,font:{size:12},x:0.02,y:0.98},
+     scene:scene('time','window (d)','ann. rolling Sharpe',{x:1.7,y:-1.7,z:0.9},{x:1.7,y:1,z:0.8})},CFG));})();
+// S7 -- drawdown terrain (computed surfaces)
+(function(){const ids=D.S7.books.map((_,i)=>'s7_'+i);
+  multipanel(ids,'S7 &middot; Drawdown terrain (computed)',
+   'Same flagship books and axes as S6, but z=rolling max drawdown over each trailing window -- computed from the committed daily returns at every vertex.',
+   D.S7.books.map(b=>b.source).join(', '));
+  D.S7.books.forEach((b,i)=>Plotly.newPlot('s7_'+i,[surf(b.x,b.y,b.z,'max DD')],
+    {...DARK,margin:{l:0,r:0,t:26,b:0},title:{text:b.label,font:{size:12},x:0.02,y:0.98},
+     scene:scene('time','window (d)','rolling max drawdown',{x:1.7,y:-1.7,z:0.9},{x:1.7,y:1,z:0.8})},CFG));})();
+// S8 -- aligned-beta ribbons (per fold; adjacent ribbons, never a surface across the strategy axis)
+(function(){const id=panel('s8','S8 &middot; Aligned-beta ribbons (per fold)',
+  'Committed per-fold aligned beta, one adjacent ribbon per book (never a surface across the categorical book axis). Daily rolling beta would need a committed SPY series, which the artifacts do not include -- so this uses the recorded per-fold values (x=fold index). The |beta|<0.15 gate band is shaded green.',
+  D.S8.books.map(b=>b.source).join(', '));
+  const tr=[];
+  D.S8.books.forEach((b,i)=>{const xs=b.beta.map((_,k)=>k);
+    tr.push({type:'scatter3d',mode:'lines+markers',name:b.label,x:xs,y:xs.map(()=>i),z:b.beta,
+      line:{width:6,color:VIR[(i*3)%VIR.length]},marker:{size:4,color:b.beta.map(v=>v<0?FAIL:PASS)},
+      hovertemplate:b.label+'<br>fold %{x}<br>aligned beta %{z:.3f}<extra></extra>'});
+    // gate band edges at +/-0.15 for this lane
+    [0.15,-0.15].forEach(g=>tr.push({type:'scatter3d',mode:'lines',x:[0,xs.length-1],y:[i,i],z:[g,g],
+      line:{width:2,color:'rgba(58,210,159,0.5)',dash:'dot'},hoverinfo:'skip',showlegend:false}));});
+  Plotly.newPlot(id,tr,{...DARK,margin:{l:0,r:0,t:6,b:0},scene:scene('fold index','book','aligned beta',{x:1.9,y:-1.6,z:0.7},null,null,
+    {tickvals:D.S8.books.map((_,i)=>i),ticktext:D.S8.books.map(b=>b.label)})},CFG);})();
+// S9 -- ADV cost surface (model) + recorded per-tier operating points
+(function(){const id=panel('s9','S9 &middot; ADV cost surface (model)',
+  'Model surface: cost = half_spread + k&middot;sqrt(participation), k='+D.S9.k+' bps, over continuous half-spread (0..50 bps) and participation (0..'+D.S9.cap+') ranges. Markers are the recorded runs -- C2\'s per-tier half-spreads at the recorded average participation ('+D.S9.avg_participation.toExponential(1)+'); the 10% cap never bound, so realized cost is dominated by half-spread, not impact.',
+  'peadmc_wf.json + peadmc/params.py');
+  const mk={type:'scatter3d',mode:'markers+text',x:D.S9.markers.map(m=>m.half_spread),y:D.S9.markers.map(m=>m.participation),z:D.S9.markers.map(m=>m.cost),
+    marker:{size:6,color:GOLD,symbol:'diamond',line:{color:'#000',width:1}},text:D.S9.markers.map(m=>' t'+m.tier),textposition:'middle right',textfont:{color:GOLD,size:12},
+    hovertext:D.S9.markers.map(m=>'tier '+m.tier+': half-spread '+m.half_spread+' bps -> cost '+m.cost+' bps'),hovertemplate:'%{hovertext}<extra></extra>',showlegend:false};
+  Plotly.newPlot(id,[surf(D.S9.spreads,D.S9.parts,D.S9.z,'cost (bps)'),mk],
+    {...DARK,margin:{l:0,r:0,t:6,b:0},scene:scene('half-spread (bps)','participation','cost (bps)',{x:1.7,y:-1.6,z:0.8},{x:1.5,y:1.1,z:0.8})},CFG);})();
+// S10 -- DSR surface (model) + 11 completed trials overlaid
+(function(){const id=panel('s10','S10 &middot; DSR surface (model)',
+  'Model surface: Deflated Sharpe Ratio (Bailey &amp; Lopez de Prado 2014) over observed annual Sharpe (0..1.5) x trial count N (1..20), under normal-return assumptions (skew 0, excess kurtosis 0, T='+D.S10.T+' obs, cross-trial Sharpe dispersion '+D.S10.sharpe_std+' from the committed trial Sharpes). The GO gate is DSR&gt;=0.95. Markers are the program\'s 11 completed trials at their committed (net Sharpe, N); under these idealized assumptions only PEAD-short (N=4) pokes above the gate -- and it is the one bull-conditional, un-replicated result.',
+  'test_ledger.json + per-family results/*.json');
+  const M=D.S10.markers;
+  const mk={type:'scatter3d',mode:'markers+text',x:M.map(m=>m.sharpe),y:M.map(m=>m.N),z:M.map(m=>m.dsr),
+    marker:{size:6,color:M.map(m=>m.dsr>=0.95?PASS:GOLD),symbol:'diamond',line:{color:'#000',width:1}},
+    text:M.map(m=>m.dsr>=0.95?' '+m.label.split(' ')[0]:''),textposition:'top center',textfont:{color:PASS,size:11},
+    hovertext:M.map(m=>m.label+'<br>net Sharpe '+m.sharpe+', N '+m.N+'<br>model DSR '+m.dsr),hovertemplate:'%{hovertext}<extra></extra>',showlegend:false};
+  Plotly.newPlot(id,[surf(D.S10.sharpe,D.S10.N,D.S10.z,'DSR'),mk],
+    {...DARK,margin:{l:0,r:0,t:6,b:0},scene:scene('observed annual Sharpe','trial count N','DSR',{x:-1.7,y:-1.7,z:0.9},{x:1.5,y:1.1,z:0.8})},CFG);})();
 </script>
 </body></html>
 """
