@@ -85,7 +85,6 @@ def print_report(res: dict) -> None:
         f"CAR holds={m['car_holds']} | beta window={m['beta_window']}d"
     )
 
-    # ── Diagnostic 1: down-market split ──────────────────────────────────────
     dm = res["down_market"]
     daily = dm["daily"]
     print("-" * 88)
@@ -114,7 +113,6 @@ def print_report(res: dict) -> None:
         )
         print(f"   → book on SPY-down days: {_bps(down_mean)} ({verdict})")
 
-    # ── Diagnostic 2: per-event CAR ──────────────────────────────────────────
     car = res["car"]
     print("-" * 88)
     print("2) PER-EVENT CAR — signed drift = dir·(stock ret − SPY ret) over the hold window")

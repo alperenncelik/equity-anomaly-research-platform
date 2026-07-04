@@ -193,8 +193,6 @@ def test_correlation():
                 return list(base + rs.randn(70) * 0.01)  # almost identical → high corr
             return list(np.cumsum(rs.randn(70)) + 100)  # independent
 
-        # CCC independent
-
     book = [pead("AAA", "long", 5_000), pead("BBB", "long", 5_000), pead("CCC", "long", 5_000)]
     v = check_correlation(book, FakePrices(), limit=0.80, lookback=60)
     flagged_pair = has(v, "AAA") and has(v, "BBB")

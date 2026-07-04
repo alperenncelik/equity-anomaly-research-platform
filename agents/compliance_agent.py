@@ -49,7 +49,6 @@ def pre_trade_check(
     Returns:
         (ok, note) — ok=False blocks execution in execute_node.
     """
-    # ── 1. Deterministic checks (always run, never skipped) ───────────────────
     det_ok, det_note = _deterministic_checks(portfolio_signals)
     if not det_ok:
         log.warning("[compliance] Deterministic block: %s", det_note)
@@ -58,7 +57,6 @@ def pre_trade_check(
     if not portfolio_signals:
         return True, "No positions to check."
 
-    # ── 2. LLM review (advisory; fails open) ─────────────────────────────────
     try:
         summary = "\n".join(
             f'  {s["side"]} {s["ticker"]} ${s["size_usd"]:,.0f} [{s["strategy"]}]'

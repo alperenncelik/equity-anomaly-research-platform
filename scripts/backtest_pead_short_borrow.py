@@ -347,7 +347,6 @@ def main() -> None:
         ),
     }
 
-    # honest read
     be = diag1["breakeven"]["net_sharpe_0.3"]
     mod_go = diag3["borrowable_survives"]
     read = [

@@ -55,7 +55,7 @@ class DiskCachedPriceProvider:
             log.warning("[backtest-cache] unreadable %s (%s) — refetching", path, e)
             return False, None
         if raw is None:
-            return True, []  # cached empty sentinel
+            return True, []
         return True, [float(x) for x in raw]
 
     def _store(self, path: str, value) -> None:

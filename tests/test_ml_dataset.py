@@ -113,7 +113,7 @@ def test_only_closed_labeled_rows_and_flats_dropped():
 def test_rows_sorted_by_opened_at():
     obs = [_pairs_obs(5, "win"), _pairs_obs(1, "loss"), _pairs_obs(3, "win")]
     ds = build_matrix(obs, "pairs")
-    ok = list(np.argsort(ds.t_open)) == list(range(ds.n))  # already ascending
+    ok = list(np.argsort(ds.t_open)) == list(range(ds.n))
     check("rows_sorted_by_opened_at", ok, f"t_open={[str(t)[:10] for t in ds.t_open]}")
 
 

@@ -137,7 +137,7 @@ def risk_node(state: HedgeFundState) -> dict:
     Output keys: risk_check
     """
     from risk.config import get_risk_limits
-    from risk.explainer import explain_violations  # calls R1 Distill 14B
+    from risk.explainer import explain_violations
     from risk.rule_engine import evaluate_risk
 
     log.info("[risk_node] Evaluating portfolio risk")
@@ -258,7 +258,6 @@ def execute_node(state: HedgeFundState) -> dict:
 
     log.info("[execute_node] Starting order execution")
 
-    # ── Compliance check ──────────────────────────────────────────────────────
     compliance_ok, compliance_note = pre_trade_check(
         portfolio_signals=approved_signals,
         briefing=state["briefing"],
@@ -271,7 +270,6 @@ def execute_node(state: HedgeFundState) -> dict:
             "execution_report": f"BLOCKED by compliance: {compliance_note}",
         }
 
-    # ── Build orders ──────────────────────────────────────────────────────────
     from connectors.order_builder import drop_held_orders, signals_to_orders
 
     orders = signals_to_orders(approved_signals)

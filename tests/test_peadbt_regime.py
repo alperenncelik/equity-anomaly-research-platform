@@ -35,7 +35,7 @@ def check(name: str, ok: bool, detail: str = "") -> None:
 
 def test_bucket_report():
     dates = [f"2022-01-{d:02d}" for d in range(1, 6)]
-    rets = [0.01, -0.005, 0.01, -0.005, 0.01]  # +,-,+,-,+
+    rets = [0.01, -0.005, 0.01, -0.005, 0.01]
     b = bucket_report(rets, dates)
     check("n_days", b["n_days"] == 5)
     check("mean", abs(b["mean_daily"] - 0.004) < 1e-9, str(b["mean_daily"]))

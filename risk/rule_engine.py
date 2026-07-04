@@ -342,8 +342,8 @@ def compute_portfolio_var(
         return _var_fixed(signals)
     tickers, R = loaded
 
-    sigma = _ewma_vol(R)  # EWMA per-asset daily vol
-    cov_lw = _ledoit_wolf_cov(R)  # robust (shrunk) covariance
+    sigma = _ewma_vol(R)
+    cov_lw = _ledoit_wolf_cov(R)
     # Rebuild Σ from EWMA vols on the Ledoit-Wolf correlation structure.
     diag = np.sqrt(np.maximum(np.diag(cov_lw), 1e-300))
     corr = cov_lw / np.outer(diag, diag)

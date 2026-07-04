@@ -190,7 +190,6 @@ def main() -> None:
     )
     print(f"Stress (same combos, never re-selected): {res.stress}")
     print(f"Param stability: {res.param_stability}")
-    # regime gate
     print(
         f"Regime gate (SPY<200dMA net Sharpe): {_fmt(below)} (n={gate.get('spy_below_200ma_n_days')}) "
         f"-> {'all-weather (>=0)' if all_weather else 'NOT all-weather (<0)'}"

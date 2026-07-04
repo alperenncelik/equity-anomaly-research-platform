@@ -64,7 +64,7 @@ def test_test_blocks_disjoint_and_ordered():
     last_max = -1
     for _, test in folds:
         s = set(int(i) for i in test)
-        ok &= len(s & seen) == 0  # disjoint
+        ok &= len(s & seen) == 0
         ok &= min(test) > last_max  # blocks advance in time
         seen |= s
         last_max = max(int(i) for i in test)

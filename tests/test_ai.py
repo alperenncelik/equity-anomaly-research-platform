@@ -91,7 +91,7 @@ def test_optional_blocks_filled():
 
 
 def test_empty_inputs_no_fabrication():
-    fs = build_feature_set()  # nothing provided
+    fs = build_feature_set()
     d = fs.to_dict()
     ok = (
         d["technical"]["pairs"] == []

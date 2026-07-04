@@ -100,7 +100,6 @@ def build_portfolio(
         )
         return []
 
-    # ── 0. Assemble the authoritative feature set the agent reasons over ──────
     # Optional blocks (sentiment/options/insider) come from available providers
     # only; none are fabricated. Pure + offline-safe (inert providers no-op).
     optional_blocks = get_feature_registry().aggregate(
@@ -113,11 +112,9 @@ def build_portfolio(
         optional_blocks=optional_blocks,
     )
 
-    # ── 1. Deterministic, market-neutral pair legs ────────────────────────────
     pair_positions = _build_pair_positions(pairs_signals, capital_usd, gross_cap)
     pairs_gross = sum(p["size_usd"] for p in pair_positions)
 
-    # ── 2. Directional PEAD, sized by the LLM reasoning over the feature set ──
     pead_gross_cap = max(0.0, gross_cap - pairs_gross / capital_usd)
     pead_positions = _build_pead_positions(
         pead_signals, macro_regime, briefing, capital_usd, pead_gross_cap, feature_set

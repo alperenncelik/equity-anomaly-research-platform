@@ -143,7 +143,7 @@ def test_partial_close_and_open_positions():
 # ── Pair legs: tag parsed to pair_id; missing price degrades gracefully ───────
 def test_pair_id_parse_and_missing_price():
     j = _journal()
-    j.record(_order("GS", "buy", 10, "pairs:GS-MS"), _fill(None), run_date="d1")  # no fill price
+    j.record(_order("GS", "buy", 10, "pairs:GS-MS"), _fill(None), run_date="d1")
     rows = j.all_trades()
     row = rows[0]
     # row stored with pair_id parsed, fill_price/notional None, and skipped by round-trips
@@ -168,7 +168,6 @@ def test_metrics_hand_computed():
     equity = [100.0, 110.0, 99.0]  # returns: +0.10, -0.10
     r = M.daily_return(equity)
 
-    # daily returns
     ret_ok = np.allclose(r, [0.10, -0.10])
     # total return = 99/100 - 1
     tr = M.total_return(equity)
@@ -576,7 +575,7 @@ def test_round_trips_use_real_fill_prices_not_intent():
 
 def test_unfilled_orders_excluded_from_pnl():
     j = _journal()
-    _record_filled(j, "GS", "buy", 100, 10.0)  # filled
+    _record_filled(j, "GS", "buy", 100, 10.0)
     _record_filled(j, "GS", "sell", 100, 12.0)  # filled → one closed round-trip
     # a canceled and a still-pending order on the same name must be ignored
     j.record(_order("GS", "buy", 50, "pead"), _fill(), run_date="d1")

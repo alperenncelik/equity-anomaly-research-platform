@@ -175,7 +175,7 @@ def test_pead_revenue_and_quality():
     ok = (
         len(sigs) == 1
         and sigs[0]["drift_direction"] == "long"
-        and sigs[0]["revenue_surprise_pct"] > 0  # revenue surprise computed
+        and sigs[0]["revenue_surprise_pct"] > 0
         and sigs[0]["earnings_surprise_pct"] > 0
         and 0.0 <= sigs[0]["confidence"] <= 1.0
     )

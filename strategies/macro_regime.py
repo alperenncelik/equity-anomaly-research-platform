@@ -94,7 +94,6 @@ def _classify(
         curve < CURVE_RISK_OFF,
     ]
 
-    # Any risk_off trigger flips the regime
     if any(risk_off_triggers):
         conf = sum(risk_off_triggers) / len(risk_off_triggers)
         return "risk_off", round(conf, 2)

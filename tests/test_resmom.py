@@ -228,7 +228,7 @@ def test_score_unknown_sector_is_nan():
 
 
 def test_target_weights_dollar_neutral_legs_and_gross():
-    scores = {f"T{i}": float(i) for i in range(10)}  # 0 .. 9
+    scores = {f"T{i}": float(i) for i in range(10)}
     sectors = {tk: "Tech" for tk in scores}
     w = target_weights(scores, sectors, n_buckets=5, gross_target=2.0, per_name_cap=1.0)
     longs = {tk: x for tk, x in w.items() if x > 0}

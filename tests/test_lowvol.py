@@ -43,7 +43,7 @@ def test_realized_vol_scores_orders_and_excludes():
     high = rng.normal(0, 0.05, T)
     R = np.column_stack([low, high])
     vols = realized_vol_scores(R)
-    assert vols[0] < vols[1]  # low-vol column ranks below high-vol
+    assert vols[0] < vols[1]
     # insufficient obs -> NaN
     sparse = np.full((T, 1), np.nan)
     sparse[:3, 0] = 0.01
@@ -62,8 +62,8 @@ def test_target_weights_longs_low_vol_dollar_neutral():
     )
     longs = {k for k, v in w.items() if v > 0}
     shorts = {k for k, v in w.items() if v < 0}
-    assert longs == {"A", "B", "C"}  # lowest vol -> long
-    assert shorts == {"D", "E", "F"}  # highest vol -> short
+    assert longs == {"A", "B", "C"}
+    assert shorts == {"D", "E", "F"}
     assert abs(sum(v for v in w.values() if v > 0) - 1.0) < 1e-9  # long leg = gross/2
     assert abs(sum(v for v in w.values() if v < 0) + 1.0) < 1e-9  # short leg = -gross/2
 

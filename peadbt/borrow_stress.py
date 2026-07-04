@@ -26,7 +26,7 @@ SWEEP_BPS = (0.0, 50.0, 100.0, 200.0, 300.0, 500.0, 750.0)
 
 # Pre-declared STYLIZED tiered schedule keyed to |surprise| percentile of the shorted
 # population (bigger surprise → harder to borrow). A disclosed assumption, NOT data.
-TIER_PCTILES = (50.0, 75.0, 90.0)  # boundaries
+TIER_PCTILES = (50.0, 75.0, 90.0)
 TIER_BPS = (50.0, 150.0, 300.0, 500.0)  # bottom-50% / 50-75% / 75-90% / top-10%
 
 # Pre-declared extreme/moderate split for the HTB tranche + bucket decomposition.

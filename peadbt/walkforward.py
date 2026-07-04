@@ -522,7 +522,6 @@ class PEADWalkForward:
             out.verdict = evaluate_verdict({}, max_dd)
             return
 
-        # combined stitched net + gross equity
         dates_n, eq_n = _stitch(
             self.capital, [(fr.oos_dates, fr.oos_equity_net) for fr in out.folds]
         )
@@ -531,7 +530,6 @@ class PEADWalkForward:
         ret_n = M.daily_return(eq_n)
         ret_g = M.daily_return(eq_g)
 
-        # exposure + turnover reconstructed from trades on the stitched calendar
         expo = self._exposure(dates_n, trips)
         turn = self._turnover(len(dates_n), len(trips))
 
@@ -558,7 +556,6 @@ class PEADWalkForward:
         }
         stitched.update(self._benchmark_block(list(ret_n), dates_n, len(eq_n)))
 
-        # long-only / short-only / combined decomposition (Sharpe + profit factor)
         long_dates, long_eq = _stitch(
             self.capital, [(fr.long_dates, fr.long_equity_net) for fr in out.folds]
         )

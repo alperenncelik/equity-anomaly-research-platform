@@ -209,7 +209,6 @@ def main() -> None:
     tickers = load_universe(args.universe_file)
     max_abs = settings.pead_max_abs_surprise
 
-    # 1) EARNINGS events (EODHD, on-disk cached) → gated EarningsEvents.
     client = EODHDClient()
     if not client.api_key:
         print("EODHD_API_KEY not set — cannot fetch earnings. Nothing fabricated.")
@@ -235,7 +234,6 @@ def main() -> None:
         print("No gated events in range — nothing to backtest (missing = reported, not guessed).")
         return
 
-    # 2) PRICES via MarketDataService, wrapped in the OFFLINE on-disk price cache.
     md = wrap_if_enabled(
         get_market_data_service(), cache_dir=args.cache_dir, enabled=not args.no_cache
     )

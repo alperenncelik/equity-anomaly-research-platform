@@ -113,7 +113,7 @@ def test_execute_node_halted_stands_down(monkeypatch):
     import control.switch as cs
     import graph.nodes as nodes
 
-    cs.get_switch().halt("kill")  # halt the per-test switch
+    cs.get_switch().halt("kill")
 
     calls = {"submit": 0}
 
