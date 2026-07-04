@@ -8,6 +8,12 @@ make install-dev
 cp .env.example .env        # fill in keys for live work; offline tests need none
 ```
 
+If you rename or move the project folder, recreate the venv
+(`python -m venv venv && make install-dev`) or rely on the module-invoking
+Makefile: the `venv/bin/black`/`ruff`/`pytest` console scripts carry a stale
+absolute-path shebang after a rename, so the Makefile invokes them as
+`$(PY) -m <tool>` instead.
+
 ## Workflow
 
 - `make test` — offline suite (pytest; `tests/live/` excluded). Must stay green.
