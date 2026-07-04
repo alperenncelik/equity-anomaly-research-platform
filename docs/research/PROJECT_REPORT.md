@@ -12,8 +12,9 @@ or verdict differently than the log records it.
 
 ## 1. Abstract
 
-This report documents a paper-first quantitative research platform and the eleven pre-registered
-"family tests" run on it in search of a deployable, all-weather, market-neutral equity edge. Each
+This report documents a paper-first quantitative research platform (whose engineering, automation,
+and deployment layer is detailed in Appendix E) and the eleven pre-registered "family tests" run on
+it in search of a deployable, all-weather, market-neutral equity edge. Each
 test fixed its hypothesis, universe, walk-forward geometry, and pass/fail bars in a committed
 `params` file *before* any backtest, and reported its verdict against those bars with no post-hoc
 threshold moves. Six closed-universe families (pairs, PCA stat-arb, PEAD long, PEAD short,
@@ -1260,6 +1261,177 @@ Reproduce line (`docs/research/edge-research-log.md`) and `results/README.md`.
   included) prices; convention differs by data source (section 4).
 - **Stitched OOS** -- the concatenation of out-of-sample fold returns into one curve that the
   pre-registered bars judge.
+
+### Appendix E -- System Architecture, Automation, and Deployment Layer
+
+The body of this report is about *what did not survive*. This appendix documents *the machine the
+tests ran on*: a paper-first, human-gated trading platform. It is descriptive, not aspirational --
+every component below is a real module or doc in this repository, cited inline, and each is marked
+with what it actually is (implemented, implemented+tested, or **stub**). Nothing here is deployed
+against real money; see the separation statement in E.11. The authoritative subsystem index is
+[`../../ARCHITECTURE.md`](../../ARCHITECTURE.md) and [`docs/platform/`](../platform/).
+
+**E.1 End-to-end flow.** One trading day runs as a checkpointed LangGraph state machine
+(`graph/pipeline.py`, `graph/nodes.py`, `graph/state.py`) driven by an APScheduler entrypoint
+(`scheduler.py`). Market data is pulled, pure-quant signals are computed, the LLM reasons over a
+precomputed feature set *within hard caps*, a rule-based risk engine judges the proposed book, a
+human approves or rejects each position over Telegram, and only then does an order reach the broker
+and the journal. The graph literally pauses before execution
+(`interrupt_before=["human_gate_node"]`, `graph/pipeline.py`) and cannot resume unapproved.
+
+```
+        config/settings.py  |  config/logging_setup.py  (secret redaction + correlation IDs)
+                 |
+ Polygon / EODHD / FRED --> connectors/market_data.py --> SharedCache (connectors/cache.py)
+   prices / earnings / macro       |  rate_limiter.py (async)     |  "unavailable", never fabricated
+                                   v                              v
+ graph/pipeline.py  --  LangGraph state machine, checkpointed to Redis Stack, human interrupt:
+
+   research_node --> strategies_node --> portfolio_node --> risk_node --> human_gate --> execute_node --> END
+   (agents/          (strategies/         (agents/portfolio   (risk/         [INTERRUPT]    (order_builder ->
+    research_agent)   pairs,pead,macro     _agent: det. pairs   rule_engine    Telegram       get_broker() ->
+    ai/features.py)   + ai/features.py)    + LLM PEAD/caps)     10 hard rules)  approve/       Alpaca *paper*;
+                                              |                    | fail->END   reject;        IBKR = stub)
+                                              v                    v             control/         |
+   scheduler.py: 06:00 build+checkpoint | 08:30 approval | 15:30 report | 60s risk monitor       v
+   control/ switch.py (halt/resume) . health.py (/health) . alerts.py    analytics/trade_journal.py (SQLite)
+                                                                          analytics/performance.py (daily report)
+```
+
+**E.2 Data ingestion (`connectors/`).** A single `MarketDataService` (`connectors/market_data.py`,
+tested) composes three provider clients: Polygon for adjusted daily closes and news
+(`connectors/polygon_connector.py`), EODHD for earnings and fundamentals and an optional backtest
+price source (`connectors/eodhd_connector.py`), and FRED for macro series
+(`connectors/fred_connector.py`). Live fetches are cached **in-process** by `SharedCache`
+(`connectors/cache.py`) with single-flight coalescing -- concurrent same-key requests collapse to
+exactly one upstream call. On-disk caching is a **dev/backtest optimization only**
+(`connectors/eodhd_local_history.py` serves full-history slices from `data/`), never a live
+component. The async API is rate-limited by a non-blocking sliding-window limiter
+(`connectors/rate_limiter.py`, one instance per provider); the sync path strategies use is not.
+Per the no-fabrication principle ([`ARCHITECTURE.md`](../../ARCHITECTURE.md) #3), every provider
+returns empty / `None` / a caller-supplied fallback and *logs* "unavailable" rather than
+inventing values; Polygon raises on a missing key or permanent HTTP error. Details:
+[`docs/platform/data-layer.md`](../platform/data-layer.md). *Caveat:* the FRED real-HTTP path has
+only fake-based test coverage.
+
+**E.3 Signals, features, and reasoning.** Strategy math is pure Python with no LLM
+(`strategies/pairs_trading.py`, `strategies/pead_strategy.py`, `strategies/macro_regime.py`). The
+LLM consumes a typed, precomputed `FeatureSet` (`ai/features.py`) and *reasons* only: pair legs are
+sized deterministically into dollar-neutral equal-notional legs, while PEAD sizing is LLM-reasoned
+*within hard caps with a deterministic equal-weight fallback* on any LLM/parse error
+(`agents/portfolio_agent.py`). Caps (regime gross cap, 10% single-position, max-3 PEAD) are clamped
+in code both before and after the model, so a bad LLM number cannot breach a cap, and the risk
+engine re-checks everything independently. Contract:
+[`docs/platform/ai-layer.md`](../platform/ai-layer.md).
+
+**E.4 Risk / rule engine (`risk/`).** `risk/rule_engine.py` (tested) runs ten ordered **hard**
+checks -- gross / net / single-position / max-positions / sector-net / per-pair and total-pairs
+gross / correlation-concentration / 1-day 95% VaR / pre-trade max-drawdown / regime block -- and
+returns native-float metrics with a violations list; the LLM only *explains* breaches
+(`risk/explainer.py`), never decides. VaR uses signed dollar weights with an **EWMA (RiskMetrics
+lambda=0.94)** volatility diagonal and a **Ledoit-Wolf (2004) shrinkage** correlation off-diagonal,
+falling back to per-strategy fixed vols when price history is short. Limits are a frozen,
+env-driven dataclass (`risk/config.py`); correlation concentration is **opt-in** (disabled by
+default). A 60-second live monitor (`risk/live_monitor.py`) checks intraday drawdown and
+per-position stops during market hours and is **alert-only by default** (no auto-liquidation unless
+`liquidate_on_breach` is set); additive exit management lives in `risk/position_manager.py`
+(tested). *Aligned-beta* is a **research / walk-forward back-test diagnostic** (book-vs-SPY OLS beta
+on stitched OOS returns) implemented in the strategy engines (`lowvol/engine.py`, `lowbeta/engine.py`,
+`resmom/engine.py`, `peadmc/walkforward.py`) and used as a pre-registered risk *bar* -- it is **not**
+a control in the live rule engine. Details:
+[`docs/platform/risk-management.md`](../platform/risk-management.md).
+
+**E.5 Human approval gate and operator control (`control/`).** The graph interrupts before
+`execute_node` (`graph/pipeline.py`), and `execute_node` (`graph/nodes.py`) submits only the
+operator-approved subset (`selected_tickers`); an unapproved or empty selection yields no orders
+(tested, `tests/test_approval_flow.py`). The operator interface is abstracted behind a swappable
+`ControlChannel` (`control/channel.py`, tested): the engine calls only channel methods, and the one
+transport built today is Telegram (`connectors/telegram_connector.py`), which renders **per-position
+inline approve/reject buttons** plus "execute selected" / "cancel", authorized to the owner chat.
+Registered commands are **`/why`** (per-position rationale), **`/status`** (live portfolio snapshot,
+`connectors/status.py`), **`/health`** (broker/redis/data/heartbeat probes, `control/health.py`),
+and the **`/halt` / `/resume` kill switch** (`control/switch.py`), which is Redis-backed and
+**fail-closed** (on a Redis error it stands down and blocks new runs). Error and stall alerts route
+through `control/alerts.py` (best-effort, 300-second de-dupe) off heartbeats recorded in
+`control/store.py`.
+
+**E.6 Broker adapters and the paper loop (`connectors/brokers/`).** Brokers sit behind a `Broker`
+protocol resolved by config; `AlpacaBroker` (`connectors/brokers/alpaca.py`, tested) delegates to
+`connectors/alpaca_connector.py`, whose paper mode is the **default** (`ALPACA_PAPER` defaults
+true). `IBKRBroker` (`connectors/brokers/ibkr.py`) is a **stub**: it implements the protocol but
+every method raises `NotImplementedError` -- documented placeholder, fabricates nothing.
+`connectors/order_builder.py` (tested) converts sized signals to integer-quantity orders and guards
+against stacking already-held names (failing *open* if positions can't be fetched). The platform is
+therefore **paper-trading capable end to end and live-trading capable only after deliberate
+configuration**; no live keys or `ALPACA_PAPER=false` are set. Runbook:
+[`docs/platform/brokers.md`](../platform/brokers.md).
+
+**E.7 Trade journal and daily reporting (`analytics/`).** Every submitted order is written to an
+append-only SQLite journal (`analytics/trade_journal.py`, tested) that is **idempotent** on a
+`client_order_id` (UNIQUE + `INSERT OR IGNORE`, deterministic id when the broker gives none) and
+exposes FIFO realized-P&L round-trips. The daily report (`analytics/performance.py`,
+`analytics/metrics.py`, tested) computes headline metrics, an **SPY benchmark comparison**
+(beta / Jensen alpha / information ratio) and per-strategy attribution, preferring Alpaca portfolio
+history and falling back to journal snapshots. Details:
+[`docs/platform/analytics.md`](../platform/analytics.md).
+
+**E.8 ML meta-labeling track (shadow mode, `ml/`).** A meta-labeling model is trained and scored
+entirely offline. Capture is leak-free: `execute_node` records decision-time features and later
+outcomes into an `ml_observations` table (`analytics/trade_journal.py`) built into per-strategy
+matrices (`ml/dataset.py`) where missing inputs stay `NaN`, never 0. The offline harness uses
+expanding-window CV with **purge + embargo** (`ml/walk_forward.py`) and a trainer that refuses
+insufficient/single-class data and exports a dependency-free logistic model card
+(`ml/meta_label.py`); a pure-numpy scorer reads that card (`ml/scorer.py`) and an offline evaluator
+reports AUC / precision / Brier (`ml/shadow.py`). Critically, scoring is **shadow only**: in
+`execute_node` the score is written onto the observation *after* orders are already built and
+submitted and **influences no live sizing or order construction**; it is additionally inert by
+default because no model card is committed. Design: [`docs/ml/`](../ml/).
+
+**E.9 Reliability and operability.** The pipeline is checkpointed to Redis Stack via LangGraph's
+`AsyncRedisSaver` and **resumes** a paused day from its checkpoint (`thread_id = run-{date}`,
+`graph/pipeline.py`, `scheduler.py`); Redis unreachability is logged, not raised. State is
+JSON/checkpoint-safe by rule (native Python floats, undefined -> `None`, never NaN/inf;
+`graph/state.py`, [`CLAUDE.md`](../../CLAUDE.md) #3). A panel-validation layer
+(`statarb/panel_validation.py`, tested) *excludes and reports* corrupt price columns (non-positive,
+split-jump, raw-inconsistent extremes) instead of silently repairing them. Logging
+(`config/logging_setup.py`, tested) carries a **secret-redaction filter** (masks api-key/token/
+password/bearer values) and a **correlation-ID filter** (per-run contextvar id on every record).
+Configuration is one typed `pydantic-settings` model (`config/settings.py`, tested); the journal is
+idempotent (E.7). Together these make a paused or crashed run recoverable and its logs safe to ship.
+
+**E.10 Component status.**
+
+| Component | Status | Evidence (module / doc) | Live-trading status |
+|---|---|---|---|
+| Data ingestion (Polygon/EODHD/FRED, cache, rate limit) | implemented+tested | `connectors/market_data.py`, `connectors/cache.py`, `connectors/rate_limiter.py` | paper/live data feed; FRED HTTP fake-tested only |
+| On-disk history cache (backtest) | implemented+tested | `connectors/eodhd_local_history.py` | dev/backtest only |
+| Panel validation (data-integrity exclusions) | implemented+tested | `statarb/panel_validation.py` | data-quality only |
+| LangGraph pipeline + Redis checkpoint/resume | implemented+tested | `graph/pipeline.py`, `graph/state.py` | paper only |
+| Strategies (pairs, PEAD, macro) -- pure quant | implemented+tested | `strategies/pairs_trading.py`, `strategies/pead_strategy.py`, `strategies/macro_regime.py` | paper only |
+| Feature set + portfolio agent (det. pairs, LLM PEAD in caps) | implemented | `ai/features.py`, `agents/portfolio_agent.py` | paper only |
+| Risk rule engine (VaR EWMA+Ledoit-Wolf, exposure, maxDD) | implemented+tested | `risk/rule_engine.py`, `risk/config.py` | gated -- hard rules |
+| Live risk monitor (60s, alert-only) | implemented | `risk/live_monitor.py`, `risk/position_manager.py` | paper only; alert-only default |
+| Aligned-beta (research/back-test bar, not live control) | implemented+tested | `lowvol/engine.py`, `lowbeta/engine.py`, `resmom/engine.py`, `peadmc/walkforward.py` | back-test metric only |
+| Human approval gate (interrupt before execute) | implemented+tested | `graph/pipeline.py`, `graph/nodes.py` | gated -- blocks unapproved |
+| ControlChannel abstraction (swappable transport) | implemented+tested | `control/channel.py` | paper only |
+| Telegram operator UI (buttons, `/why` `/status` `/health`, per-position approval) | implemented | `connectors/telegram_connector.py`, `connectors/status.py`, `control/health.py` | paper only |
+| Kill switch (`/halt` `/resume`, fail-closed) | implemented+tested | `control/switch.py` | gates new runs/orders |
+| Error/stall alerts (de-duped) | implemented+tested | `control/alerts.py`, `control/store.py` | paper only |
+| Broker: Alpaca (paper default) | implemented+tested | `connectors/brokers/alpaca.py`, `connectors/alpaca_connector.py` | paper only (`ALPACA_PAPER=true`) |
+| Broker: IBKR | **stub** | `connectors/brokers/ibkr.py` | not implemented (raises) |
+| Order builder (anti-stacking, fail-open) | implemented+tested | `connectors/order_builder.py` | paper only |
+| Trade journal (append-only SQLite, idempotent, FIFO) | implemented+tested | `analytics/trade_journal.py` | paper only |
+| Daily report (SPY benchmark, attribution) | implemented+tested | `analytics/performance.py`, `analytics/metrics.py` | paper only |
+| ML capture + offline harness (leak-free, purge/embargo) | implemented+tested | `ml/dataset.py`, `ml/walk_forward.py`, `ml/meta_label.py` | offline only |
+| ML shadow scorer (no live sizing) | implemented+tested | `ml/scorer.py`, `ml/shadow.py` | shadow only (inert until a card exists) |
+| Logging (secret redaction, correlation IDs) | implemented+tested | `config/logging_setup.py` | infrastructure |
+| Config (typed settings singleton) | implemented+tested | `config/settings.py` | infrastructure |
+| Scheduler (APScheduler jobs) | implemented | `scheduler.py` | paper only |
+
+**E.11 Separation statement.** For the avoidance of doubt: the infrastructure is fully implemented
+and paper-trading capable, but NO autonomous real-money deployment is claimed or configured, because
+no all-weather deployable alpha survived the research gates (sections 6, 9-10); the research
+registry and the human gate are what keep it that way.
 
 ---
 
