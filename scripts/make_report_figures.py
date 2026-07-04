@@ -394,7 +394,10 @@ def fig_f7() -> None:
     h1 = [f["oos"]["aligned_beta"] for f in load("lowbeta_bab_walkforward.json")["folds"]]
     c1 = [r["aligned_beta"] for r in load("lowvol_wf.json")["diagnostics"]["per_fold_aligned_beta"]]
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.0, 4.6))
-    for ax, betas, title in ((ax1, h1, "Betting-against-beta (H1, sec.8)"), (ax2, c1, "Defensive low-volatility (C1, sec.13)")):
+    for ax, betas, title in (
+        (ax1, h1, "Betting-against-beta (H1, sec.8)"),
+        (ax2, c1, "Defensive low-volatility (C1, sec.13)"),
+    ):
         cols = [FAIL_C if b < 0 else PALETTE[0] for b in betas]
         ax.bar(range(len(betas)), betas, color=cols, edgecolor=INK, lw=0.5)
         ax.axhline(0, color=INK, lw=1.0)
@@ -569,7 +572,11 @@ def build_blob() -> dict:
         }
 
     S3_SRC = [
-        ("Betting-against-beta (H1)", emb("lowbeta_bab_walkforward.json"), "lowbeta_bab_walkforward.json"),
+        (
+            "Betting-against-beta (H1)",
+            emb("lowbeta_bab_walkforward.json"),
+            "lowbeta_bab_walkforward.json",
+        ),
         ("Residual momentum (H2)", emb("resmom_walkforward.json"), "resmom_walkforward.json"),
         ("Defensive low-volatility (C1)", emb("lowvol_wf.json"), "lowvol_wf.json"),
         ("Small/mid-cap PEAD (C2)", emb("peadmc_wf.json"), "peadmc_wf.json"),
@@ -746,7 +753,11 @@ def build_blob() -> dict:
             load("lowbeta_bab_walkforward.json")["stitched_summary"]["net_sharpe"],
             5,
         ),
-        ("Residual momentum (H2, sec.9)", load("resmom_walkforward.json")["stitched_summary"]["net_sharpe"], 6),
+        (
+            "Residual momentum (H2, sec.9)",
+            load("resmom_walkforward.json")["stitched_summary"]["net_sharpe"],
+            6,
+        ),
         (
             "PEAD-short repl (sec.10)",
             load("pead_short_primary_2015_2021.json")["by_hold"]["40"]["short_only"][
@@ -764,8 +775,16 @@ def build_blob() -> dict:
             load("pit_pead_short_S_primary.json")["by_hold"]["40"]["market_neutral"]["net_sharpe"],
             9,
         ),
-        ("Defensive low-volatility (C1, sec.13)", load("lowvol_wf.json")["stitched_summary"]["net_sharpe"], 10),
-        ("Small/mid-cap PEAD (C2, sec.14)", load("peadmc_wf.json")["stitched_summary"]["net_sharpe"], 11),
+        (
+            "Defensive low-volatility (C1, sec.13)",
+            load("lowvol_wf.json")["stitched_summary"]["net_sharpe"],
+            10,
+        ),
+        (
+            "Small/mid-cap PEAD (C2, sec.14)",
+            load("peadmc_wf.json")["stitched_summary"]["net_sharpe"],
+            11,
+        ),
     ]
     rt = 252.0**0.5
     sharpe_std = float(np.std([s / rt for _, s, _ in fam], ddof=1))
@@ -1888,7 +1907,10 @@ _tbl("method_dsr_inputs")(
                 load(js)["dsr"].get("T"),
                 _num(load(js)["dsr"].get("dsr"), 3),
             ]
-            for lab, js in (("Defensive low-volatility (C1)", "lowvol_wf.json"), ("Small/mid-cap PEAD (C2)", "peadmc_wf.json"))
+            for lab, js in (
+                ("Defensive low-volatility (C1)", "lowvol_wf.json"),
+                ("Small/mid-cap PEAD (C2)", "peadmc_wf.json"),
+            )
         ],
     )
 )
