@@ -204,7 +204,7 @@ and the tier2/3 audit report per-year coverage of the fields the signal needs:
 <!-- table:data_earnings_tier23:end -->
 
 *Source: `results/eodhd_earnings_tier23_audit.json` (100 tier2/3 names, 2015-2026). Every year
-clears the 70% actual+estimate floor, so no year was trimmed from C2's window at registration.*
+clears the 70% actual+estimate floor, so no year was trimmed from the small/mid-cap PEAD (registered as C2) window at registration.*
 
 ### 4.1 Data-integrity incidents (disclosed)
 
@@ -218,14 +218,14 @@ contribution.
    a first-class gate everywhere.
 2. **Total-return underflow glitch (sections 13, 14).** A minority of names carry a total-return
    `adjusted_close` that underflows to ~0.001 versus a much larger median; sizing at that price
-   buys a colossal share count and blows up the book. It first corrupted C1 (a fold return of
-   -20,557%) and then C2 (~6.5% of tier2/3 names). The response was a **permanent, tested
+   buys a colossal share count and blows up the book. It first corrupted defensive low-volatility (registered as C1; a fold return of
+   -20,557%) and then small/mid-cap PEAD (~6.5% of tier2/3 names). The response was a **permanent, tested
    panel-validation layer** (`statarb/panel_validation.py`): a name whose series fails a
    physical-bounds check (non-positive, off-median beyond a raw-cross-consistency rule, or a
    beyond-split jump) is *excluded and reported*, never silently repaired. The layer is a no-op for
    clean split-only prices, so sections 1-12 are unchanged; it excludes 376 corrupt-price names in
-   C2 (`results/peadmc_excluded_names.json`).
-3. **Gross-cap amendment (section 14).** The C2 registration omitted a gross-exposure cap; on ~80k
+   small/mid-cap PEAD (`results/peadmc_excluded_names.json`).
+3. **Gross-cap amendment (section 14).** The small/mid-cap PEAD registration omitted a gross-exposure cap; on ~80k
    tier2/3 events this produced ~8x unintended leverage. A director-approved amendment set
    `MAX_GROSS_EXPOSURE = 1.0` (fully invested), both values recorded; it moves no verdict bar and
    the NO-GO holds under every version (`results/peadmc_wf_pre_grosscap.json` vs
@@ -253,8 +253,8 @@ in exactly one fold). The geometry per phase:
 | phase | train | embargo | test | step (days) |
 |---|---|---|---|---|
 | closed-universe (stat-arb) | 252 | 0 | 63 | 63 |
-| PIT (C1 low-vol) | 252 | 5 | 126 | 126 |
-| PIT (C2 PEAD) | 252 | 5 | 126 | 126 |
+| PIT: Defensive low-volatility (C1) | 252 | 5 | 126 | 126 |
+| PIT: Small/mid-cap PEAD (C2) | 252 | 5 | 126 | 126 |
 <!-- table:method_fold_geometry:end -->
 
 *Source: `results/statarb_walkforward.json`, `results/lowvol_wf.json`, `results/peadmc_wf.json`.*
@@ -280,13 +280,13 @@ requires SPY-below-200-day-MA net Sharpe >= 0, with pre-declared calendar legs).
 so the K-th registered family is deflated at N = K. Following Bailey & Lopez de Prado (2014), the
 Deflated Sharpe Ratio is the probability that the observed per-observation Sharpe exceeds the
 expected maximum of N trials, adjusting for the return series' skewness and (non-excess) kurtosis
-over T observations; a GO requires DSR >= 0.95. The inputs actually used for C1 and C2:
+over T observations; a GO requires DSR >= 0.95. The inputs actually used for defensive low-volatility (registered as C1) and small/mid-cap PEAD (registered as C2):
 
 <!-- table:method_dsr_inputs:begin -->
 | hypothesis | N | Sharpe/obs | skew | kurtosis | T | DSR |
 |---|---|---|---|---|---|---|
-| C1 low-vol | 10 | 0.0093 | 3.56 | 57.56 | 2646 | 0.001 |
-| C2 PEAD | 11 | 0.0087 | 1.18 | 35.51 | 2691 | 0.001 |
+| Defensive low-volatility (C1) | 10 | 0.0093 | 3.56 | 57.56 | 2646 | 0.001 |
+| Small/mid-cap PEAD (C2) | 11 | 0.0087 | 1.18 | 35.51 | 2691 | 0.001 |
 <!-- table:method_dsr_inputs:end -->
 
 *Source: `results/lowvol_wf.json`, `results/peadmc_wf.json` (`dsr` block). Both return DSR 0.00 --
@@ -325,6 +325,18 @@ table is reported and the verdict is not revisited. Section 7 is the canonical e
 ## 6. Results
 
 Each subsection maps to a log section; every table is generated from the cited artifact.
+
+**Strategy register.** The July-2026 committee hypotheses carry immutable registration codes (used
+in the ledger, `params.py`, log section headers, and result filenames). This report leads with the
+descriptive name and gives the code second; the mapping is:
+
+| Descriptive name | Code | Package | Log section | Verdict |
+|---|---|---|---|---|
+| Betting-against-beta (sector-neutral BAB) | H1 | `lowbeta/` | 8 | NO-GO |
+| Residual momentum | H2 | `resmom/` | 9 (replication 11) | NO-GO |
+| Defensive low-volatility | C1 | `lowvol/` | 13 | NO-GO |
+| Small/mid-cap PEAD (cost-survival test) | C2 | `peadmc/` | 14 | NO-GO |
+| Weekly reversal (rejected at memo stage) | C3 | n/a | -- | rejected at memo stage |
 
 ### 6.1 Pairs trading -- NO EDGE (section 1)
 
@@ -543,7 +555,7 @@ Alpha fraction from the excluded HTB tranche: **+24.2%** of dollar P&L.
 The flat sweep (F9) never breaks the bar within 0-750 bps, the difficulty-tiered book stays a GO,
 and even excluding the top-25% hard-to-borrow names leaves a GO with only a minority of the dollar
 alpha in the excluded tranche. Borrow financing is therefore *not* the binding constraint; the
-open risk was capacity, which motivated the ADV feed later used in C2. **Read: robust to borrow.**
+open risk was capacity, which motivated the ADV feed later used in small/mid-cap PEAD (registered as C2). **Read: robust to borrow.**
 
 ### 6.6 Regime robustness -- not regime-robust, RED FLAG (section 6)
 
@@ -594,7 +606,7 @@ than it lifts our book -- i.e. the "improvement" is generic risk-off timing, not
 the alpha. Per the pre-committed rule this was recorded as a "stop and pivot," not another tuning
 loop. **Read: salvage rejected.**
 
-### 6.8 Betting-against-beta, H1 -- NO-GO (section 8)
+### 6.8 Betting-against-beta (registered as H1) -- NO-GO (section 8)
 
 *Hypothesis and construction.* Leverage-constrained investors overpay for high beta; within each
 sector, long the bottom-beta bucket and short the top, scaling legs to ex-ante beta neutrality.
@@ -655,9 +667,9 @@ short-market bet. The stress rows only deepen the loss, and the param-stability 
 stable combination. The "all-weather" regime label is moot because the underlying book is a
 NO-GO, and the +0.69 bear-leg Sharpe is itself just short beta paying off in a falling market --
 the section-3 mistake in mirror image. This per-fold short-beta leak is the shared signature in F7
-(right panel is C1). **Verdict: NO-GO.**
+(right panel is defensive low-volatility, registered as C1). **Verdict: NO-GO.**
 
-### 6.9 Residual momentum, H2 -- NO-GO (section 9)
+### 6.9 Residual momentum (registered as H2) -- NO-GO (section 9)
 
 *Hypothesis and construction.* Momentum on market- and sector-residualised returns should keep the
 drift while stripping factor exposure. Formation 12-2 / 6-1; within-sector long top / short bottom;
@@ -806,7 +818,7 @@ Raw beats residual: **True**; per-fold beta constant-sign: **False**.
 
 *Source: `results/resmom_primary_2015_2021.json`.*
 
-The H2 book weakens further out of sample: five of six bars fail, and raw momentum again beats
+The residual momentum book weakens further out of sample: five of six bars fail, and raw momentum again beats
 residual. Both replications (F5) weakened rather than rescued their edge -- the strongest single
 piece of evidence that neither closed-universe "edge" was real. **Verdict: NO-GO.**
 
@@ -842,7 +854,7 @@ The primary delta is immaterial and its *sign is opposite* the hypothesis: the s
 arm is mildly worse, because the delisted losers add gross short P&L (a fifth of it) but more tail
 risk (larger drawdown, F6). Survivorship is not the lever for this book. **Verdict: IMMATERIAL.**
 
-### 6.13 C1 defensive low-volatility, H1b -- NO-GO (section 13)
+### 6.13 Defensive low-volatility (registered as C1 / H1b) -- NO-GO (section 13)
 
 *Hypothesis and construction.* Within each sector, long the lowest and short the highest total
 realized volatility, dollar-neutral, with |beta| < 0.15 retained as a *gate* (not engineered).
@@ -939,7 +951,7 @@ layer the book reproduces to net Sharpe -0.90, NO-GO either way
 
 ![F7 - short-beta signature](figures/report/F7_short_beta_signature.png)
 
-*F7. Per-fold aligned beta for H1 (left) and C1 (right); the |beta|<0.15 gate band is shaded.
+*F7. Per-fold aligned beta for betting-against-beta (H1, left) and defensive low-volatility (C1, right); the |beta|<0.15 gate band is shaded.
 Source: `results/lowbeta_bab_walkforward.json`, `results/lowvol_wf.json`.*
 
 All five bars plus DSR fail. The fold table shows an aligned beta that is negative in every fold
@@ -948,7 +960,7 @@ the same short-beta, and the per-fold constant-sign flag is true -- the section-
 book is counter-cyclical (all-weather gate positive) but earns it by being short-market, not
 market-neutral: **short-beta in disguise.** **Verdict: NO-GO.**
 
-### 6.14 C2 small/mid-cap PEAD under an ADV cost model -- NO-GO (section 14)
+### 6.14 Small/mid-cap PEAD under an ADV cost model (registered as C2) -- NO-GO (section 14)
 
 *Hypothesis and construction.* Tier2/3 hedged-long PEAD (long positive-surprise + beta-1 SPY
 short), judged net of the ADV cost model; DSR N=11. 6,258 names -> 83,863 PIT-gated events; grid
@@ -1068,13 +1080,13 @@ hold {40,60} x threshold {0,0.05}.
 
 *Source: `results/peadmc_wf.json`.*
 
-![F8 - C2 gross vs net of cost](figures/report/F8_c2_gross_vs_net.png)
+![F8 - small/mid-cap PEAD (C2) gross vs net of cost](figures/report/F8_c2_gross_vs_net.png)
 
 *F8. Hedged-long stitched OOS equity, gross-of-cost vs net of the ADV model. Source:
 `results/peadmc_wf.json`.*
 
 The gross-vs-net table is the finding. The drift is genuinely present gross (Sharpe 0.30, +41%),
-and the hedge is clean (aligned beta -0.01 passes the beta gate -- unlike C1 and H1). But the ADV
+and the hedge is clean (aligned beta -0.01 passes the beta gate -- unlike defensive low-volatility (C1) and betting-against-beta (H1)). But the ADV
 cost model roughly halves it to a sub-bar net Sharpe, and the 2x-cost stress turns it negative. The
 participation table shows the cap essentially never binds at $100k, so **costs, not capacity, are
 the killer** at this size -- spreads and impact in the illiquid tail, exactly the Chordia et al.
@@ -1094,8 +1106,8 @@ The negatives are not a uniform blur; they fall into three mechanisms.
 - **No signal** (arbitraged away or never there): pairs (6.1), stat-arb (6.2), residual momentum
   (6.9, 6.11, where raw beats residual), and the no-alpha-underneath component of BAB (6.8).
 - **Hidden beta** (real P&L that is market exposure): PEAD long (6.3, +0.34), BAB (6.8, negative
-  every fold), C1 low-vol (6.13, -0.53), and the regime-conditional PEAD-short (6.4-6.7).
-- **Uncapturable** (real signal erased by costs): C2 small/mid-cap PEAD (6.14) -- the drift exists
+  every fold), defensive low-volatility (registered as C1) (6.13, -0.53), and the regime-conditional PEAD-short (6.4-6.7).
+- **Uncapturable** (real signal erased by costs): small/mid-cap PEAD (registered as C2) (6.14) -- the drift exists
   gross and dies on realistic costs; capacity remains the unresolved gate on the otherwise-genuine
   short-PEAD signal.
 
@@ -1105,10 +1117,10 @@ The negatives are not a uniform blur; they fall into three mechanisms.
 
 **Stress columns.** Every deployable-adjacent verdict carries pre-declared stress: the borrow
 sweep to >=750 bps (6.5), the 300-bps-borrow / 10-bps-slippage columns for the beta and momentum
-books (6.8, 6.9, 6.11), and the 2x-spread / 2x-impact column for C2 (6.14). None rescues a fail;
+books (6.8, 6.9, 6.11), and the 2x-spread / 2x-impact column for small/mid-cap PEAD (6.14). None rescues a fail;
 each confirms a pass is not knife-edge.
 
-**Dual-pipeline C1.** C1 is reported under two independent data-cleaning pipelines -- the interim
+**Dual-pipeline defensive low-volatility (C1).** It is reported under two independent data-cleaning pipelines -- the interim
 NaN-mask fix (net Sharpe +0.15, as-recorded) and the frozen exclude-and-report validation layer
 (-0.90). The verdict (NO-GO, aligned beta ~= -0.5) is invariant across both, which is the point:
 the finding is a property of the strategy, not the cleaning.
@@ -1119,7 +1131,7 @@ same ranking), not by assertion; the delta is immaterial and its sign discipline
 **Remaining caveats (disclosed, not resolved).** (i) The closed-universe window is a single bull
 regime with one in-sample bear; (ii) sector labels in the PIT phase come from a current EODHD
 snapshot, not a point-in-time classification; (iii) borrow for tier2/3 shorts is *unmodelled*
-reality (hence the hedged-long headline for C2); (iv) capacity for the short-PEAD edge is
+reality (hence the hedged-long headline for small/mid-cap PEAD); (iv) capacity for the short-PEAD edge is
 unmeasured at deployable AUM; (v) this is a single-operator program with no external referee -- the
 pre-registration ledger and committed artifacts are the substitute for independent replication, not
 equivalent to it.
@@ -1135,18 +1147,18 @@ factor that does not clear a control comparison. The *hidden-beta* archetype is 
 the PEAD long book, where a measurement bug (not a strategy flaw) initially hid a +0.34 beta; the
 recurrence of this pattern across three separate books (PEAD long, BAB, low-vol) is a lesson about
 tooling -- a beta that flatters you is more dangerous than one that alarms you, which is why aligned
-beta is now a gate everywhere. The *uncapturable* archetype is best exemplified by C2, the only
+beta is now a gate everywhere. The *uncapturable* archetype is best exemplified by small/mid-cap PEAD (registered as C2), the only
 family whose gross signal survives every check (including a clean hedge at beta -0.01) and dies only
 on cost.
 
 **The DSR arithmetic.** With eleven trials on largely overlapping data, a nominally attractive
 Sharpe must clear a materially higher bar than a single-shot backtest would suggest. At N=11 the
-C2 book has a per-observation Sharpe near zero and a heavily left-skewed, high-kurtosis daily
+small/mid-cap PEAD book has a per-observation Sharpe near zero and a heavily left-skewed, high-kurtosis daily
 series; the deflated probability of beating the expected maximum of eleven trials is ~0.00. The
-same is true of C1 at N=10. The DSR is not decorative here: it converts the intuition "you have
+same is true of defensive low-volatility (registered as C1) at N=10. The DSR is not decorative here: it converts the intuition "you have
 looked at a lot of things" into a concrete, committed hurdle that neither survivor clears.
 
-**The cost frontier.** C2 is the most transferable finding because it *measures*, rather than
+**The cost frontier.** Small/mid-cap PEAD (C2) is the most transferable finding because it *measures*, rather than
 assumes, where post-earnings drift stops being capturable. The signal is present gross (Sharpe
 0.30) and is halved to sub-bar net by a participation-capped ADV model whose cap does not even bind
 at $100k -- i.e. spreads and impact, not capacity limits, do the damage in the illiquid tail. That
@@ -1183,7 +1195,7 @@ live, un-traded signal behaviour to accumulate genuinely out-of-sample evidence 
 would convert a current caveat into a testable gate.
 
 An interactive companion -- eleven stitched equity ribbons, the verdict wall, the regime landscape,
-the fold field, and the C2 cost grid, all rotatable and hover-inspectable -- is provided as the
+the fold field, and the cost grid, all rotatable and hover-inspectable -- is provided as the
 **[Interactive results gallery](showcase/index.html)** (`docs/showcase/index.html`). It is a
 presentation supplement; the canonical record remains `edge-research-log.md`.
 
@@ -1219,7 +1231,7 @@ robustness sub-analyses ("sub") that do not increment the family-test count.*
 
 `results/test_ledger.json`: `n_completed_family_tests = 11`, `n_registered_family_tests = 11`,
 `next_registration_trial_count = 12`. The DSR rule (Bailey & Lopez de Prado 2014) increments the
-trial count at registration; C1 was evaluated at N=10 and C2 at N=11, both returning DSR 0.00
+trial count at registration; defensive low-volatility (registered as C1) was evaluated at N=10 and small/mid-cap PEAD (registered as C2) at N=11, both returning DSR 0.00
 against the 0.95 gate (see the DSR-inputs table in section 5). Reference: `dsr-rule.md`.
 
 ### Appendix C -- Reproduce commands
@@ -1230,7 +1242,7 @@ venv/bin/python scripts/make_report_figures.py             # F1-F9 -> docs/figur
 venv/bin/python scripts/make_report_figures.py --tables    # inject JSON tables into this report
 venv/bin/python scripts/make_report_figures.py --showcase  # docs/showcase/index.html
 ```
-C1 (section 13) and C2 (section 14) backtests:
+defensive low-volatility (C1, section 13) and small/mid-cap PEAD (C2, section 14) backtests:
 ```
 BACKTEST_PRICE_SOURCE=eodhd BACKTEST_PRICE_ADJUSTMENT=total_return \
   venv/bin/python scripts/backtest_lowvol_wf.py --start 2015-01-01 --end 2026-06-30 \
@@ -1240,7 +1252,7 @@ BACKTEST_PRICE_SOURCE=eodhd BACKTEST_PRICE_ADJUSTMENT=total_return \
   venv/bin/python scripts/run_prefetched.py scripts/backtest_peadmc_wf.py \
   --start 2015-01-01 --end 2026-06-30 --json results/peadmc_wf.json
 ```
-**C1 reproduce note.** Re-running the C1 command above reproduces the *post-validation-layer* value
+**Defensive low-volatility (C1) reproduce note.** Re-running the command above reproduces the *post-validation-layer* value
 (net Sharpe -0.90), because the frozen validation layer is now in force. The as-recorded +0.15
 artifact (`results/lowvol_wf.json`) predates the frozen layer; to preserve it, write a re-run to a
 different path (e.g. `--json results/lowvol_wf_post_validation_layer.json`) rather than overwriting

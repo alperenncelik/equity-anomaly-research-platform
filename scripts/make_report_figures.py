@@ -143,19 +143,19 @@ def _bar_key(name: str) -> str:
     return name
 
 
-def _checks(js: str) -> dict:
+def _pass_checks(js: str) -> dict:
     d = load(js)
     return {_bar_key(c["name"]): bool(c["passed"]) for c in d["verdict"]["checks"]}
 
 
 def fig_f2() -> None:
     fams = [
-        ("H1 BAB (sec.8)", "lowbeta_bab_walkforward.json"),
-        ("H2 resid-mom (sec.9)", "resmom_walkforward.json"),
-        ("C1 low-vol (sec.13)", "lowvol_wf.json"),
-        ("C2 tier2/3 PEAD (sec.14)", "peadmc_wf.json"),
+        ("Betting-against-beta (H1, sec.8)", "lowbeta_bab_walkforward.json"),
+        ("Residual momentum (H2, sec.9)", "resmom_walkforward.json"),
+        ("Defensive low-volatility (C1, sec.13)", "lowvol_wf.json"),
+        ("Small/mid-cap PEAD (C2, sec.14)", "peadmc_wf.json"),
     ]
-    rows = [(lab, _checks(js)) for lab, js in fams]
+    rows = [(lab, _pass_checks(js)) for lab, js in fams]
     fig, ax = plt.subplots(figsize=(8.6, 3.6))
     for r, (_lab, ch) in enumerate(rows):
         for c, bar in enumerate(_BAR_ORDER):
@@ -188,7 +188,7 @@ def fig_f2() -> None:
         fig,
         "F2_verdict_matrix",
         "F2. Each cell is a pre-registered bar's committed pass/fail (verdict.checks[].passed). "
-        "n/a = the bar is not in that family's registered set (only H2 carries the worst-month "
+        "n/a = the bar is not in that family's registered set (only residual momentum (H2) carries the worst-month "
         "crash tripwire). Every family fails at least four bars.",
         [js for _, js in fams],
     )
@@ -394,7 +394,7 @@ def fig_f7() -> None:
     h1 = [f["oos"]["aligned_beta"] for f in load("lowbeta_bab_walkforward.json")["folds"]]
     c1 = [r["aligned_beta"] for r in load("lowvol_wf.json")["diagnostics"]["per_fold_aligned_beta"]]
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.0, 4.6))
-    for ax, betas, title in ((ax1, h1, "H1 BAB (sec.8)"), (ax2, c1, "C1 low-vol (sec.13)")):
+    for ax, betas, title in ((ax1, h1, "Betting-against-beta (H1, sec.8)"), (ax2, c1, "Defensive low-volatility (C1, sec.13)")):
         cols = [FAIL_C if b < 0 else PALETTE[0] for b in betas]
         ax.bar(range(len(betas)), betas, color=cols, edgecolor=INK, lw=0.5)
         ax.axhline(0, color=INK, lw=1.0)
@@ -414,7 +414,7 @@ def fig_f7() -> None:
         "F7_short_beta_signature",
         "F7. Per-fold aligned beta vs SPY for the two market-neutral construction failures. Both "
         "leak SHORT market beta in every fold, well outside the |beta| < 0.15 gate band (shaded); "
-        "the dollar-neutral low-vol book (C1) is short-beta in disguise, the same wall H1 hit. C1 "
+        "the dollar-neutral defensive low-volatility book (registered as C1) is short-beta in disguise, the same wall betting-against-beta (H1) hit. Its "
         "y-axis clipped at -1.6 to show the band (fold-11 outlier -3.79 off-scale).",
         ["lowbeta_bab_walkforward.json", "lowvol_wf.json"],
     )
@@ -438,13 +438,13 @@ def fig_f8() -> None:
     ax.set_xlabel("stitched OOS trading day")
     ax.set_ylabel("equity ($)")
     ax.set_title(
-        f"F8  C2 tier2/3 PEAD: real drift GROSS, halved by realistic costs (2x-cost stress Sharpe {s2x:.2f})"
+        f"F8  Small/mid-cap PEAD (C2): real drift GROSS, halved by realistic costs (2x-cost stress Sharpe {s2x:.2f})"
     )
     ax.legend(loc="upper left", fontsize=9)
     _save(
         fig,
         "F8_c2_gross_vs_net",
-        "F8. C2 hedged-long stitched OOS equity, gross-of-cost vs net of the ADV cost model. The "
+        "F8. Small/mid-cap PEAD (registered as C2) hedged-long stitched OOS equity, gross-of-cost vs net of the ADV cost model. The "
         "drift is genuine gross (Sharpe 0.30, +41%) but the ADV model roughly halves it to net "
         "Sharpe 0.14 / +10% (below the 0.3 bar); doubling costs turns it negative. The gross-to-net "
         "gap IS the finding (Chordia et al. 2009 confirmed; section 14).",
@@ -504,11 +504,11 @@ def build_blob() -> dict:
         ("Pairs (sec.1)", "pairs_walkforward.json"),
         ("Stat-arb (sec.2)", "statarb_walkforward.json"),
         ("PEAD long (sec.3)", "pead_long_walkforward_hedged.json"),
-        ("H1 BAB (sec.8)", "lowbeta_bab_walkforward.json"),
-        ("H2 resid-mom (sec.9)", "resmom_walkforward.json"),
-        ("H2 replication (sec.11)", "resmom_primary_2015_2021.json"),
-        ("C1 low-vol (sec.13)", "lowvol_wf.json"),
-        ("C2 tier2/3 PEAD (sec.14)", "peadmc_wf.json"),
+        ("Betting-against-beta (H1, sec.8)", "lowbeta_bab_walkforward.json"),
+        ("Residual momentum (H2, sec.9)", "resmom_walkforward.json"),
+        ("Residual momentum replication (H2, sec.11)", "resmom_primary_2015_2021.json"),
+        ("Defensive low-volatility (C1, sec.13)", "lowvol_wf.json"),
+        ("Small/mid-cap PEAD (C2, sec.14)", "peadmc_wf.json"),
     ]
     s1 = []
     for lab, js in S1_SRC:
@@ -523,10 +523,10 @@ def build_blob() -> dict:
 
     # S2 -- verdict wall (actual/threshold ratio, colored by committed pass/fail)
     S2_SRC = [
-        ("H1 BAB", "lowbeta_bab_walkforward.json"),
-        ("H2 resid-mom", "resmom_walkforward.json"),
-        ("C1 low-vol", "lowvol_wf.json"),
-        ("C2 tier2/3 PEAD", "peadmc_wf.json"),
+        ("Betting-against-beta (H1)", "lowbeta_bab_walkforward.json"),
+        ("Residual momentum (H2)", "resmom_walkforward.json"),
+        ("Defensive low-volatility (C1)", "lowvol_wf.json"),
+        ("Small/mid-cap PEAD (C2)", "peadmc_wf.json"),
     ]
     s2 = []
     for lab, js in S2_SRC:
@@ -569,10 +569,10 @@ def build_blob() -> dict:
         }
 
     S3_SRC = [
-        ("H1 BAB", emb("lowbeta_bab_walkforward.json"), "lowbeta_bab_walkforward.json"),
-        ("H2 resid-mom", emb("resmom_walkforward.json"), "resmom_walkforward.json"),
-        ("C1 low-vol", emb("lowvol_wf.json"), "lowvol_wf.json"),
-        ("C2 tier2/3 PEAD", emb("peadmc_wf.json"), "peadmc_wf.json"),
+        ("Betting-against-beta (H1)", emb("lowbeta_bab_walkforward.json"), "lowbeta_bab_walkforward.json"),
+        ("Residual momentum (H2)", emb("resmom_walkforward.json"), "resmom_walkforward.json"),
+        ("Defensive low-volatility (C1)", emb("lowvol_wf.json"), "lowvol_wf.json"),
+        ("Small/mid-cap PEAD (C2)", emb("peadmc_wf.json"), "peadmc_wf.json"),
         (
             "PEAD short (2015-21)",
             stand("regime_buckets_pead_short_primary.json"),
@@ -588,10 +588,10 @@ def build_blob() -> dict:
 
     # S4 -- fold field (OOS net Sharpe per fold; peadmc uses long_net_sharpe)
     S4_SRC = [
-        ("H1 BAB", "lowbeta_bab_walkforward.json", "net_sharpe"),
-        ("H2 resid-mom", "resmom_walkforward.json", "net_sharpe"),
-        ("C1 low-vol", "lowvol_wf.json", "net_sharpe"),
-        ("C2 tier2/3 PEAD", "peadmc_wf.json", "long_net_sharpe"),
+        ("Betting-against-beta (H1)", "lowbeta_bab_walkforward.json", "net_sharpe"),
+        ("Residual momentum (H2)", "resmom_walkforward.json", "net_sharpe"),
+        ("Defensive low-volatility (C1)", "lowvol_wf.json", "net_sharpe"),
+        ("Small/mid-cap PEAD (C2)", "peadmc_wf.json", "long_net_sharpe"),
     ]
     s4 = []
     for lab, js, key in S4_SRC:
@@ -672,8 +672,8 @@ def build_blob() -> dict:
 
     FLAG = [
         ("PEAD long (WF, sec.3)", "pead_long_walkforward_hedged.json"),
-        ("C1 low-vol (sec.13)", "lowvol_wf.json"),
-        ("C2 tier2/3 PEAD (sec.14)", "peadmc_wf.json"),
+        ("Defensive low-volatility (C1, sec.13)", "lowvol_wf.json"),
+        ("Small/mid-cap PEAD (C2, sec.14)", "peadmc_wf.json"),
     ]
     s6 = [{"label": lab, "source": js, **_surface(js, "sharpe")} for lab, js in FLAG]
     s7 = [{"label": lab, "source": js, **_surface(js, "maxdd")} for lab, js in FLAG]
@@ -681,9 +681,9 @@ def build_blob() -> dict:
     # S8 -- per-fold aligned beta ribbons (committed per-fold values; daily rolling beta would
     # need a committed SPY series, which the artifacts do not include -- disclosed in the caption)
     S8SRC = [
-        ("H1 BAB (sec.8)", "lowbeta_bab_walkforward.json"),
-        ("H2 resid-mom (sec.9)", "resmom_walkforward.json"),
-        ("C1 low-vol (sec.13)", "lowvol_wf.json"),
+        ("Betting-against-beta (H1, sec.8)", "lowbeta_bab_walkforward.json"),
+        ("Residual momentum (H2, sec.9)", "resmom_walkforward.json"),
+        ("Defensive low-volatility (C1, sec.13)", "lowvol_wf.json"),
     ]
     s8 = [
         {
@@ -742,11 +742,11 @@ def build_blob() -> dict:
             4,
         ),
         (
-            "H1 BAB (sec.8)",
+            "Betting-against-beta (H1, sec.8)",
             load("lowbeta_bab_walkforward.json")["stitched_summary"]["net_sharpe"],
             5,
         ),
-        ("H2 resmom (sec.9)", load("resmom_walkforward.json")["stitched_summary"]["net_sharpe"], 6),
+        ("Residual momentum (H2, sec.9)", load("resmom_walkforward.json")["stitched_summary"]["net_sharpe"], 6),
         (
             "PEAD-short repl (sec.10)",
             load("pead_short_primary_2015_2021.json")["by_hold"]["40"]["short_only"][
@@ -764,8 +764,8 @@ def build_blob() -> dict:
             load("pit_pead_short_S_primary.json")["by_hold"]["40"]["market_neutral"]["net_sharpe"],
             9,
         ),
-        ("C1 low-vol (sec.13)", load("lowvol_wf.json")["stitched_summary"]["net_sharpe"], 10),
-        ("C2 PEAD (sec.14)", load("peadmc_wf.json")["stitched_summary"]["net_sharpe"], 11),
+        ("Defensive low-volatility (C1, sec.13)", load("lowvol_wf.json")["stitched_summary"]["net_sharpe"], 10),
+        ("Small/mid-cap PEAD (C2, sec.14)", load("peadmc_wf.json")["stitched_summary"]["net_sharpe"], 11),
     ]
     rt = 252.0**0.5
     sharpe_std = float(np.std([s / rt for _, s, _ in fam], ddof=1))
@@ -883,7 +883,7 @@ function surf(x,y,z,cbar){return {type:'surface',x:x,y:y,z:z,colorscale:'Viridis
   opacity:0.98,contours:{z:{show:true,usecolormap:true,width:1,project:{z:false}}}};}
 const CFG={responsive:true,displaylogo:false};
 // S1 -- ribbons (viridis lanes)
-(function(){const id=panel('s1','S1 &middot; The graveyard: 11 stitched OOS equity ribbons',
+(function(){const id=panel('s1','The graveyard: 11 stitched OOS equity ribbons',
   'Each ribbon is one family\'s stitched out-of-sample equity curve (x=time, y=strategy lane, z=equity). '+D.S1.missing.length+' event-based families have no committed equity time-series and are omitted (not fabricated): '+D.S1.missing.join('; ')+'.',
   D.S1.series.map(s=>s.source).join(', '));
   const tr=D.S1.series.map((s,i)=>({type:'scatter3d',mode:'lines',name:s.label,
@@ -892,7 +892,7 @@ const CFG={responsive:true,displaylogo:false};
   Plotly.newPlot(id,tr,{...DARK,margin:{l:0,r:0,t:6,b:0},scene:scene('date','strategy','equity ($)',{x:1.9,y:-1.5,z:0.8},{x:1.8,y:1.1,z:0.7},{},
     {tickvals:D.S1.series.map((_,i)=>i),ticktext:D.S1.series.map(s=>s.label)})},CFG);})();
 // S2 -- verdict wall
-(function(){const id=panel('s2','S2 &middot; Verdict wall: actual / threshold per pre-registered bar',
+(function(){const id=panel('s2','Verdict wall: actual / threshold per pre-registered bar',
   'z = actual/threshold ratio for each committed bar (|beta| shown as |actual|/threshold); green=PASS, red=FAIL from verdict.checks[].passed. A pass sits on the correct side of 1.0.',
   [...new Set(D.S2.cells.map(c=>c.source))].join(', '));
   const fams=[...new Set(D.S2.cells.map(c=>c.family))], bars=[...new Set(D.S2.cells.map(c=>c.bar))];
@@ -904,7 +904,7 @@ const CFG={responsive:true,displaylogo:false};
   Plotly.newPlot(id,tr,{...DARK,margin:{l:0,r:0,t:6,b:0},scene:scene('family','pre-registered bar','actual / threshold',{x:1.9,y:-1.6,z:0.7},null,
     {tickvals:fams.map((_,i)=>i),ticktext:fams},{tickvals:bars.map((_,i)=>i),ticktext:bars})},CFG);})();
 // S3 -- regime landscape
-(function(){const id=panel('s3','S3 &middot; Regime landscape: net Sharpe per regime bucket',
+(function(){const id=panel('s3','Regime landscape: net Sharpe per regime bucket',
   'z = net Sharpe in each regime bucket; a missing bar means that bucket is outside the family\'s window (no data point invented). PEAD-short/resmom (2015-2021) have no 2022-bear bucket.',
   [...new Set(D.S3.cells.map(c=>c.source))].join(', '));
   const fams=[...new Set(D.S3.cells.map(c=>c.family))], bks=D.S3.buckets;
@@ -916,8 +916,8 @@ const CFG={responsive:true,displaylogo:false};
   Plotly.newPlot(id,tr,{...DARK,margin:{l:0,r:0,t:6,b:0},scene:scene('family','regime bucket','net Sharpe',{x:1.9,y:-1.6,z:0.7},null,
     {tickvals:fams.map((_,i)=>i),ticktext:fams},{tickvals:bks.map((_,i)=>i),ticktext:bks})},CFG);})();
 // S4 -- fold field
-(function(){const id=panel('s4','S4 &middot; Fold field: OOS net Sharpe per fold',
-  'z = out-of-sample net Sharpe at each walk-forward fold (C2 uses the long-book Sharpe, its committed key). The spread and sign-changes across folds are the IS->OOS decay made visible.',
+(function(){const id=panel('s4','Fold field: OOS net Sharpe per fold',
+  'z = out-of-sample net Sharpe at each walk-forward fold (small/mid-cap PEAD (C2) uses the long-book Sharpe, its committed key). The spread and sign-changes across folds are the IS->OOS decay made visible.',
   [...new Set(D.S4.cells.map(c=>c.source))].join(', '));
   const fams=[...new Set(D.S4.cells.map(c=>c.family))];
   const xs=[],ys=[],zs=[],col=[],tx=[];
@@ -928,7 +928,7 @@ const CFG={responsive:true,displaylogo:false};
   Plotly.newPlot(id,tr,{...DARK,margin:{l:0,r:0,t:6,b:0},scene:scene('family','fold index','OOS net Sharpe',{x:1.9,y:-1.6,z:0.7},null,
     {tickvals:fams.map((_,i)=>i),ticktext:fams})},CFG);})();
 // S5 -- C2 cost grid
-(function(){const id=panel('s5','S5 &middot; C2 cost grid: hold x threshold x net Sharpe (gross ghosted)',
+(function(){const id=panel('s5','Cost grid: hold x threshold x net Sharpe (small/mid-cap PEAD, gross ghosted)',
   'Each point is a walk-forward fold\'s IS-selected combo at its actual (hold, threshold); z = OOS long-book Sharpe, net (solid) with gross ghosted behind. Only the 4 registered grid combos appear -- no interpolation.',
   'peadmc_wf.json');
   const P=D.S5.points, xs=P.map(p=>p.hold), ys=P.map(p=>p.threshold);
@@ -939,7 +939,7 @@ const CFG={responsive:true,displaylogo:false};
   Plotly.newPlot(id,tr,{...DARK,margin:{l:0,r:0,t:6,b:0},scene:scene('hold days','surprise threshold','OOS Sharpe (net solid / gross ghost)',{x:1.9,y:-1.6,z:0.7})},CFG);})();
 // S6 -- rolling-Sharpe landscape (computed surfaces, one per flagship book)
 (function(){const ids=D.S6.books.map((_,i)=>'s6_'+i);
-  multipanel(ids,'S6 &middot; Rolling-Sharpe landscape (computed)',
+  multipanel(ids,'Rolling-Sharpe landscape (computed)',
    'For each flagship book: x=time (sampled every '+D.S6.books[0].stride+'-'+D.S6.books[2].stride+' trading days), y=rolling window (21..252d step 7), z=annualized rolling net Sharpe -- every vertex computed from the committed daily returns (no interpolation of a sparse grid). PEAD-short original has no committed daily series, so PEAD long (WF) stands in.',
    D.S6.books.map(b=>b.source).join(', '));
   D.S6.books.forEach((b,i)=>Plotly.newPlot('s6_'+i,[surf(b.x,b.y,b.z,'Sharpe')],
@@ -947,14 +947,14 @@ const CFG={responsive:true,displaylogo:false};
      scene:scene('time','window (d)','ann. rolling Sharpe',{x:1.7,y:-1.7,z:0.9},{x:1.7,y:1,z:0.8})},CFG));})();
 // S7 -- drawdown terrain (computed surfaces)
 (function(){const ids=D.S7.books.map((_,i)=>'s7_'+i);
-  multipanel(ids,'S7 &middot; Drawdown terrain (computed)',
+  multipanel(ids,'Drawdown terrain (computed)',
    'Same flagship books and axes as S6, but z=rolling max drawdown over each trailing window -- computed from the committed daily returns at every vertex.',
    D.S7.books.map(b=>b.source).join(', '));
   D.S7.books.forEach((b,i)=>Plotly.newPlot('s7_'+i,[surf(b.x,b.y,b.z,'max DD')],
     {...DARK,margin:{l:0,r:0,t:26,b:0},title:{text:b.label,font:{size:12},x:0.02,y:0.98},
      scene:scene('time','window (d)','rolling max drawdown',{x:1.7,y:-1.7,z:0.9},{x:1.7,y:1,z:0.8})},CFG));})();
 // S8 -- aligned-beta ribbons (per fold; adjacent ribbons, never a surface across the strategy axis)
-(function(){const id=panel('s8','S8 &middot; Aligned-beta ribbons (per fold)',
+(function(){const id=panel('s8','Beta ribbons (per fold)',
   'Committed per-fold aligned beta, one adjacent ribbon per book (never a surface across the categorical book axis). Daily rolling beta would need a committed SPY series, which the artifacts do not include -- so this uses the recorded per-fold values (x=fold index). The |beta|<0.15 gate band is shaded green.',
   D.S8.books.map(b=>b.source).join(', '));
   const tr=[];
@@ -968,8 +968,8 @@ const CFG={responsive:true,displaylogo:false};
   Plotly.newPlot(id,tr,{...DARK,margin:{l:0,r:0,t:6,b:0},scene:scene('fold index','book','aligned beta',{x:1.9,y:-1.6,z:0.7},null,null,
     {tickvals:D.S8.books.map((_,i)=>i),ticktext:D.S8.books.map(b=>b.label)})},CFG);})();
 // S9 -- ADV cost surface (model) + recorded per-tier operating points
-(function(){const id=panel('s9','S9 &middot; ADV cost surface (model)',
-  'Model surface: cost = half_spread + k&middot;sqrt(participation), k='+D.S9.k+' bps, over continuous half-spread (0..50 bps) and participation (0..'+D.S9.cap+') ranges. Markers are the recorded runs -- C2\'s per-tier half-spreads at the recorded average participation ('+D.S9.avg_participation.toExponential(1)+'); the 10% cap never bound, so realized cost is dominated by half-spread, not impact.',
+(function(){const id=panel('s9','Cost-model surface (ADV participation)',
+  'Model surface: cost = half_spread + k&middot;sqrt(participation), k='+D.S9.k+' bps, over continuous half-spread (0..50 bps) and participation (0..'+D.S9.cap+') ranges. Markers are the recorded runs -- small/mid-cap PEAD (C2)\'s per-tier half-spreads at the recorded average participation ('+D.S9.avg_participation.toExponential(1)+'); the 10% cap never bound, so realized cost is dominated by half-spread, not impact.',
   'peadmc_wf.json + peadmc/params.py');
   const mk={type:'scatter3d',mode:'markers+text',x:D.S9.markers.map(m=>m.half_spread),y:D.S9.markers.map(m=>m.participation),z:D.S9.markers.map(m=>m.cost),
     marker:{size:6,color:GOLD,symbol:'diamond',line:{color:'#000',width:1}},text:D.S9.markers.map(m=>' t'+m.tier),textposition:'middle right',textfont:{color:GOLD,size:12},
@@ -977,7 +977,7 @@ const CFG={responsive:true,displaylogo:false};
   Plotly.newPlot(id,[surf(D.S9.spreads,D.S9.parts,D.S9.z,'cost (bps)'),mk],
     {...DARK,margin:{l:0,r:0,t:6,b:0},scene:scene('half-spread (bps)','participation','cost (bps)',{x:1.7,y:-1.6,z:0.8},{x:1.5,y:1.1,z:0.8})},CFG);})();
 // S10 -- DSR surface (model) + 11 completed trials overlaid
-(function(){const id=panel('s10','S10 &middot; DSR surface (model)',
+(function(){const id=panel('s10','DSR surface (model)',
   'Model surface: Deflated Sharpe Ratio (Bailey &amp; Lopez de Prado 2014) over observed annual Sharpe (0..1.5) x trial count N (1..20), under normal-return assumptions (skew 0, excess kurtosis 0, T='+D.S10.T+' obs, cross-trial Sharpe dispersion '+D.S10.sharpe_std+' from the committed trial Sharpes). The GO gate is DSR&gt;=0.95. Markers are the program\'s 11 completed trials at their committed (net Sharpe, N); under these idealized assumptions only PEAD-short (N=4) pokes above the gate -- and it is the one bull-conditional, un-replicated result.',
   'test_ledger.json + per-family results/*.json');
   const M=D.S10.markers;
@@ -1859,8 +1859,8 @@ def _method_fold_geometry():
     rows = []
     for lab, js in (
         ("closed-universe (stat-arb)", "statarb_walkforward.json"),
-        ("PIT (C1 low-vol)", "lowvol_wf.json"),
-        ("PIT (C2 PEAD)", "peadmc_wf.json"),
+        ("PIT: Defensive low-volatility (C1)", "lowvol_wf.json"),
+        ("PIT: Small/mid-cap PEAD (C2)", "peadmc_wf.json"),
     ):
         d = load(js)
         rows.append(
@@ -1888,7 +1888,7 @@ _tbl("method_dsr_inputs")(
                 load(js)["dsr"].get("T"),
                 _num(load(js)["dsr"].get("dsr"), 3),
             ]
-            for lab, js in (("C1 low-vol", "lowvol_wf.json"), ("C2 PEAD", "peadmc_wf.json"))
+            for lab, js in (("Defensive low-volatility (C1)", "lowvol_wf.json"), ("Small/mid-cap PEAD (C2)", "peadmc_wf.json"))
         ],
     )
 )
