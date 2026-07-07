@@ -22,7 +22,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import sys
 from datetime import datetime, timezone
+
+# Runnable from the repo root without PYTHONPATH=. (offline script convenience).
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Line items a downstream quality/gross-profitability factor needs.
 LINE_ITEMS = (
@@ -77,8 +82,6 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--json", default=None, help="write the probe record to this path")
     args = ap.parse_args(argv)
-
-    import os
 
     from dotenv import load_dotenv
 
