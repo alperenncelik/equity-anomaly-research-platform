@@ -60,6 +60,17 @@ class Settings(BaseSettings):
     risk_intraday_loss_limit: float = 0.03
     risk_single_position_stop: float = 0.08
     risk_liquidate_on_breach: bool = False
+    # Live-monitor data-sanity + anti-runaway guards (see risk/close_guard.py).
+    # A per-position unrealised loss worse than this is treated as corrupt/stale
+    # data, NOT a real loss (a cash long cannot lose > 100%; a feed showing
+    # ~-100% is a phantom/bad price, e.g. a halted/delisted name). Such a
+    # position is left OPEN and alerted for manual review rather than auto-closed.
+    risk_live_max_plausible_loss_pct: float = 0.95  # 95%
+    # Circuit-breaker: after this many consecutive close attempts on a name that
+    # never clears (e.g. a broker-rejected short-sale flatten canceled 0-fill),
+    # stop resubmitting the close and alert the operator once. Prevents the 60s
+    # live loop from re-sending an un-fillable close every cycle.
+    risk_live_close_max_attempts: int = 3
 
     # ── control (global kill switch — control/switch.py) ────────────────────────
     # Redis connection for the transport-agnostic control plane (kill switch).
@@ -118,6 +129,13 @@ class Settings(BaseSettings):
     # Data-quality plausibility bound: an |EPS surprise| above this is treated as
     # a data artifact (e.g. EODHD's actual=0 placeholder → ±100%) and skipped.
     pead_max_abs_surprise: float = 1.0  # 100% — beyond this is almost certainly bad data
+
+    # ── order building (connectors/order_builder.py) ───────────────────────────
+    # Data-sanity floor: refuse to size an order off a last price below this.
+    # A stale/corrupt sub-dollar print (halted/delisted name showing an apparent
+    # ~-100% collapse) otherwise passes the price>0 check and becomes a phantom
+    # short. Names this thin are outside the tradable universe anyway.
+    order_min_price_usd: float = 1.0
     # OFFLINE proof-of-edge (peadbt/) only: minimum |EPS surprise| to take a signed
     # trade. 0.0 = trade every plausible signed surprise (the base-edge default);
     # raise it to test whether a bigger-surprise subset drifts harder. Not read by

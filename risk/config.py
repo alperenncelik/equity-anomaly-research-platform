@@ -59,6 +59,8 @@ class RiskLimits:
     intraday_loss_limit: float  # session drawdown → flatten/alert
     single_position_stop: float  # per-name adverse move → close
     liquidate_on_breach: bool
+    live_max_plausible_loss_pct: float  # worse unrealised loss ⇒ treat as bad data
+    live_close_max_attempts: int  # consecutive close attempts before circuit-breaker
 
     @classmethod
     def from_env(cls) -> "RiskLimits":
@@ -82,6 +84,8 @@ class RiskLimits:
             intraday_loss_limit=s.risk_intraday_loss_limit,
             single_position_stop=s.risk_single_position_stop,
             liquidate_on_breach=s.risk_liquidate_on_breach,
+            live_max_plausible_loss_pct=s.risk_live_max_plausible_loss_pct,
+            live_close_max_attempts=s.risk_live_close_max_attempts,
         )
 
 
