@@ -137,7 +137,11 @@ class TradeJournal:
 
     # ml_observations columns added after the original Phase-0 schema (ADD COLUMN,
     # backfill NULL). Phase 2 stores the decision-time shadow score here.
-    _ML_OBS_COLUMNS = {"meta_score": "REAL"}
+    # `excluded_reason` is AUDIT-ONLY provenance for the training-set data-sanity
+    # filter (ml.dataset._is_trainable): NULL = trainable; a non-null reason string
+    # records why a row would be excluded. The read-time filter is the source of
+    # truth — this column never gates training and rows are NEVER deleted.
+    _ML_OBS_COLUMNS = {"meta_score": "REAL", "excluded_reason": "TEXT"}
 
     def _migrate(self) -> None:
         existing = {row["name"] for row in self._conn.execute("PRAGMA table_info(trades)")}
@@ -431,6 +435,20 @@ class TradeJournal:
                     outcome.get("closed_at"),
                     obs_id,
                 ),
+            )
+            self._conn.commit()
+            return cur.rowcount > 0
+
+    def set_excluded_reason(self, obs_id: str, reason: str | None) -> bool:
+        """Record AUDIT-ONLY provenance for the training-set sanity filter: write
+        `reason` (or NULL to clear) into ml_observations.excluded_reason for one
+        row. NON-destructive — never deletes a row, never touches features/outcome,
+        and does not gate training (the read-time filter is the source of truth).
+        Idempotent; returns True if the row exists."""
+        with self._lock:
+            cur = self._conn.execute(
+                "UPDATE ml_observations SET excluded_reason=? WHERE obs_id=?",
+                (reason, obs_id),
             )
             self._conn.commit()
             return cur.rowcount > 0
