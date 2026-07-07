@@ -1186,3 +1186,48 @@ model.** Program state: 11 completed family tests, zero all-weather deployable s
 > `docs/hypothesis-proposals-2026-07b.md`, `peadmc/params.py`, `results/test_ledger.json`
 > (family test #11, MAX_GROSS_EXPOSURE amendment recorded) |
 > **Reproduce:** `BACKTEST_PRICE_SOURCE=eodhd BACKTEST_PRICE_ADJUSTMENT=total_return venv/bin/python scripts/run_prefetched.py scripts/backtest_peadmc_wf.py --start 2015-01-01 --end 2026-06-30 --json results/peadmc_wf.json`
+
+## 15. Q1 gross-profitability quality cross-section (Novy-Marx 2013) on the PIT universe, total-return, 2015-2026 -> **REGISTERED 2026-07-07 (result PENDING)**
+
+**Registration only (this section).** Bars were frozen in `qualfactor/params.py` and the trial
+ledger incremented to `n_registered = 12` / `N = 12` BEFORE the first backtest run, per the
+research house law. The result and verdict will be appended to THIS section after the single
+pre-registered run; no prior section is edited.
+
+**Hypothesis (fixed).** Novy-Marx (2013): gross profitability predicts the cross-section of
+returns. Per name, point-in-time,
+`GP = (total_revenue - cost_of_revenue) / total_assets`, sourced from `fundpanel.as_of(ticker,
+date)` so each value is lagged to its filing_date (look-ahead-free). LONG the top quintile (high
+GP), SHORT the bottom quintile (low GP).
+
+**Committed design (see `qualfactor/params.py`).**
+- **Universe/window:** episode-keyed PIT tier1+2, survivorship-free, `2015-01-01..2026-06-30`.
+  The window is bounded by pituniverse membership depth (45 quarterly snapshots from 2015-06-30);
+  a name contributes ONLY while it is a real member at that date, so no post-delisting phantom
+  quarter (e.g. the probe's BBBY quarters dated after delisting) can enter. **2000 and 2008 are
+  out of the PIT-universe range and are reported as unavailable -- never fabricated.**
+- **Data hygiene (from the depth probe):** GP is computed by us; the provider `gross_profit` is
+  never read. A name is rankable only if its as-of quarter has `total_revenue`,
+  `cost_of_revenue` and `total_assets` all present with `cost_of_revenue > 0` and
+  `total_assets > 0` -- this drops the older quarters where COGS is null and the provider's
+  `gross_profit == revenue` fallback would fabricate `GP == revenue/assets`. Unavailable ->
+  dropped, never imputed. Missing-filing_date quarters use the labelled `period_end + 90d` proxy
+  (`fundamentals_reporting_lag_days`, is_proxy flag); the headline includes them (conservative
+  lag, no look-ahead), and a real-filing-date-only variant is a reported diagnostic.
+- **Portfolio:** dollar-neutral + SECTOR-neutral (EODHD GICS), long top / short bottom quintile,
+  monthly rebalance, `GROSS_TARGET = 1.0`, `PER_NAME_CAP = 0.02`, NO beta scaling (avoids the
+  section-8 leak). `|aligned beta| < 0.15` is a PASS/FAIL gate, not a target; beta is recomputed
+  PIT-correctly (point-in-time SPY on identical panel rows -- finding #1).
+- **Costs:** net of 5 bps/side slippage + 50 bps flat borrow on the short leg; gross AND net
+  reported; 10 bps slippage and 300 bps borrow are pre-declared stress columns.
+- **Walk-forward:** IS(252) -> embargo(5) -> OOS(126), step 126. The factor is fixed, so IS tunes
+  nothing; OOS judges. Entry-date/full-hold attribution so no trade is scored twice.
+
+**Pre-registered bars (do not move).** net Sharpe > 0.3 - PF > 1.05 - %positive windows > 60 -
+maxDD <= 15% - `|aligned beta|` < 0.15 (net of costs) - **DSR >= 0.95 at N=12**. Also reported:
+all-weather behavior across the drawdowns the window spans (q4_2018, crash_2020 [LOW-N], bear_2022;
+SPY<200dMA regime leg). **Stopping rule:** on any bar FAIL, report the pre-declared tables and
+STOP -- no sweeps, no re-runs, no bar-moving.
+
+> **Registration:** `qualfactor/params.py`, `results/test_ledger.json` (family test #12, N=12) |
+> **Reproduce (result, once run):** `python scripts/run_qualfactor.py --json results/qualfactor_gp_result.json`
