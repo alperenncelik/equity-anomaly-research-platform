@@ -12,7 +12,16 @@ import sys
 import numpy as np
 
 from analytics.trade_journal import TradeJournal
-from ml.dataset import build_matrix, feature_names, load_datasets
+from ml.dataset import SanityPolicy, _is_trainable, build_matrix, feature_names, load_datasets
+
+# Explicit policy mirroring committed defaults (order_min_price_usd=1.0,
+# ml_max_plausible_return_pct=10.0, empty quarantine) — pure/no settings dep.
+_POLICY = SanityPolicy(
+    min_entry_price=1.0,
+    max_abs_return=10.0,
+    quarantine_tickers=frozenset(),
+    quarantine_obs_ids=frozenset(),
+)
 
 results: list[tuple[str, bool]] = []
 
@@ -167,6 +176,109 @@ def test_load_datasets_roundtrip_through_journal():
     )
 
 
+# ── data-sanity filter (phantom/bad-data exclusion) ─────────────────────────────
+def _pead_row(i, label="loss", side="long", entry_price=10.0, ret=-0.02, ticker="AAA"):
+    """A CLOSED pead obs with the TOP-LEVEL outcome columns export_observations
+    emits (side/entry_price/realized_return_pct/ticker) that _is_trainable reads."""
+    row = _pead_obs(i, label)
+    row.update(
+        {"side": side, "entry_price": entry_price, "realized_return_pct": ret, "ticker": ticker}
+    )
+    return row
+
+
+def _reason(row, policy=_POLICY):
+    ok, why = _is_trainable(row, policy)
+    return why if not ok else ""
+
+
+def test_subfloor_entry_price_excluded():
+    # Sub-$1 halted/delisted signature → excluded; a normal-priced sibling kept.
+    bad = _pead_row(1, entry_price=0.03, ticker="BB")
+    good = _pead_row(2, entry_price=10.0, ticker="AAA")
+    ds = build_matrix([bad, good], "pead", policy=_POLICY)
+    ok = ds.n == 1 and ds.obs_ids == ["e2"] and _reason(bad) == "subfloor_entry_price"
+    check("subfloor_entry_price_excluded", ok, f"ids={ds.obs_ids} reason={_reason(bad)}")
+
+
+def test_non_finite_return_excluded():
+    none_ret = _pead_row(1, ret=None)
+    inf_ret = _pead_row(2, ret=float("inf"))
+    ds = build_matrix([none_ret, inf_ret, _pead_row(3, ret=-0.02)], "pead", policy=_POLICY)
+    ok = ds.n == 1 and _reason(none_ret) == "non_finite_return"
+    ok &= _reason(inf_ret) == "non_finite_return"
+    check("non_finite_return_excluded", ok, f"n={ds.n}")
+
+
+def test_impossible_long_loss_excluded_but_wipeout_retained():
+    impossible = _pead_row(1, side="long", ret=-1.5)  # a cash long cannot lose >100%
+    wipeout = _pead_row(2, side="long", ret=-1.0)  # exactly -100% is legitimate
+    big_loss = _pead_row(3, side="long", ret=-0.6)  # -60% legit loss
+    ds = build_matrix([impossible, wipeout, big_loss], "pead", policy=_POLICY)
+    ok = ds.n == 2 and set(ds.obs_ids) == {"e2", "e3"}
+    ok &= _reason(impossible) == "impossible_long_loss"
+    ok &= _reason(wipeout) == "" and _reason(big_loss) == ""
+    check("impossible_long_loss_excluded_but_wipeout_retained", ok, f"ids={ds.obs_ids}")
+
+
+def test_short_bounds_side_aware():
+    # A short can legitimately lose >100% (price rises) → RETAINED; it cannot gain
+    # >100% (price floors at 0) → the +150% row is bad data → excluded.
+    big_short_loss = _pead_row(1, side="short", ret=-1.5)  # legit
+    impossible_gain = _pead_row(2, side="short", ret=1.5)  # impossible
+    ds = build_matrix([big_short_loss, impossible_gain], "pead", policy=_POLICY)
+    ok = ds.n == 1 and ds.obs_ids == ["e1"]
+    ok &= _reason(big_short_loss) == "" and _reason(impossible_gain) == "impossible_short_gain"
+    check("short_bounds_side_aware", ok, f"ids={ds.obs_ids} gain_reason={_reason(impossible_gain)}")
+
+
+def test_implausible_magnitude_excluded():
+    garbage = _pead_row(1, side="long", ret=15.0)  # +1500% > 1000% cap
+    ds = build_matrix([garbage, _pead_row(2, ret=-0.02)], "pead", policy=_POLICY)
+    ok = ds.n == 1 and _reason(garbage) == "implausible_magnitude"
+    check("implausible_magnitude_excluded", ok, f"n={ds.n} reason={_reason(garbage)}")
+
+
+def test_quarantine_excludes_ticker_and_obs_id():
+    pol = SanityPolicy(1.0, 10.0, frozenset({"ZGN"}), frozenset({"e9"}))
+    by_ticker = _pead_row(1, ticker="ZGN")
+    by_obs = _pead_row(9, ticker="AAA")  # obs_id e9
+    clean = _pead_row(2, ticker="AAA")
+    ds = build_matrix([by_ticker, by_obs, clean], "pead", policy=pol)
+    ok = ds.n == 1 and ds.obs_ids == ["e2"]
+    ok &= _reason(by_ticker, pol) == "quarantined" and _reason(by_obs, pol) == "quarantined"
+    check("quarantine_excludes_ticker_and_obs_id", ok, f"ids={ds.obs_ids}")
+
+
+def test_filter_deterministic_and_idempotent():
+    row = _pead_row(1, entry_price=0.5)
+    first = _is_trainable(row, _POLICY)
+    second = _is_trainable(dict(row), _POLICY)
+    ok = first == second == (False, "subfloor_entry_price")
+    # building twice yields identical obs_ids (no hidden state)
+    a = build_matrix([row, _pead_row(2)], "pead", policy=_POLICY).obs_ids
+    b = build_matrix([row, _pead_row(2)], "pead", policy=_POLICY).obs_ids
+    ok &= a == b == ["e2"]
+    check("filter_deterministic_and_idempotent", ok, f"first={first} a={a} b={b}")
+
+
+def test_pairs_unaffected_by_side_bounds():
+    # Pairs have no single entry_price and combined returns → side bounds N/A; a
+    # normal pair loss is retained, only non-finite / magnitude / quarantine bite.
+    p = _pairs_obs(1, "loss")
+    p["realized_return_pct"] = -0.5  # a real, in-band pair loss
+    ds = build_matrix([p], "pairs", policy=_POLICY)
+    check("pairs_unaffected_by_side_bounds", ds.n == 1, f"n={ds.n}")
+
+
+def test_default_policy_keeps_legacy_rows():
+    # With no explicit policy (resolves committed config defaults), the existing
+    # small-return pairs rows must all survive — preserves behavior.
+    obs = [_pairs_obs(i, "win" if i % 2 else "loss") for i in range(1, 7)]
+    ds = build_matrix(obs, "pairs")
+    check("default_policy_keeps_legacy_rows", ds.n == 6, f"n={ds.n}")
+
+
 if __name__ == "__main__":
     test_columns_deterministic_and_shaped()
     test_null_features_preserved_as_nan()
@@ -174,6 +286,15 @@ if __name__ == "__main__":
     test_rows_sorted_by_opened_at()
     test_pairs_and_pead_separated()
     test_load_datasets_roundtrip_through_journal()
+    test_subfloor_entry_price_excluded()
+    test_non_finite_return_excluded()
+    test_impossible_long_loss_excluded_but_wipeout_retained()
+    test_short_bounds_side_aware()
+    test_implausible_magnitude_excluded()
+    test_quarantine_excludes_ticker_and_obs_id()
+    test_filter_deterministic_and_idempotent()
+    test_pairs_unaffected_by_side_bounds()
+    test_default_policy_keeps_legacy_rows()
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
     print(f"RESULT: {passed}/{len(results)} dataset checks passed")

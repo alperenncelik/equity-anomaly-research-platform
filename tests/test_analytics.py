@@ -444,6 +444,45 @@ def test_migration_adds_execution_columns():
     check("migration_adds_execution_columns", ok, f"new_cols_present={cols >= {'filled_qty'}}")
 
 
+def test_ml_obs_excluded_reason_column_and_setter():
+    import sqlite3
+
+    # A PRE-EXISTING ml_observations table lacking excluded_reason, with one row.
+    path = os.path.join(tempfile.mkdtemp(), "oldml.db")
+    con = sqlite3.connect(path)
+    # Original Phase-0 columns (opened_at present) but WITHOUT meta_score /
+    # excluded_reason — the columns the migration must add.
+    con.execute(
+        "CREATE TABLE ml_observations (obs_id TEXT PRIMARY KEY, opened_at TEXT, "
+        "strategy TEXT, ticker TEXT, features TEXT, status TEXT, label TEXT)"
+    )
+    con.execute(
+        "INSERT INTO ml_observations (obs_id, opened_at, strategy) "
+        "VALUES ('o1','2026-01-01T00:00:00+00:00','pead')"
+    )
+    con.commit()
+    con.close()
+
+    j = TradeJournal(db_path=path)  # opening runs the additive migration
+    cols = {r["name"] for r in j._conn.execute("PRAGMA table_info(ml_observations)")}
+    backfilled_null = j.export_observations()[0].get("excluded_reason") is None
+    wrote = j.set_excluded_reason("o1", "subfloor_entry_price")
+    val = j.export_observations()[0]["excluded_reason"]
+    cleared = j.set_excluded_reason("o1", None)
+    val_after = j.export_observations()[0]["excluded_reason"]
+    missing = j.set_excluded_reason("does-not-exist", "x")
+    ok = (
+        "excluded_reason" in cols
+        and backfilled_null
+        and wrote
+        and val == "subfloor_entry_price"
+        and cleared
+        and val_after is None
+        and missing is False
+    )
+    check("ml_obs_excluded_reason_column_and_setter", ok, f"cols_has={('excluded_reason' in cols)}")
+
+
 def test_reconcile_fill_partial_pending():
     j = _journal()
     j.record(_order("GS", "buy", 100), _fill(), run_date="d1")
@@ -918,6 +957,7 @@ if __name__ == "__main__":
     test_performance_report_json()
     test_format_report_summary()
     test_migration_adds_execution_columns()
+    test_ml_obs_excluded_reason_column_and_setter()
     test_reconcile_fill_partial_pending()
     test_reconcile_idempotent_skips_terminal()
     test_reconcile_unknown_never_overwrites()

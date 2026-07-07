@@ -19,10 +19,24 @@ Guarantees
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
+
+# ── training-set data sanity ─────────────────────────────────────────────────
+# A read-time boundary (mirrors the live guards' philosophy) that keeps phantom/
+# bad-data trades OUT of X/y. NON-destructive: excluded rows are simply skipped —
+# never deleted from the table, never relabeled. Thresholds are committed in
+# config.settings BEFORE any card is exported; the two side-aware bounds below are
+# mathematical identities, not tunables:
+#   * a cash long cannot lose more than 100% of notional  → return floor -1.0
+#   * a short cannot gain more than 100% (price floors at 0) → return ceil +1.0
+# A tiny epsilon keeps a genuine -100% wipeout (exactly -1.0) trainable.
+_LONG_RETURN_FLOOR = -1.0
+_SHORT_RETURN_CEIL = 1.0
+_RETURN_EPS = 1e-9
 
 # ── feature vocabularies (fixed → stable, deterministic columns) ──────────────
 COMMON_NUMERIC = ["size_usd", "vix", "yield_curve_spread", "growth", "macro_confidence"]
@@ -108,16 +122,103 @@ def _label_to_binary(label, drop_flat: bool):
     return None  # unknown/missing label → drop
 
 
-def build_matrix(observations: list[dict], strategy: str, drop_flat: bool = True) -> Dataset:
+@dataclass(frozen=True)
+class SanityPolicy:
+    """Committed data-sanity thresholds for the training set (from config)."""
+
+    min_entry_price: float  # reuse of live order_min_price_usd
+    max_abs_return: float  # ml_max_plausible_return_pct
+    quarantine_tickers: frozenset  # ml_quarantine_tickers
+    quarantine_obs_ids: frozenset  # ml_quarantine_obs_ids
+
+    @classmethod
+    def from_settings(cls, settings=None) -> "SanityPolicy":
+        if settings is None:
+            from config.settings import get_settings
+
+            settings = get_settings()
+        return cls(
+            min_entry_price=float(settings.order_min_price_usd),
+            max_abs_return=float(settings.ml_max_plausible_return_pct),
+            quarantine_tickers=_csv_set(settings.ml_quarantine_tickers),
+            quarantine_obs_ids=_csv_set(settings.ml_quarantine_obs_ids),
+        )
+
+
+def _csv_set(raw) -> frozenset:
+    """Parse a comma-separated config string → frozenset of non-empty tokens."""
+    if not raw:
+        return frozenset()
+    return frozenset(tok.strip() for tok in str(raw).split(",") if tok.strip())
+
+
+def _is_trainable(o: dict, policy: SanityPolicy) -> tuple[bool, str]:
+    """Pure predicate: may this CLOSED observation enter the trainable matrix?
+
+    Returns (True, "") when the row looks like a real outcome, else (False,
+    reason). Conservative by design — a row is kept unless it clearly matches a
+    phantom/bad-data signature, so legitimate large-but-plausible losses stay.
+    """
+    ticker, obs_id = o.get("ticker"), o.get("obs_id")
+    if ticker in policy.quarantine_tickers or obs_id in policy.quarantine_obs_ids:
+        return False, "quarantined"
+
+    ret = o.get("realized_return_pct")
+    if ret is None:
+        return False, "non_finite_return"
+    try:
+        r = float(ret)
+    except (TypeError, ValueError):
+        return False, "non_finite_return"
+    if not math.isfinite(r):
+        return False, "non_finite_return"
+
+    # Sub-$1 entry price = halted/delisted/stale signature (single-name only; a
+    # combined pair has no single entry_price, so this is None and skipped).
+    entry = o.get("entry_price")
+    if entry is not None:
+        try:
+            ep = float(entry)
+        except (TypeError, ValueError):
+            ep = None
+        if ep is not None and ep < policy.min_entry_price:
+            return False, "subfloor_entry_price"
+
+    # Side-aware mathematical impossibilities (single-name pead only; pairs
+    # returns are combined/market-neutral so directional bounds don't apply).
+    if o.get("strategy") == "pead":
+        side = str(o.get("side") or "").lower()
+        if side == "long" and r < _LONG_RETURN_FLOOR - _RETURN_EPS:
+            return False, "impossible_long_loss"
+        if side == "short" and r > _SHORT_RETURN_CEIL + _RETURN_EPS:
+            return False, "impossible_short_gain"
+
+    if abs(r) > policy.max_abs_return:
+        return False, "implausible_magnitude"
+
+    return True, ""
+
+
+def build_matrix(
+    observations: list[dict],
+    strategy: str,
+    drop_flat: bool = True,
+    policy: SanityPolicy | None = None,
+) -> Dataset:
     """
     Pure: build one strategy's Dataset from already-loaded observation dicts
     (each shaped like `TradeJournal.export_observations()` output). Only CLOSED
     rows of this strategy with a usable label are included; rows are sorted by
     decision time (`opened_at`) so downstream time-series splits are honest.
+
+    A data-sanity filter (`_is_trainable`, thresholds from `SanityPolicy`, default
+    resolved from config) drops phantom/bad-data rows so a poisoned trade can never
+    reach the model. The underlying table is never mutated — this is read-time only.
     """
     cols = feature_names(strategy)
     numeric = _NUMERIC[strategy]
     categorical = _CATEGORICAL[strategy]
+    policy = policy if policy is not None else SanityPolicy.from_settings()
 
     rows, ys, rets, t_open, t_close, ids = [], [], [], [], [], []
     for o in observations:
@@ -125,6 +226,9 @@ def build_matrix(observations: list[dict], strategy: str, drop_flat: bool = True
             continue
         y = _label_to_binary(o.get("label"), drop_flat)
         if y is None:
+            continue
+        trainable, _reason = _is_trainable(o, policy)
+        if not trainable:
             continue
         feats = o.get("features") or {}
         vec = [_num(feats.get(name)) for name in numeric]
@@ -164,16 +268,23 @@ def build_matrix(observations: list[dict], strategy: str, drop_flat: bool = True
 
 
 def load_datasets(
-    journal=None, drop_flat: bool = True, strategies=("pairs", "pead")
+    journal=None,
+    drop_flat: bool = True,
+    strategies=("pairs", "pead"),
+    policy: SanityPolicy | None = None,
 ) -> dict[str, Dataset]:
     """
     Build per-strategy Datasets from the trade journal's observations. Injects the
-    documented singleton by default; pass a TradeJournal for tests. Returns
-    {strategy: Dataset}; a strategy with no closed rows yields an empty Dataset.
+    documented singleton by default; pass a TradeJournal for tests. The data-sanity
+    policy defaults to the committed config thresholds. Returns {strategy: Dataset};
+    a strategy with no closed rows yields an empty Dataset.
     """
     if journal is None:
         from analytics.trade_journal import get_journal
 
         journal = get_journal()
+    policy = policy if policy is not None else SanityPolicy.from_settings()
     observations = journal.export_observations()
-    return {s: build_matrix(observations, s, drop_flat=drop_flat) for s in strategies}
+    return {
+        s: build_matrix(observations, s, drop_flat=drop_flat, policy=policy) for s in strategies
+    }

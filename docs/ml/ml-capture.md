@@ -59,3 +59,36 @@ rows = get_journal().export_observations()   # list[dict]; features parsed to a 
 
 Filter to `status == "closed"` for a trainable `(X=features, y=label/return)` set;
 `feature_schema_version` lets you migrate across schema changes.
+
+## Training-set data sanity (bad-data boundary)
+
+Reconciled fills carry no plausibility check, so a phantom/bad-data trade that
+actually filled and closed (halted/delisted or stale sub-$1 names — the
+ZGN/AVAV/BB incident) would otherwise become a legitimate-looking training row.
+`ml.dataset.build_matrix` applies a **read-time** filter
+(`ml.dataset._is_trainable(obs, SanityPolicy)`) so such rows never enter `X/y`.
+It is **non-destructive**: the `ml_observations` table is never mutated or
+relabeled; rows are simply skipped. Excluded signatures (conservative — a row is
+kept unless it clearly matches a bad-data pattern):
+
+| reason | rule | threshold |
+|--------|------|-----------|
+| `non_finite_return` | `realized_return_pct` None/NaN/inf | — |
+| `subfloor_entry_price` | single-name `entry_price < order_min_price_usd` | reuse of the live floor (1.0) |
+| `impossible_long_loss` | pead **long** return `< -100%` | math identity |
+| `impossible_short_gain` | pead **short** return `> +100%` | math identity |
+| `implausible_magnitude` | `|return| > ml_max_plausible_return_pct` | 10.0 (1000%) |
+| `quarantined` | `ticker`/`obs_id` in `ml_quarantine_*` | empty (opt-in) |
+
+Thresholds live in `config/settings.py`, committed before any card is exported
+and not tuned to results. Legitimate large-but-plausible losses are retained (a
+-100% wipeout, a -60% long, a -150% short). Pairs are covered by the
+side-agnostic rules only (combined/market-neutral returns, no single entry price).
+
+Audit before training with the read-only reporter (a `--write` flag records
+`ml_observations.excluded_reason` for provenance; it still never deletes a row):
+
+```bash
+python scripts/audit_ml_observations.py           # per-strategy exclusions by reason
+python scripts/audit_ml_observations.py --write    # also stamp excluded_reason
+```
