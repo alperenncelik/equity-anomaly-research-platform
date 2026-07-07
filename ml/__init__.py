@@ -21,13 +21,14 @@ scikit-learn / joblib live in requirements-dev.txt only.
 
 from __future__ import annotations
 
-from .dataset import Dataset, load_datasets
+from .dataset import Dataset, SanityPolicy, load_datasets
 from .scorer import MetaScorer, get_scorers
 from .shadow import shadow_report
 from .walk_forward import walk_forward_splits
 
 __all__ = [
     "Dataset",
+    "SanityPolicy",
     "load_datasets",
     "walk_forward_splits",
     "MetaScorer",
