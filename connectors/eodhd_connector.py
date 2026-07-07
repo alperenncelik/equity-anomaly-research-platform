@@ -39,6 +39,22 @@ def _safe_float(value) -> float | None:
         return None
 
 
+def _clean_iso_date(value) -> str | None:
+    """Return a valid ISO date string (YYYY-MM-DD) or None.
+
+    EODHD sometimes emits an empty string or a '0000-00-00' placeholder for an
+    unknown filing date; those are treated as MISSING (None), never fabricated
+    into a real date. Only the date portion is kept."""
+    if not value:
+        return None
+    s = str(value)[:10]
+    try:
+        date.fromisoformat(s)
+    except ValueError:
+        return None
+    return s
+
+
 def _parse_split_ratio(value) -> float | None:
     """EODHD encodes a split as 'new/old' (e.g. '4.000000/1.000000' = 4:1
     forward). Return new/old as a float, or None if unparseable/degenerate."""
@@ -226,6 +242,89 @@ class EODHDClient:
             "pe_ratio": _safe_float(highlights.get("PERatio")),
             "sector": str(sector) if sector else None,
         }
+
+    def get_fundamentals_history(self, ticker: str) -> list[dict]:
+        """HISTORICAL quarterly fundamentals for a SINGLE symbol (OFFLINE-only —
+        for the PIT fundamentals panel; the live path uses get_fundamentals()).
+
+        Pulls /fundamentals/{ticker}.US and joins the quarterly Income_Statement
+        and Balance_Sheet by fiscal period-end, returning one native-float row per
+        quarter (ascending by period_end_date):
+
+            {period_end_date, filing_date, filing_date_missing,
+             total_revenue, cost_of_revenue, gross_profit, total_assets,
+             shares_outstanding}
+
+        `filing_date` is the POINT-IN-TIME anchor (the date the quarter was first
+        knowable), preferred from the income statement and falling back to the
+        balance sheet. When EODHD omits it (or gives a '0000-00-00' placeholder),
+        `filing_date` is None and `filing_date_missing` is True — this method
+        NEVER fabricates it; the panel layer applies a LABELLED period_end+lag
+        proxy instead. Each line item is a native float or None (never invented).
+
+        Graceful-degrade to [] on HTTP error, non-JSON, or when the quarterly
+        Financials sections are absent (e.g. the endpoint is not in the plan).
+        """
+        if not self.api_key:
+            log.warning("[eodhd] EODHD_API_KEY not set — returning no fundamentals history")
+            return []
+
+        sym = ticker if "." in ticker else f"{ticker}.US"
+        url = f"{self.base_url}/fundamentals/{sym}?api_token={self.api_key}&fmt=json"
+        try:
+            resp = self._session.get(url, timeout=self.timeout)
+            resp.raise_for_status()
+            payload = resp.json() or {}
+        except requests.exceptions.HTTPError as e:
+            status = getattr(e.response, "status_code", "?")
+            body = e.response.text[:200] if e.response is not None else ""
+            log.error("[eodhd] fundamentals-history HTTP %s for %s: %s", status, sym, body)
+            return []
+        except requests.exceptions.RequestException as e:
+            log.error("[eodhd] fundamentals-history request failed for %s: %s", sym, e)
+            return []
+        except ValueError as e:
+            log.error("[eodhd] fundamentals-history non-JSON for %s: %s", sym, e)
+            return []
+
+        financials = payload.get("Financials") or {}
+        inc_q = (financials.get("Income_Statement") or {}).get("quarterly") or {}
+        bal_q = (financials.get("Balance_Sheet") or {}).get("quarterly") or {}
+        if not inc_q and not bal_q:
+            log.info("[eodhd] %s: no quarterly Financials sections (plan/coverage)", sym)
+            return []
+
+        out: list[dict] = []
+        for key in sorted(set(inc_q) | set(bal_q)):
+            inc = inc_q.get(key) or {}
+            bal = bal_q.get(key) or {}
+            period_end = _clean_iso_date(inc.get("date") or bal.get("date") or key)
+            if period_end is None:
+                log.debug("[eodhd] %s: skipping quarter with invalid period end %r", sym, key)
+                continue
+            filing_date = _clean_iso_date(inc.get("filing_date") or bal.get("filing_date"))
+            out.append(
+                {
+                    "period_end_date": period_end,
+                    "filing_date": filing_date,
+                    "filing_date_missing": filing_date is None,
+                    "total_revenue": _safe_float(inc.get("totalRevenue")),
+                    "cost_of_revenue": _safe_float(inc.get("costOfRevenue")),
+                    "gross_profit": _safe_float(inc.get("grossProfit")),
+                    "total_assets": _safe_float(bal.get("totalAssets")),
+                    "shares_outstanding": _safe_float(bal.get("commonStockSharesOutstanding")),
+                }
+            )
+
+        out.sort(key=lambda r: r["period_end_date"])
+        n_proxy = sum(1 for r in out if r["filing_date_missing"])
+        log.info(
+            "[eodhd] %s: %d quarterly fundamentals rows (%d missing filing_date)",
+            sym,
+            len(out),
+            n_proxy,
+        )
+        return out
 
 
 class EODHDPriceProvider:
