@@ -244,6 +244,17 @@ class Settings(BaseSettings):
     # book is scaled DOLLAR-NEUTRAL within this cap (sum longs = sum shorts).
     statarb_gross_leverage: float = 1.0
 
+    # ── PIT fundamentals panel (OFFLINE, dev-only — fundpanel/; never imported by
+    #    the scheduler or the live pipeline) ───────────────────────────────────
+    # Labelled-proxy reporting lag. EODHD's quarterly statements usually carry a
+    # `filing_date` (the date a quarter was first knowable); when one is ABSENT we
+    # do NOT fabricate it — instead the row is treated as knowable at
+    # period_end + this many CALENDAR days and FLAGGED as a proxy, so a downstream
+    # as-of query never uses a quarter before it could plausibly have been filed.
+    # 90 days ~ one fiscal quarter (conservative vs the 40-45d 10-Q deadline), so
+    # the proxy leans against look-ahead. See docs/research/pit-universe.md style.
+    fundamentals_reporting_lag_days: int = 90
+
     # ── ai feature flags (providers stay inert without a real backend) ────────
     feature_sentiment_enabled: bool = False
     feature_options_enabled: bool = False
