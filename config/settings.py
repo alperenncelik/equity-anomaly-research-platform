@@ -185,6 +185,26 @@ class Settings(BaseSettings):
     # compose change. The OFFLINE trainer writes cards here; the live numpy scorer
     # reads them (no scikit-learn at runtime).
     ml_model_card_dir: str = ""
+    # ── training-set data sanity (OFFLINE only — ml/dataset.py:_is_trainable) ──
+    # A read-time boundary that keeps phantom/bad-data trades (the halted/delisted
+    # or stale sub-$1 names behind the live incident) OUT of the trainable matrix.
+    # Non-destructive: rows are excluded from X/y, never deleted or relabeled.
+    # These thresholds are committed BEFORE any model card is exported and are not
+    # tuned to results. See docs/ml/ml-capture.md.
+    #
+    # Outer absolute-return sanity cap: |realized_return_pct| beyond this is
+    # corrupt data, not a real outcome. An equity round-trip over our holding
+    # windows (PEAD <= pead_max_hold_days, pairs mean-reversion) cannot legitimately
+    # return +/-1000%; this is a loose garbage-catcher, NOT a performance knob. The
+    # side-aware mathematical bounds (long >= -100%, short <= +100%) live as
+    # documented constants in ml/dataset.py. The sub-$1 entry-price signature reuses
+    # the live order_min_price_usd (single source of truth) rather than a new value.
+    ml_max_plausible_return_pct: float = 10.0  # 1000%
+    # Explicit, human-reviewed quarantine (comma-separated; empty by default so we
+    # never blanket-exclude a real ticker). Add specific obs_ids after reviewing the
+    # scripts/audit_ml_observations.py report; tickers only for names known bad.
+    ml_quarantine_tickers: str = ""
+    ml_quarantine_obs_ids: str = ""
 
     # ── broker ────────────────────────────────────────────────────────────────
     broker: str = "alpaca"
