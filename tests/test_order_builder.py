@@ -5,7 +5,8 @@ test_order_builder.py — anti-stacking guard, network-free with a fake broker.
 import sys
 from types import SimpleNamespace
 
-from connectors.order_builder import drop_held_orders
+import connectors.order_builder as order_builder
+from connectors.order_builder import drop_held_orders, signals_to_orders
 
 results: list[tuple[str, bool]] = []
 
@@ -66,11 +67,46 @@ def test_fails_open_on_broker_error():
     check("fails_open_on_broker_error", len(kept) == 2, f"kept={len(kept)}")
 
 
+# ── Data-sanity price floor (signals_to_orders) ─────────────────────────────────
+def _signal(ticker, side="short", size_usd=5000.0):
+    return {"ticker": ticker, "side": side, "strategy": "pead", "size_usd": size_usd}
+
+
+def _with_price(price):
+    """Stub order_builder.get_last_price for one call; returns the restore fn."""
+    orig = order_builder.get_last_price
+    order_builder.get_last_price = lambda t: price
+    return orig
+
+
+def test_bad_data_low_price_produces_no_order():
+    # A stale/corrupt sub-$1 print (phantom -100% name) must NOT become an order.
+    orig = _with_price(0.03)
+    try:
+        orders = signals_to_orders([_signal("BB")])
+    finally:
+        order_builder.get_last_price = orig
+    check("bad_data_low_price_produces_no_order", orders == [], f"orders={orders}")
+
+
+def test_plausible_price_produces_order():
+    # Same signal at a normal price still sizes an order (floor doesn't over-reach).
+    orig = _with_price(10.0)
+    try:
+        orders = signals_to_orders([_signal("BB")])
+    finally:
+        order_builder.get_last_price = orig
+    ok = len(orders) == 1 and orders[0]["side"] == "sell" and orders[0]["qty"] == 500
+    check("plausible_price_produces_order", ok, f"orders={orders}")
+
+
 if __name__ == "__main__":
     test_skips_already_held_ticker()
     test_skips_whole_pair_if_either_leg_held()
     test_no_holdings_keeps_all()
     test_fails_open_on_broker_error()
+    test_bad_data_low_price_produces_no_order()
+    test_plausible_price_produces_order()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)

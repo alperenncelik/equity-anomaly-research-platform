@@ -14,6 +14,7 @@ import logging
 import math
 from typing import TYPE_CHECKING
 
+from config.settings import get_settings
 from connectors.alpaca_connector import get_last_price
 
 if TYPE_CHECKING:
@@ -29,14 +30,26 @@ def signals_to_orders(signals: list["PortfolioSignal"]) -> list["Order"]:
     - long  → buy
     - short → sell  (Alpaca handles short-selling on marginable accounts)
     - qty   = floor(size_usd / last_price)
-    - skips any signal where price lookup fails or qty rounds to 0
+    - skips any signal where price lookup fails, price is implausibly low, or
+      qty rounds to 0
     """
     orders: list["Order"] = []
+    min_price = get_settings().order_min_price_usd
 
     for sig in signals:
         price = get_last_price(sig["ticker"])
         if price is None or price <= 0:
             log.warning("[order_builder] No price for %s — skipping", sig["ticker"])
+            continue
+        # Data sanity: a stale/corrupt sub-$min print (halted/delisted name showing
+        # an apparent ~-100% collapse) must not be sized into a phantom order.
+        if price < min_price:
+            log.warning(
+                "[order_builder] %s last price $%.4f < $%.2f floor — skipping (bad/stale data)",
+                sig["ticker"],
+                price,
+                min_price,
+            )
             continue
 
         qty = math.floor(sig["size_usd"] / price)
