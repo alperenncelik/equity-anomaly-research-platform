@@ -30,6 +30,7 @@ from datetime import date
 from typing import Optional
 
 from config.settings import get_settings
+from risk.close_guard import CloseGuard, NullCloseGuard
 from risk.pairs_rules import pairs_exit_reason
 from strategies.pairs_trading import (
     COINT_P_THRESHOLD,
@@ -59,11 +60,30 @@ def _position_meta(p) -> tuple[Optional[str], float, bool]:
 
 
 def _close(
-    broker, journal, position, strategy_tag: str, today: str, reason: str, alerts: list[str]
-) -> None:
-    """Close one leg at market, cancel-safe, and record the close in the journal."""
+    broker,
+    journal,
+    position,
+    strategy_tag: str,
+    today: str,
+    reason: str,
+    alerts: list[str],
+    guard: CloseGuard,
+) -> bool:
+    """Close one leg at market, cancel-safe, and record the close in the journal.
+
+    Returns True if the close was submitted, False if the CloseGuard suppressed
+    it (a resubmit already resting, or the circuit-breaker tripped)."""
     symbol, qty, is_long = _position_meta(position)
+    allowed, why = guard.allow_close(broker, symbol)
+    if not allowed:
+        log.info("[exits] close of %s suppressed — %s", symbol, why)
+        return False
     broker.close_position(symbol)
+    if guard.record_close(symbol):  # just tripped the breaker → alert once
+        alerts.append(
+            f"🚫 Circuit-breaker: {symbol} close did not clear after "
+            f"{guard.max_attempts} attempts — no further auto-close this session."
+        )
     close_side = "sell" if is_long else "buy"  # opposite of the open
     order = {
         "ticker": symbol,
@@ -84,18 +104,31 @@ def _close(
         log.warning("[exits] could not journal close of %s: %s", symbol, e)
     alerts.append(f"🔚 Closed {symbol} — {reason}")
     log.info("[exits] closed %s [%s] — %s", symbol, strategy_tag, reason)
+    return True
 
 
 def manage_exits(
-    broker, market_data=None, journal=None, *, settings=None, today: str | None = None
+    broker,
+    market_data=None,
+    journal=None,
+    *,
+    settings=None,
+    today: str | None = None,
+    close_guard: CloseGuard | None = None,
 ) -> dict:
     """
     Inspect open broker positions and apply mean-reversion (pairs) and
     holding-period (PEAD) exits. Returns a JSON-safe report:
         {"closed_pairs": [...], "closed_pead": [...], "alerts": [...]}
     Never raises.
+
+    close_guard: shared idempotency/circuit-breaker for the live close path. The
+    scheduler injects the process singleton so this and the stop-loss monitor
+    share one attempt budget; when omitted, an allow-all NullCloseGuard is used
+    (identical to the pre-fix behavior — safe for one-shot/test callers).
     """
     report = {"closed_pairs": [], "closed_pead": [], "alerts": []}
+    guard = close_guard if close_guard is not None else NullCloseGuard()
     try:
         settings = settings or get_settings()
         if market_data is None:
@@ -110,7 +143,10 @@ def manage_exits(
 
         positions = broker.get_positions()
         if not positions:
+            guard.note_positions(set())
             return report
+        # Forget close-attempt state for any name that has cleared since last cycle.
+        guard.note_positions({_position_meta(p)[0] for p in positions})
 
         # Map held symbols → most-recent strategy_tag, and PEAD entry dates, from
         # the journal (source of truth for which strategy a name belongs to).
@@ -139,8 +175,8 @@ def manage_exits(
             elif strat == "pead":
                 pead_held[symbol] = p
 
-        _manage_pairs(broker, market_data, journal, settings, today, pair_legs, report)
-        _manage_pead(broker, journal, settings, today, pead_held, pead_open_date, report)
+        _manage_pairs(broker, market_data, journal, settings, today, pair_legs, report, guard)
+        _manage_pead(broker, journal, settings, today, pead_held, pead_open_date, report, guard)
 
         if report["closed_pairs"] or report["closed_pead"]:
             try:
@@ -152,7 +188,7 @@ def manage_exits(
     return report
 
 
-def _manage_pairs(broker, market_data, journal, settings, today, pair_legs, report) -> None:
+def _manage_pairs(broker, market_data, journal, settings, today, pair_legs, report, guard) -> None:
     for pid, legs in pair_legs.items():
         try:
             leg_a, leg_b = pid.split("-", 1)
@@ -197,7 +233,8 @@ def _manage_pairs(broker, market_data, journal, settings, today, pair_legs, repo
                 "cointegration_break": f"pair {pid} cointegration broke "
                 f"(p={float(coint_p):.3f} > {COINT_P_THRESHOLD})",
             }.get(reason, f"pair {pid} exit ({reason})")
-            for symbol, position in legs.items():
+            # Evaluate every leg (no short-circuit) so both close when allowed.
+            closed = [
                 _close(
                     broker,
                     journal,
@@ -206,11 +243,17 @@ def _manage_pairs(broker, market_data, journal, settings, today, pair_legs, repo
                     today,
                     detail,
                     report["alerts"],
+                    guard,
                 )
-            report["closed_pairs"].append(pid)
+                for symbol, position in legs.items()
+            ]
+            if any(closed):
+                report["closed_pairs"].append(pid)
 
 
-def _manage_pead(broker, journal, settings, today, pead_held, pead_open_date, report) -> None:
+def _manage_pead(
+    broker, journal, settings, today, pead_held, pead_open_date, report, guard
+) -> None:
     import numpy as np
 
     for symbol, position in pead_held.items():
@@ -225,7 +268,7 @@ def _manage_pead(broker, journal, settings, today, pead_held, pead_open_date, re
             continue
 
         if age >= settings.pead_max_hold_days:
-            _close(
+            if _close(
                 broker,
                 journal,
                 position,
@@ -233,5 +276,6 @@ def _manage_pead(broker, journal, settings, today, pead_held, pead_open_date, re
                 today,
                 f"PEAD held {age} trading days (≥ {settings.pead_max_hold_days})",
                 report["alerts"],
-            )
-            report["closed_pead"].append(symbol)
+                guard,
+            ):
+                report["closed_pead"].append(symbol)

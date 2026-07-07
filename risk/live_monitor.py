@@ -15,9 +15,11 @@ in the alert message — it never triggers the action.
 from __future__ import annotations
 
 import logging
+import math
 
 from connectors.brokers import get_broker
 from control.channel import get_control_channel
+from risk.close_guard import get_close_guard, reset_close_guard
 from risk.config import get_risk_limits
 
 log = logging.getLogger(__name__)
@@ -27,6 +29,21 @@ log = logging.getLogger(__name__)
 
 # Session-start equity, set on first call of the day
 _session_start_equity: float | None = None
+
+# Symbols we have already flagged as bad-data this session (alert once, not every
+# 60s cycle). Cleared by reset_session() at the open.
+_bad_data_alerted: set[str] = set()
+
+
+def _plausible_unrealized_pct(value, limits) -> bool:
+    """True when a position's unrealised P&L fraction looks like real market data.
+
+    A non-finite value, or a loss worse than -live_max_plausible_loss_pct (a cash
+    long cannot lose > 100%; a feed showing ~-100% is a phantom/stale price on a
+    halted or delisted name), is corrupt data — we must NOT auto-close on it."""
+    if value is None or not math.isfinite(value):
+        return False
+    return value > -limits.live_max_plausible_loss_pct
 
 
 async def run_live_risk_check() -> None:
@@ -50,10 +67,17 @@ async def run_live_risk_check() -> None:
 
     # ── Per-position stop-loss check ──────────────────────────────────────────
     positions = broker.get_positions()
+    # Reset the close-attempt budget for any name that has cleared since last cycle.
+    get_close_guard().note_positions({getattr(p, "symbol", None) for p in positions})
     for p in positions:
         try:
             unrealized_pct = float(p.unrealized_plpc)  # Alpaca gives this as a fraction
-        except (AttributeError, ValueError):
+        except (AttributeError, ValueError, TypeError):
+            continue
+
+        # ── Data-sanity gate: never act on an implausible/corrupt datum ───────
+        if not _plausible_unrealized_pct(unrealized_pct, limits):
+            await _flag_bad_data(getattr(p, "symbol", "?"), unrealized_pct)
             continue
 
         if unrealized_pct <= -limits.single_position_stop:
@@ -86,12 +110,24 @@ async def _handle_portfolio_breach(drawdown: float, equity: float) -> None:
 
 
 async def _handle_position_stop(position, unrealized_pct: float) -> None:
-    """Single-position stop-loss hit — close that position and alert."""
+    """Single-position stop-loss hit — close that position and alert.
+
+    Guarded by the shared CloseGuard: a name whose close is already resting, or
+    whose close has failed to clear ``live_close_max_attempts`` times, is NOT
+    re-sent — that unbounded resubmission is what caused the runaway."""
     broker = get_broker()
+    guard = get_close_guard()
     symbol = position.symbol
+
+    allowed, reason = guard.allow_close(broker, symbol)
+    if not allowed:
+        log.info("[live_risk] stop on %s suppressed — %s", symbol, reason)
+        return
+
     try:
         broker.close_position(symbol)
         broker.cancel_all_orders()  # cancel any resting orders on the name
+        just_tripped = guard.record_close(symbol)
         msg = (
             f"🛑 **STOP-LOSS** {symbol}\n"
             f"Unrealised {unrealized_pct:.2%} ≤ -{get_risk_limits().single_position_stop:.0%}\n"
@@ -99,6 +135,13 @@ async def _handle_position_stop(position, unrealized_pct: float) -> None:
         )
         log.warning("[live_risk] %s", msg.replace("\n", " "))
         await get_control_channel().notify(msg)
+        if just_tripped:
+            await get_control_channel().notify(
+                f"🚫 **CIRCUIT-BREAKER** {symbol}\n"
+                f"{guard.max_attempts} consecutive closes did not clear the position "
+                f"(likely a rejected/un-fillable flatten). No further auto-close this "
+                f"session — manual review needed."
+            )
     except Exception as e:
         log.error("[live_risk] Failed to close %s on stop: %s", symbol, e)
         await get_control_channel().notify(
@@ -106,8 +149,26 @@ async def _handle_position_stop(position, unrealized_pct: float) -> None:
         )
 
 
+async def _flag_bad_data(symbol: str, unrealized_pct: float) -> None:
+    """A position reported an implausible unrealised P&L (corrupt/stale feed).
+    Leave it OPEN and alert the operator ONCE per session for manual review —
+    auto-closing on bad data is exactly what caused the runaway."""
+    if symbol in _bad_data_alerted:
+        return
+    _bad_data_alerted.add(symbol)
+    msg = (
+        f"⚠️ **BAD DATA** {symbol}\n"
+        f"Unrealised P&L reported as {unrealized_pct:.2%} — implausible; treating as a "
+        f"stale/phantom price. Position left OPEN, no auto-close. Manual review needed."
+    )
+    log.error("[live_risk] %s", msg.replace("\n", " "))
+    await get_control_channel().notify(msg)
+
+
 def reset_session() -> None:
     """Call at market open to reset the session-start equity baseline."""
     global _session_start_equity
     _session_start_equity = None
+    _bad_data_alerted.clear()
+    reset_close_guard()
     log.info("[live_risk] Session baseline reset")

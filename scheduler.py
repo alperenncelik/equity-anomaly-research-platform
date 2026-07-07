@@ -276,10 +276,13 @@ async def job_closing():
 async def _run_position_exits() -> None:
     try:
         from analytics.trade_journal import get_journal
+        from risk.close_guard import get_close_guard
         from risk.position_manager import manage_exits
 
         broker = get_broker()
-        report = manage_exits(broker)  # market_data + journal default to singletons
+        # Share the live monitor's close-attempt budget so a name being hammered
+        # by both the stop-loss and the exit path can't dodge the circuit-breaker.
+        report = manage_exits(broker, close_guard=get_close_guard())
         for alert in report.get("alerts", []):
             await get_control_channel().notify(alert)
         # ML capture: label any observation whose position just closed (no-op

@@ -32,6 +32,11 @@ class AlpacaBroker:
     def cancel_all_orders(self) -> int:
         return _ac.cancel_all_orders()
 
+    def get_open_orders(self) -> list:
+        # Resting orders (native alpaca-py Order objects, each exposing .symbol).
+        # Consulted by risk.close_guard to avoid stacking duplicate flattens.
+        return _ac.get_open_orders()
+
     def close_position(self, symbol: str) -> None:
         return _ac.close_position(symbol)
 

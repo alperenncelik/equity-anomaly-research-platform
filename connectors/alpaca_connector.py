@@ -225,6 +225,18 @@ def cancel_all_orders() -> int:
         return 0
 
 
+def get_open_orders() -> list:
+    """Return currently-open (resting) orders. Used by the live close path to
+    avoid stacking a second flatten on one already working. Never raises — an
+    empty list on failure keeps the guard fail-open (it treats 'unknown' as
+    'nothing resting')."""
+    try:
+        return _trading().get_orders(filter=GetOrdersRequest(status=QueryOrderStatus.OPEN))
+    except Exception as e:
+        log.warning("[alpaca] get_open_orders failed: %s", e)
+        return []
+
+
 def liquidate_all_positions() -> int:
     """Close every open position at market. Returns count closed."""
     try:
