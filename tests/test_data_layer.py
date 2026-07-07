@@ -280,6 +280,105 @@ def test_eodhd_fundamentals_sector():
     check("eodhd_fundamentals_sector", ok, f"fundamentals={f}")
 
 
+def test_eodhd_fundamentals_history_normalizes_and_joins():
+    """get_fundamentals_history joins quarterly income + balance by period end,
+    maps EODHD camelCase to native floats, ascending by period end, and marks a
+    missing/placeholder filing_date as a proxy candidate (never fabricated)."""
+    from connectors.eodhd_connector import EODHDClient
+
+    payload = {
+        "Financials": {
+            "Income_Statement": {
+                "quarterly": {
+                    "2023-06-30": {
+                        "date": "2023-06-30",
+                        "filing_date": "2023-08-04",
+                        "totalRevenue": "1000",
+                        "costOfRevenue": "600",
+                        "grossProfit": "400",
+                    },
+                    "2023-03-31": {
+                        "date": "2023-03-31",
+                        "filing_date": "0000-00-00",  # placeholder → missing
+                        "totalRevenue": "900",
+                        "costOfRevenue": "550",
+                        "grossProfit": None,
+                    },
+                }
+            },
+            "Balance_Sheet": {
+                "quarterly": {
+                    "2023-06-30": {
+                        "date": "2023-06-30",
+                        "filing_date": "2023-08-04",
+                        "totalAssets": "5000",
+                        "commonStockSharesOutstanding": "2000",
+                    },
+                    "2023-03-31": {
+                        "date": "2023-03-31",
+                        "totalAssets": "4800",
+                        "commonStockSharesOutstanding": "1990",
+                    },
+                }
+            },
+        }
+    }
+
+    class FakeResp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return payload
+
+    class FakeSession:
+        def get(self, url, timeout=None):
+            return FakeResp()
+
+    rows = EODHDClient(api_key="x", session=FakeSession()).get_fundamentals_history("ZZZ")
+    ok = [r["period_end_date"] for r in rows] == ["2023-03-31", "2023-06-30"]  # ascending
+    q2 = rows[1]
+    ok &= q2["filing_date"] == "2023-08-04" and q2["filing_date_missing"] is False
+    ok &= q2["total_revenue"] == 1000.0 and q2["cost_of_revenue"] == 600.0
+    ok &= q2["gross_profit"] == 400.0 and q2["total_assets"] == 5000.0
+    ok &= q2["shares_outstanding"] == 2000.0
+    q1 = rows[0]  # placeholder filing_date → missing, gross_profit absent → None
+    ok &= q1["filing_date"] is None and q1["filing_date_missing"] is True
+    ok &= q1["gross_profit"] is None and type(q1["total_revenue"]) is float
+    check("eodhd_fundamentals_history_normalizes_and_joins", ok, f"rows={rows}")
+
+
+def test_eodhd_fundamentals_history_missing_sections_returns_empty():
+    """No quarterly Financials sections (endpoint not in plan) → [] (no fabrication)."""
+    from connectors.eodhd_connector import EODHDClient
+
+    class FakeResp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"General": {"Sector": "Tech"}}  # no Financials block
+
+    class FakeSession:
+        def get(self, url, timeout=None):
+            return FakeResp()
+
+    rows = EODHDClient(api_key="x", session=FakeSession()).get_fundamentals_history("ZZZ")
+    check("eodhd_fundamentals_history_missing_sections_returns_empty", rows == [], f"rows={rows}")
+
+
+def test_eodhd_fundamentals_history_http_error_returns_empty():
+    """HTTP error degrades to [] (logged, never raised)."""
+    from connectors.eodhd_connector import EODHDClient
+
+    class FakeSession:
+        def get(self, url, timeout=None):
+            raise requests.exceptions.ConnectionError("boom")
+
+    rows = EODHDClient(api_key="x", session=FakeSession()).get_fundamentals_history("ZZZ")
+    check("eodhd_fundamentals_history_http_error_returns_empty", rows == [], f"rows={rows}")
+
+
 # ── 10. Polygon transient-failure retry with backoff (network-free) ──────────
 
 
@@ -392,6 +491,9 @@ def test_polygon_http_error_not_retried():
 if __name__ == "__main__":
     test_ttl()
     test_eodhd_fundamentals_sector()
+    test_eodhd_fundamentals_history_normalizes_and_joins()
+    test_eodhd_fundamentals_history_missing_sections_returns_empty()
+    test_eodhd_fundamentals_history_http_error_returns_empty()
     test_polygon_retry_recovers_after_transient_timeouts()
     test_polygon_retry_exhausts_then_raises()
     test_polygon_http_error_not_retried()
