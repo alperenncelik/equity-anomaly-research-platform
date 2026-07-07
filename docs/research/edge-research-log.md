@@ -1231,3 +1231,53 @@ STOP -- no sweeps, no re-runs, no bar-moving.
 
 > **Registration:** `qualfactor/params.py`, `results/test_ledger.json` (family test #12, N=12) |
 > **Reproduce (result, once run):** `python scripts/run_qualfactor.py --json results/qualfactor_gp_result.json`
+
+### Q1 RESULT (2026-07-07) -> **NO-GO** (5/5 headline bars PASS, DSR fails)
+
+Single pre-registered run, exactly as frozen. Universe: PIT tier1+2 = 3342 names (3153 with
+usable quarterly fundamentals after hygiene); 21 OOS walk-forward windows, 2646 stitched OOS
+days; total-return pricing. `results/qualfactor_gp_result.json`.
+
+**Stitched OOS verdict vs the frozen bars:**
+
+| bar | actual | threshold | pass |
+|---|---|---|---|
+| net Sharpe | **0.46** | > 0.3 | PASS |
+| profit factor | **1.08** | > 1.05 | PASS |
+| % positive windows | **81.0%** | > 60 | PASS |
+| max drawdown (net) | **11.6%** | <= 15% | PASS |
+| \|aligned beta vs SPY\| | **0.04** | < 0.15 | PASS |
+| **DSR (N=12)** | **0.028** | >= 0.95 | **FAIL** |
+
+**Verdict: NO-GO.** This is the FIRST book in the program to clear all five headline bars, and
+it does so honestly: the aligned PIT beta is -0.04 and is small with MIXED sign across folds
+(+0.04 .. -0.24), i.e. a genuinely market-neutral book -- NOT the constant-negative short-beta
+leak that sank sections 8 and 13. It is also all-weather on the legs the window spans: SPY-below
+-200dMA net Sharpe **+1.23** (n=458), q4_2018 **+5.11**, bear_2022 **+0.97** (crash_2020 -2.55 is
+LOW-N, n=24, never a sole basis). 2000 and 2008 are OUT OF the pituniverse range (membership
+starts 2015-06-30) and are reported as unavailable, never fabricated.
+
+**Why it still fails: the Deflated Sharpe Ratio.** DSR = **0.028** << 0.95. The per-observation
+Sharpe is only 0.029 (0.46 annual), and the daily return distribution is heavily NON-normal --
+skew **-1.40**, kurtosis **19.97** (crash-prone left tail). Against the N=12 expected-maximum
+-Sharpe benchmark (this is the 12th pre-registered family), the probability the true Sharpe
+exceeds the selection-bias hurdle is 3%. A modest, fat-tailed, negatively-skewed edge as the 12th
+trial is exactly what the anti-p-hacking rule is designed to reject -- so it does.
+
+**Pre-declared stress / diagnostics (reported, never selected on):**
+- Borrow 300 bps stress: net Sharpe **0.20** (drops below the 0.3 bar under a heavier borrow).
+- Slippage 10 bps stress: net Sharpe **0.41** (survives the cost bar).
+- Real-filing-date-only (exclude the 90d proxy rows): **0.47** -- the proxy is not inflating the
+  headline (0.46).
+- No-sector-neutral: **0.43** -- sector-neutrality is not the driver.
+
+**Stopping rule honored.** One bar (DSR) fails, so the pre-declared tables above are reported and
+the verdict STANDS. No sweeps, no new windows, no re-runs, no bar-moving. Program state: **12
+completed family tests, still zero all-weather DSR-clearing survivors** -- though Q1 is the
+closest yet on the headline bars, and its clean market-neutrality + all-weather profile make it
+the most interesting near-miss. The binding constraint is the deflated-Sharpe distribution
+penalty, not a market-beta leak.
+
+> **Source:** `results/qualfactor_gp_result.json` | **Registration:** `qualfactor/params.py`,
+> `results/test_ledger.json` (family test #12, N=12) |
+> **Reproduce:** `python scripts/run_qualfactor.py --json results/qualfactor_gp_result.json`
