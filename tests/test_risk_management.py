@@ -566,6 +566,48 @@ def test_gp_exempt_from_correlation_but_pead_not():
     )
 
 
+def test_gp_exempt_from_drawdown_gate_but_pead_not():
+    # A book whose long leg crashes while its short leg rallies -> big peak-to-trough
+    # book drawdown (> 25%). The PRE-TRADE DD gate must EXEMPT it as a gp factor book
+    # but still REJECT it as a pead book; the DD is still computed/reported for gp.
+    class DDPrices:
+        def get_closes(self, ticker, lookback_days=60):
+            n = 80
+            arr = np.linspace(1.0, 0.6, n) if ticker == "LQ" else np.linspace(1.0, 1.4, n)
+            return list(100.0 * arr)
+
+        def get_fundamentals(self, ticker):
+            return {}  # sector Unknown -> excluded from the sector check
+
+    limits = replace(
+        LIMITS,
+        max_drawdown_limit=0.25,
+        returns_lookback=80,
+        returns_min_obs=30,
+        single_position_limit=1.0,
+        net_exposure_limit=1.0,
+        sector_net_exposure_limit=1.0,
+        var_limit_pct=1.0,
+        correlation_enabled=False,  # isolate the DD gate
+    )
+    names = [
+        {"ticker": "LQ", "side": "long", "size_usd": 50_000.0, "weight": 0.5},
+        {"ticker": "SQ", "side": "short", "size_usd": 50_000.0, "weight": 0.5},
+    ]
+    gp_book = [dict(s, strategy="gp") for s in names]
+    pead_book = [dict(s, strategy="pead") for s in names]
+
+    r_gp = evaluate_risk(gp_book, CAP, RISK_ON, price_provider=DDPrices(), limits=limits)
+    r_pead = evaluate_risk(pead_book, CAP, RISK_ON, price_provider=DDPrices(), limits=limits)
+    ok = not has(r_gp["violations"], "drawdown") and has(r_pead["violations"], "drawdown")
+    ok &= r_gp["max_drawdown"] > 0.25  # still COMPUTED + reported for gp (just not enforced)
+    check(
+        "gp_exempt_from_drawdown_gate_but_pead_not",
+        ok,
+        f"gp_dd={r_gp['max_drawdown']:.2f} gp_v={[v for v in r_gp['violations'] if 'drawdown' in v]}",
+    )
+
+
 # ── Boundary tolerance (2026-07-02 abort regression) ──────────────────────────
 def test_position_at_cap_passes_with_nonround_equity():
     # With a NON-ROUND equity, a position sized AT the single-position cap must PASS.
@@ -673,6 +715,7 @@ if __name__ == "__main__":
     test_correlation_enabled_cost_and_scope()
     test_correlation_disabled_by_default_skips()
     test_gp_exempt_from_correlation_but_pead_not()
+    test_gp_exempt_from_drawdown_gate_but_pead_not()
     test_position_at_cap_passes_with_nonround_equity()
     test_genuine_over_cap_still_flagged()
     test_gp_position_cap_separate_from_pead_pairs()

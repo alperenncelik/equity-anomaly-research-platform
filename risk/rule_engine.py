@@ -165,8 +165,15 @@ def evaluate_risk(
         )
 
     # ── 9. Maximum drawdown protection (realized historical estimate) ─────────
+    # Always COMPUTE + report the full-book DD (visibility), but only ENFORCE the gate
+    # for the governed strategies. The pre-trade static-hold/shortest-window estimate
+    # mis-fits the monthly-rotating gp factor book (overestimates), so gp is exempt here;
+    # its live DD control is the rolling high-water-mark monitor. pead/pairs unchanged.
     max_dd = compute_max_drawdown(portfolio_signals, cap, price_provider, limits)
-    if max_dd > limits.max_drawdown_limit:
+    dd_governed = any(
+        s.get("strategy") in limits.max_drawdown_check_strategies for s in portfolio_signals
+    )
+    if dd_governed and max_dd > limits.max_drawdown_limit:
         violations.append(
             f"Estimated max drawdown {max_dd:.1%} exceeds limit " f"{limits.max_drawdown_limit:.0%}"
         )
