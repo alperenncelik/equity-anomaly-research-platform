@@ -1,0 +1,125 @@
+"""test_gp_live.py -- LIVE GP quality strategy (network-free).
+
+Synthetic fundamentals + sectors. Asserts GP ranking + quintile membership,
+sector- & dollar-neutrality, the committed cogs/assets data-hygiene drop, and the
+top-K per-leg tradability cap. The factor definition is the frozen qualfactor one.
+"""
+
+import sys
+
+from strategies.gp_live import _cap_legs, run_gp_strategy
+
+results: list[tuple[str, bool]] = []
+
+
+def check(name: str, ok: bool, detail: str = "") -> None:
+    results.append((name, ok))
+    print(f"[{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+    assert ok, f"{name}: {detail}"
+
+
+def _row(rev, cogs, assets):
+    return {"total_revenue": rev, "cost_of_revenue": cogs, "total_assets": assets}
+
+
+def _universe(sector, n, gp_lo=0.0, gp_hi=0.4):
+    """n names in one sector with GP linearly spaced in [gp_lo, gp_hi]
+    (assets=1000 so GP = (rev-cogs)/1000)."""
+    funds, secs = {}, {}
+    for i in range(n):
+        gp = gp_lo + (gp_hi - gp_lo) * i / (n - 1)
+        rev, cogs, assets = 1000.0, 1000.0 - gp * 1000.0, 1000.0  # (rev-cogs)/assets = gp
+        tk = f"{sector[0]}{i:02d}"
+        funds[tk] = _row(rev, cogs, assets)
+        secs[tk] = sector
+    return funds, secs
+
+
+def test_ranking_quintiles_and_dollar_neutral():
+    # One sector, 10 names, GP increasing with index. Quintile (k=2): long top 2
+    # (highest GP), short bottom 2 (lowest). No cap binds (max_names_per_leg large).
+    funds, secs = _universe("Tech", 10)
+    sigs = run_gp_strategy(funds, secs, capital_usd=100_000.0, max_names_per_leg=99)
+    longs = {s["ticker"] for s in sigs if s["side"] == "long"}
+    shorts = {s["ticker"] for s in sigs if s["side"] == "short"}
+    ok = longs == {"T08", "T09"} and shorts == {"T00", "T01"}
+    ok &= abs(sum(s["weight"] for s in sigs)) < 1e-9  # dollar-neutral
+    ok &= abs(sum(s["weight"] for s in sigs if s["weight"] > 0) - 0.5) < 1e-9  # 0.5 long leg
+    ok &= all(s["strategy"] == "gp" for s in sigs)
+    ok &= all(abs(s["size_usd"] - s["weight"] * 100_000.0) < 0.01 for s in sigs)  # sizing
+    check(
+        "ranking_quintiles_and_dollar_neutral", ok, f"longs={sorted(longs)} shorts={sorted(shorts)}"
+    )
+
+
+def test_sector_neutral_when_cap_does_not_bind():
+    # Two sectors x 10 names each -> quintile per sector -> longs/shorts balanced by
+    # sector (2 per sector per leg). Dollar-neutral and sector-balanced by name count.
+    ft, st = _universe("Tech", 10)
+    fe, se = _universe("Energy", 10)
+    funds = {**ft, **fe}
+    secs = {**st, **se}
+    sigs = run_gp_strategy(funds, secs, 100_000.0, max_names_per_leg=99)
+    longs = [s["ticker"] for s in sigs if s["side"] == "long"]
+    shorts = [s["ticker"] for s in sigs if s["side"] == "short"]
+    n_long_tech = sum(1 for t in longs if t.startswith("T"))
+    n_long_en = sum(1 for t in longs if t.startswith("E"))
+    ok = n_long_tech == 2 and n_long_en == 2 and len(longs) == 4 and len(shorts) == 4
+    ok &= abs(sum(s["weight"] for s in sigs)) < 1e-9
+    check(
+        "sector_neutral_when_cap_does_not_bind", ok, f"long_tech={n_long_tech} long_en={n_long_en}"
+    )
+
+
+def test_cogs_and_assets_hygiene_drop():
+    # COGS-null and non-positive assets names are dropped (never GP=revenue/assets).
+    funds, secs = _universe("Tech", 8)
+    funds["BADCOGS"] = {"total_revenue": 1000.0, "cost_of_revenue": None, "total_assets": 5000.0}
+    funds["BADASSET"] = {"total_revenue": 1000.0, "cost_of_revenue": 600.0, "total_assets": 0.0}
+    secs["BADCOGS"] = "Tech"
+    secs["BADASSET"] = "Tech"
+    sigs = run_gp_strategy(funds, secs, 100_000.0, max_names_per_leg=99)
+    traded = {s["ticker"] for s in sigs}
+    ok = "BADCOGS" not in traded and "BADASSET" not in traded
+    check("cogs_and_assets_hygiene_drop", ok, f"traded={sorted(traded)}")
+
+
+def test_top_k_cap_per_leg_and_dollar_neutral():
+    # 30 names, quintile long/short = 6 each; cap to top-3 by |GP| per leg.
+    funds, secs = _universe("Tech", 30)
+    sigs = run_gp_strategy(funds, secs, 100_000.0, max_names_per_leg=3)
+    longs = [s for s in sigs if s["side"] == "long"]
+    shorts = [s for s in sigs if s["side"] == "short"]
+    # the 3 highest-GP names are T29,T28,T27; the 3 lowest are T00,T01,T02
+    long_tk = {s["ticker"] for s in longs}
+    short_tk = {s["ticker"] for s in shorts}
+    ok = long_tk == {"T27", "T28", "T29"} and short_tk == {"T00", "T01", "T02"}
+    ok &= len(longs) == 3 and len(shorts) == 3
+    ok &= abs(sum(s["weight"] for s in sigs)) < 1e-6  # still dollar-neutral
+    ok &= abs(longs[0]["weight"] - (0.5 / 3)) < 1e-6  # each long name = 0.5/3 (6-dp rounded)
+    check(
+        "top_k_cap_per_leg_and_dollar_neutral",
+        ok,
+        f"longs={sorted(long_tk)} shorts={sorted(short_tk)}",
+    )
+
+
+def test_cap_legs_no_cap_when_k_nonpositive():
+    w = {"A": 0.25, "B": 0.25, "C": -0.25, "D": -0.25}
+    gp = {"A": 0.4, "B": 0.3, "C": 0.1, "D": 0.05}
+    out = _cap_legs(w, gp, 0)  # k<=0 -> no cap; re-weight both legs to 0.5
+    ok = set(out) == {"A", "B", "C", "D"} and abs(sum(out.values())) < 1e-9
+    ok &= abs(out["A"] - 0.25) < 1e-9 and abs(out["C"] + 0.25) < 1e-9
+    check("cap_legs_no_cap_when_k_nonpositive", ok, f"out={out}")
+
+
+if __name__ == "__main__":
+    test_ranking_quintiles_and_dollar_neutral()
+    test_sector_neutral_when_cap_does_not_bind()
+    test_cogs_and_assets_hygiene_drop()
+    test_top_k_cap_per_leg_and_dollar_neutral()
+    test_cap_legs_no_cap_when_k_nonpositive()
+    passed = sum(1 for _, ok in results if ok)
+    print("\n" + "=" * 48)
+    print(f"RESULT: {passed}/{len(results)} gp-live checks passed")
+    sys.exit(0 if passed == len(results) else 1)
