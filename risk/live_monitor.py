@@ -87,6 +87,20 @@ async def run_live_risk_check() -> None:
 # ── Breach handlers ───────────────────────────────────────────────────────────
 
 
+def _cancel_resting_orders(broker, symbol: str) -> None:
+    """Cancel resting orders on `symbol` BEFORE its flatten, so the flatten is
+    never canceled by cleanup. Per-symbol only — an account-wide cancel would kill
+    the flatten (and, with several names closing in one cycle, each other's). No-op
+    when the broker lacks the per-symbol primitive (fail-safe); never raises."""
+    fn = getattr(broker, "cancel_orders_for", None)
+    if fn is None:
+        return
+    try:
+        fn(symbol)
+    except Exception as e:  # cleanup must never block the flatten
+        log.warning("[live_risk] cancel_orders_for(%s) failed (non-fatal): %s", symbol, e)
+
+
 async def _handle_portfolio_breach(drawdown: float, equity: float) -> None:
     """Portfolio-level hard limit hit — cancel all orders, alert, optional flatten."""
     limits = get_risk_limits()
@@ -125,8 +139,13 @@ async def _handle_position_stop(position, unrealized_pct: float) -> None:
         return
 
     try:
+        # Clear THIS name's resting orders BEFORE submitting the flatten. The old
+        # order (close then cancel_all_orders) canceled the just-submitted flatten
+        # itself (0 fill), so the position never cleared and the breaker tripped.
+        # Per-symbol + before-close: the flatten is never canceled by its cleanup,
+        # and a second stopping name in the same cycle can't cancel this flatten.
+        _cancel_resting_orders(broker, symbol)
         broker.close_position(symbol)
-        broker.cancel_all_orders()  # cancel any resting orders on the name
         just_tripped = guard.record_close(symbol)
         msg = (
             f"🛑 **STOP-LOSS** {symbol}\n"

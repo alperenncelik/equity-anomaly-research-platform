@@ -135,11 +135,106 @@ def test_open_order_blocks_resubmit():
     check("open_order_blocks_resubmit", broker.closed == [], f"closed={broker.closed}")
 
 
+class OrderBroker:
+    """Broker that models order lifecycle, so a test can assert the just-submitted
+    flatten is NOT canceled by cleanup. close_position creates a 'flatten' order;
+    cancel_orders_for cancels only one symbol's open orders; cancel_all_orders
+    cancels EVERY open order (the account-wide primitive that used to kill the
+    flatten). `ops` records the call order to prove cancel-before-close."""
+
+    def __init__(self, positions, resting=(), equity=100_000.0):
+        self._positions = positions
+        self._equity = equity
+        self._next = 0
+        self.orders = []  # {id, symbol, status, kind}
+        self.ops = []
+        for sym in resting:
+            self.orders.append(
+                {"id": self._id(), "symbol": sym, "status": "open", "kind": "resting"}
+            )
+
+    def _id(self):
+        self._next += 1
+        return f"o{self._next}"
+
+    def get_account_equity(self):
+        return self._equity
+
+    def get_positions(self):
+        return list(self._positions)
+
+    def get_open_orders(self):
+        return [SimpleNamespace(symbol=o["symbol"]) for o in self.orders if o["status"] == "open"]
+
+    def cancel_orders_for(self, symbol):
+        self.ops.append(f"cancel_orders_for:{symbol}")
+        n = 0
+        for o in self.orders:
+            if o["symbol"] == symbol and o["status"] == "open":
+                o["status"] = "canceled"
+                n += 1
+        return n
+
+    def cancel_all_orders(self):
+        self.ops.append("cancel_all_orders")
+        n = sum(1 for o in self.orders if o["status"] == "open")
+        for o in self.orders:
+            if o["status"] == "open":
+                o["status"] = "canceled"
+        return n
+
+    def close_position(self, symbol):
+        self.ops.append(f"close:{symbol}")
+        self.orders.append(
+            {"id": self._id(), "symbol": symbol, "status": "open", "kind": "flatten"}
+        )
+
+    def flatten_status(self, symbol):
+        fl = [o for o in self.orders if o["symbol"] == symbol and o["kind"] == "flatten"]
+        return fl[-1]["status"] if fl else None
+
+
+def test_flatten_survives_cleanup_and_cancel_before_close():
+    # The just-submitted flatten must SURVIVE cleanup (the old close-then-cancel_all
+    # ordering canceled it, 0 fill), and cleanup must run BEFORE the close and never
+    # be the account-wide cancel_all_orders. (A stale resting order would instead be
+    # handled by the CloseGuard's open-order suppression, tested separately.)
+    broker = OrderBroker([_pos("PENG", -0.20)])
+    chan = FakeChannel()
+    restore = _install(broker, chan)
+    try:
+        asyncio.run(lm.run_live_risk_check())
+    finally:
+        restore()
+    ok = (
+        broker.flatten_status("PENG") == "open"  # flatten NOT canceled by its own cleanup
+        and broker.ops == ["cancel_orders_for:PENG", "close:PENG"]  # cancel BEFORE close
+        and "cancel_all_orders" not in broker.ops  # never account-wide around a flatten
+    )
+    check("flatten_survives_cleanup_and_cancel_before_close", ok, f"ops={broker.ops}")
+
+
+def test_two_stops_one_cycle_neither_flatten_canceled():
+    # Two names stop in the same cycle; per-symbol cleanup must not let one name's
+    # cancel kill the other's flatten (the account-wide-cancel cross-cancel bug).
+    broker = OrderBroker([_pos("PENG", -0.20), _pos("ACME", -0.15)])
+    chan = FakeChannel()
+    restore = _install(broker, chan)
+    try:
+        asyncio.run(lm.run_live_risk_check())
+    finally:
+        restore()
+    ok = broker.flatten_status("PENG") == "open" and broker.flatten_status("ACME") == "open"
+    check("two_stops_one_cycle_neither_flatten_canceled", ok, f"ops={broker.ops}")
+
+
 if __name__ == "__main__":
     test_implausible_loss_not_closed()
     test_normal_stop_still_closes()
     test_repeated_uncleared_close_trips_breaker()
     test_open_order_blocks_resubmit()
+    test_flatten_survives_cleanup_and_cancel_before_close()
+    test_two_stops_one_cycle_neither_flatten_canceled()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
