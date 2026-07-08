@@ -325,7 +325,9 @@ def test_job_premarket_risk_fail_sends_warning_not_ui(monkeypatch):
 
     snap = FakeSnapshot({"risk_check": {"violations": ["Gross 160% exceeds limit 150%"]}}, ())
     monkeypatch.setattr(scheduler, "GRAPH", FakeGraph(snap))
-    monkeypatch.setattr(scheduler.get_settings(), "live_strategies", ["pead", "pairs"])  # daily book
+    monkeypatch.setattr(
+        scheduler.get_settings(), "live_strategies", ["pead", "pairs"]
+    )  # daily book
     rec = _RecorderChannel()
     cc.set_control_channel(rec)
 
@@ -344,10 +346,94 @@ def test_job_premarket_paused_sends_ui(monkeypatch):
         ("human_gate_node",),
     )
     monkeypatch.setattr(scheduler, "GRAPH", FakeGraph(snap))
-    monkeypatch.setattr(scheduler.get_settings(), "live_strategies", ["pead", "pairs"])  # daily book
+    monkeypatch.setattr(
+        scheduler.get_settings(), "live_strategies", ["pead", "pairs"]
+    )  # daily book
     rec = _RecorderChannel()
     cc.set_control_channel(rec)
 
     asyncio.run(scheduler.job_premarket())
     assert len(rec.approvals) == 1
     assert not any("Risk FAILED" in t for t in rec.notifications)
+
+
+# ── Whole-basket approval (GP factor book) ────────────────────────────────────
+def _callback_datas(keyboard):
+    return [b.callback_data for row in keyboard.inline_keyboard for b in row]
+
+
+def _gp_signals(n):
+    return [
+        {
+            "ticker": f"G{i}",
+            "side": "long" if i % 2 == 0 else "short",
+            "strategy": "gp",
+            "size_usd": 2000.0,
+        }
+        for i in range(n)
+    ]
+
+
+def test_use_whole_basket_by_strategy_and_size():
+    from connectors.telegram_connector import use_whole_basket_approval
+
+    assert use_whole_basket_approval(_gp_signals(4)) is True  # by strategy (gp)
+    assert use_whole_basket_approval(_signals()) is False  # small pead -> per-position
+    big_pead = [
+        {"ticker": f"P{i}", "side": "long", "strategy": "pead", "size_usd": 100.0}
+        for i in range(20)
+    ]
+    assert use_whole_basket_approval(big_pead) is True  # by size (>= 20)
+
+
+def test_gp_basket_renders_whole_basket_keyboard():
+    from connectors.telegram_connector import _build_approval_view
+
+    text, kb = _build_approval_view(
+        briefing="b",
+        risk_check={},
+        portfolio_signals=_gp_signals(50),
+        macro_regime={},
+        selected=[],
+        thread_id="run-x",
+        whole_basket=True,
+    )
+    datas = _callback_datas(kb)
+    assert "approveall:run-x" in datas and "cancel:run-x" in datas
+    # NO per-position toggles / Execute-selected in whole-basket mode
+    assert not any(d.startswith(("pa:", "pr:", "exec:")) for d in datas), datas
+    assert "ONE UNIT" in text and len(text) < 4096  # fits Telegram; whole-basket note
+
+
+def test_pead_basket_renders_per_position_keyboard():
+    from connectors.telegram_connector import _build_approval_view
+
+    _text, kb = _build_approval_view(
+        briefing="b",
+        risk_check={},
+        portfolio_signals=_signals(),
+        macro_regime={},
+        selected=["AAA"],
+        thread_id="run-x",
+        whole_basket=False,
+    )
+    datas = _callback_datas(kb)
+    assert "pa:run-x:AAA" in datas and "pr:run-x:AAA" in datas  # per-position toggles
+    assert "exec:run-x" in datas and "cancel:run-x" in datas
+    assert not any(d.startswith("approveall:") for d in datas)
+
+
+def test_callback_approveall_routes_whole_basket(monkeypatch):
+    import connectors.telegram_connector as tg
+    import control.channel as cc
+    import graph.pipeline as pipeline
+
+    cc.reset_control_channel()  # ensure a real channel with approve_all (not a test recorder)
+    g = _paused_graph()  # portfolio_signals = AAA, BBB; no per-position selection
+    monkeypatch.setattr(pipeline, "get_graph", lambda: g)
+
+    asyncio.run(tg.handle_approval_callback(FakeUpdate(FakeQuery("approveall:run-x")), None))
+    assert g.streamed is True  # resumed -> execute_node
+    last = g.updates[-1]
+    # the WHOLE basket is approved (all valid tickers), not a cherry-picked subset
+    assert last["approved"] is True and last["selected_tickers"] == ["AAA", "BBB"]

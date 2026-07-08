@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Optional
 from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
 
+from config.settings import get_settings
 from control.channel import BaseControlChannel, _run_coro, get_control_channel
 
 if TYPE_CHECKING:
@@ -131,6 +132,22 @@ def _chunk(text: str, limit: int = 4000) -> list[str]:
     return parts
 
 
+_MAX_LISTED_POSITIONS = 60  # keep the message body well under Telegram's 4096-char limit
+
+
+def use_whole_basket_approval(portfolio_signals, settings=None) -> bool:
+    """True when the book must be approved as ONE UNIT (single Approve-all/Reject-all
+    keyboard) rather than per-position: it holds a whole-basket strategy (e.g. the
+    dollar/sector-neutral gp factor book, where cherry-picking would break neutrality)
+    OR it has too many positions for a per-position Telegram keyboard."""
+    s = settings or get_settings()
+    strategies = set(s.approval_whole_basket_strategies)
+    sigs = portfolio_signals or []
+    if any(sig.get("strategy") in strategies for sig in sigs):
+        return True
+    return len(sigs) >= s.approval_whole_basket_min_positions
+
+
 def _build_approval_view(
     *,
     briefing: str,
@@ -139,28 +156,49 @@ def _build_approval_view(
     macro_regime: "MacroRegime",
     selected: list[str],
     thread_id: str,
+    whole_basket: bool = False,
 ):
-    """Render the per-position approval message text + inline keyboard for a given
-    selection. Rebuilt from state on every tap so the view never accumulates. Every
-    position starts UNSELECTED. callback_data = action:thread_id[:ticker]."""
+    """Render the approval message text + inline keyboard.
+
+    Per-position mode (small pead/pairs books): ✅/❌ toggles per name + Execute selected.
+    Whole-basket mode (`whole_basket=True`; e.g. the gp factor book): a single
+    Approve-all/Reject-all keyboard -- no per-position toggles, because a systematic
+    factor rebalance must trade as one unit to preserve its dollar/sector-neutrality.
+    callback_data = action:thread_id[:ticker]."""
     chosen = set(selected)
     regime_emoji = {"risk_on": "🟢", "neutral": "🟡", "risk_off": "🔴"}
     r = macro_regime or {}
+    n = len(portfolio_signals)
     lines = [
         f"📋 **Morning Brief — {thread_id}**",
         "",
         f"Regime: {regime_emoji.get(r.get('regime',''), '⚪')} {r.get('regime','?').upper()}",
         f"VIX: {r.get('vix', 0):.1f} | 10Y-2Y: {r.get('yield_curve_spread', 0):.2f}%",
         "",
-        "**Proposed Positions** (✅ = will execute):",
+        (
+            f"**Proposed Basket** ({n} positions):"
+            if whole_basket
+            else "**Proposed Positions** (✅ = will execute):"
+        ),
     ]
-    for sig in portfolio_signals:
-        mark = "✅" if sig["ticker"] in chosen else "❌"
+    for sig in portfolio_signals[:_MAX_LISTED_POSITIONS]:
+        mark = "•" if whole_basket else ("✅" if sig["ticker"] in chosen else "❌")
         direction = "⬆️" if sig["side"] == "long" else "⬇️"
         lines.append(
             f"  {mark} {direction} {sig['ticker']} ${sig['size_usd']:,.0f} [{sig['strategy']}]"
         )
+    if n > _MAX_LISTED_POSITIONS:
+        lines.append(f"  … and {n - _MAX_LISTED_POSITIONS} more")
 
+    footer = (
+        "Systematic factor rebalance — approve/reject as ONE UNIT "
+        "(cherry-picking would break its dollar/sector-neutrality)."
+        if whole_basket
+        else (
+            f"Selected: {', '.join(selected) if selected else 'none'} — "
+            "tap ✅/❌ per position, then ▶️ Execute selected."
+        )
+    )
     lines += [
         "",
         f"**Risk:** VaR ${(risk_check or {}).get('var_95', 0):,.0f} | "
@@ -169,10 +207,21 @@ def _build_approval_view(
         "**Briefing Summary:**",
         briefing[:600] + ("…" if len(briefing) > 600 else ""),
         "",
-        f"Selected: {', '.join(selected) if selected else 'none'} — "
-        "tap ✅/❌ per position, then ▶️ Execute selected.",
+        footer,
     ]
     text = "\n".join(lines)
+
+    if whole_basket:
+        rows = [
+            [
+                InlineKeyboardButton(
+                    f"✅ Approve entire basket ({n} positions)",
+                    callback_data=f"approveall:{thread_id}",
+                ),
+            ],
+            [InlineKeyboardButton("❌ Reject all", callback_data=f"cancel:{thread_id}")],
+        ]
+        return text, InlineKeyboardMarkup(rows)
 
     rows = []
     for sig in portfolio_signals:
@@ -225,6 +274,7 @@ class TelegramControlChannel(BaseControlChannel):
             macro_regime=run_summary.get("macro_regime", {}),
             selected=selected or [],
             thread_id=run_summary.get("thread_id", ""),
+            whole_basket=use_whole_basket_approval(positions),
         )
         q = _active_query.get()
         if q is not None:
@@ -375,8 +425,9 @@ async def handle_health_command(update: Update, context: ContextTypes.DEFAULT_TY
 
 async def handle_approval_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
-    Per-position approval buttons. callback_data = action:thread_id[:ticker], action ∈
-    {pa, pr, exec, cancel}. Parses the tap and delegates to the channel's inbound actions;
+    Approval buttons. callback_data = action:thread_id[:ticker], action ∈
+    {pa, pr, exec, cancel, approveall}. `approveall` approves the whole basket (factor
+    rebalance). Parses the tap and delegates to the channel's inbound actions;
     the current query is stashed so the channel edits this message in place.
     """
     query = update.callback_query
@@ -398,6 +449,8 @@ async def handle_approval_callback(update: Update, context: ContextTypes.DEFAULT
             await channel.cancel(thread_id)
         elif action == "exec":
             await channel.execute_selected(thread_id)
+        elif action == "approveall":
+            await channel.approve_all(thread_id)
     finally:
         _active_query.reset(token)
 
