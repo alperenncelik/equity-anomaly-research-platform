@@ -208,6 +208,14 @@ class Settings(BaseSettings):
     # the TTL, to respect EODHD rate limits across the month.
     gp_fundamentals_cache_path: str = "data/live_gp_fundamentals.json"
     gp_fundamentals_max_age_days: int = 30
+    # Per-ticker GICS sector for the sector-neutral quintile construction. Sectors are
+    # resolved committed-seed (universe file) -> persistent disk cache -> live fetch for
+    # any name still missing, then cached. Without this cache the ~1500 live sector
+    # lookups get rate-limited to empty every run, collapsing the sector-neutral book to
+    # zero names. Long TTL: sectors rarely change. On the /app/data volume like the
+    # fundamentals cache, so it survives restarts.
+    gp_sectors_cache_path: str = "data/live_gp_sectors.json"
+    gp_sectors_max_age_days: int = 90
     # COMMITTED current-universe list the LIVE GP book reads at runtime. It lives
     # OUTSIDE data/ on purpose: data/ is excluded from the image (.dockerignore) and
     # shadowed by the /app/data volume, so the live container cannot read the
