@@ -579,35 +579,6 @@ def test_genuine_over_cap_still_flagged():
     )
 
 
-if __name__ == "__main__":
-    test_net_exposure()
-    test_sector_exposure()
-    test_pair_exposure()
-    test_max_drawdown()
-    test_max_portfolio_risk()
-    test_correlation()
-    test_clean_book_passes()
-    test_sizing()
-    test_covariance_var_nets_hedged_pair()
-    test_covariance_var_native_float()
-    test_var_fallback_on_short_history()
-    test_realized_max_drawdown()
-    test_drawdown_hedged_pair_nets()
-    test_drawdown_fallback_short_history()
-    test_dynamic_sector_classification()
-    test_dynamic_sector_counts_against_limit()
-    test_correlation_enabled_cost_and_scope()
-    test_correlation_disabled_by_default_skips()
-    test_position_at_cap_passes_with_nonround_equity()
-    test_genuine_over_cap_still_flagged()
-    test_gp_position_cap_separate_from_pead_pairs()
-
-    passed = sum(1 for _, ok in results if ok)
-    print("\n" + "=" * 48)
-    print(f"RESULT: {passed}/{len(results)} risk-management checks passed")
-    sys.exit(0 if passed == len(results) else 1)
-
-
 def _gp_book(n, size=1000.0):
     return [
         {
@@ -637,3 +608,32 @@ def test_gp_position_cap_separate_from_pead_pairs():
     check(
         "gp_position_cap_separate_from_pead_pairs", ok, f"r30={has_count(r30)} r61={has_count(r61)}"
     )
+
+
+if __name__ == "__main__":
+    test_net_exposure()
+    test_sector_exposure()
+    test_pair_exposure()
+    test_max_drawdown()
+    test_max_portfolio_risk()
+    test_correlation()
+    test_clean_book_passes()
+    test_sizing()
+    test_covariance_var_nets_hedged_pair()
+    test_covariance_var_native_float()
+    test_var_fallback_on_short_history()
+    test_realized_max_drawdown()
+    test_drawdown_hedged_pair_nets()
+    test_drawdown_fallback_short_history()
+    test_dynamic_sector_classification()
+    test_dynamic_sector_counts_against_limit()
+    test_correlation_enabled_cost_and_scope()
+    test_correlation_disabled_by_default_skips()
+    test_position_at_cap_passes_with_nonround_equity()
+    test_genuine_over_cap_still_flagged()
+    test_gp_position_cap_separate_from_pead_pairs()
+
+    passed = sum(1 for _, ok in results if ok)
+    print("\n" + "=" * 48)
+    print(f"RESULT: {passed}/{len(results)} risk-management checks passed")
+    sys.exit(0 if passed == len(results) else 1)
