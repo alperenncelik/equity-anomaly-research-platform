@@ -55,6 +55,9 @@ class RiskLimits:
     correlation_limit: float  # max |corr| between distinct positions
     correlation_lookback: int
     correlation_enabled: bool  # off by default (needs a price provider)
+    # Strategies the pairwise-correlation gate governs; others (e.g. the diversified
+    # gp factor book) are exempt -- correlated same-sector names are expected there.
+    correlation_check_strategies: frozenset
 
     # ── Live (intraday) monitor ──
     intraday_loss_limit: float  # session drawdown → flatten/alert
@@ -83,6 +86,7 @@ class RiskLimits:
             correlation_limit=s.risk_correlation_limit,
             correlation_lookback=s.risk_correlation_lookback,
             correlation_enabled=s.risk_correlation_enabled,
+            correlation_check_strategies=frozenset(s.risk_correlation_check_strategies),
             intraday_loss_limit=s.risk_intraday_loss_limit,
             single_position_stop=s.risk_single_position_stop,
             liquidate_on_breach=s.risk_liquidate_on_breach,

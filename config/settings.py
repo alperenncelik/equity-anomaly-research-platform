@@ -61,6 +61,14 @@ class Settings(BaseSettings):
     risk_correlation_limit: float = 0.80
     risk_correlation_lookback: int = 60
     risk_correlation_enabled: bool = False
+    # The pairwise-correlation gate suits the small, concentrated pead/pairs books.
+    # A diversified sector-neutral quintile FACTOR book (strategy="gp") legitimately
+    # holds correlated same-sector names (crypto miners in the short leg, semis in the
+    # long leg); its risk is controlled by breadth + dollar/sector-neutrality, not by
+    # pairwise decorrelation. So the correlation check governs ONLY the strategies
+    # listed here; a signal in any other strategy (gp) is exempt. Add "gp" to re-enable
+    # it for the GP book. All OTHER risk checks still apply to gp.
+    risk_correlation_check_strategies: list[str] = ["pead", "pairs"]
     risk_intraday_loss_limit: float = 0.03
     risk_single_position_stop: float = 0.08
     risk_liquidate_on_breach: bool = False
