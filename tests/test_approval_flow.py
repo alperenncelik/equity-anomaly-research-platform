@@ -325,6 +325,7 @@ def test_job_premarket_risk_fail_sends_warning_not_ui(monkeypatch):
 
     snap = FakeSnapshot({"risk_check": {"violations": ["Gross 160% exceeds limit 150%"]}}, ())
     monkeypatch.setattr(scheduler, "GRAPH", FakeGraph(snap))
+    monkeypatch.setattr(scheduler.get_settings(), "live_strategies", ["pead", "pairs"])  # daily book
     rec = _RecorderChannel()
     cc.set_control_channel(rec)
 
@@ -343,6 +344,7 @@ def test_job_premarket_paused_sends_ui(monkeypatch):
         ("human_gate_node",),
     )
     monkeypatch.setattr(scheduler, "GRAPH", FakeGraph(snap))
+    monkeypatch.setattr(scheduler.get_settings(), "live_strategies", ["pead", "pairs"])  # daily book
     rec = _RecorderChannel()
     cc.set_control_channel(rec)
 

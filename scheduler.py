@@ -2,8 +2,11 @@
 scheduler.py — APScheduler entry point.
 
 Jobs:
-  06:00  → run full LangGraph pipeline (research → strategies → portfolio → risk)
-           pipeline pauses at human_gate_node (INTERRUPT)
+  06:00  → run full LangGraph pipeline (research → strategies → portfolio → risk),
+           pausing at human_gate_node (INTERRUPT). A run_kind decision selects the
+           book: the pead/pairs DAILY book, or the GP quality MONTHLY rebalance on
+           the first trading day of the month (config.live_strategies); idle when
+           neither applies. The two books never trade on the same run.
   08:30  → send Telegram briefing + approval buttons (resumes after human responds)
   12:00  → reconcile fills + midday portfolio review
   15:30  → reconcile fills + closing prep + performance report
@@ -76,6 +79,32 @@ def _thread_id() -> str:
     return f"run-{date.today().isoformat()}"
 
 
+# ── Cadence: which book (if any) runs today ──────────────────────────────────
+# The GP quality book rebalances MONTHLY (frozen definition), the pead/pairs book
+# runs daily. A single 06:00 run_kind decision routes the graph and keeps the two
+# books from ever trading on the same run (one thread_id per day).
+
+
+def _is_first_trading_day_of_month(d: date) -> bool:
+    """True iff `d` is the first weekday (Mon-Fri) of its month."""
+    if d.weekday() >= 5:
+        return False
+    return not any(date(d.year, d.month, day).weekday() < 5 for day in range(1, d.day))
+
+
+def todays_run_kind(live_strategies, d: date) -> str | None:
+    """The run kind for `d`, or None when nothing should run (idle):
+    * "gp_rebalance" when gp is selected AND it's the first trading day of month;
+    * "daily"        when a daily strategy (pead/pairs) is selected;
+    * None           otherwise (e.g. gp-only on a non-rebalance day)."""
+    live = set(live_strategies or [])
+    if "gp" in live and _is_first_trading_day_of_month(d):
+        return "gp_rebalance"
+    if live & {"pead", "pairs"}:
+        return "daily"
+    return None
+
+
 # ── Shared graph instance ─────────────────────────────────────────────────────
 GRAPH = get_graph()
 
@@ -91,16 +120,22 @@ async def job_morning_pipeline():
     if not is_active():
         log.warning("Kill switch active — halted; skipping morning run.")
         return
+    run_kind = todays_run_kind(get_settings().live_strategies, date.today())
+    if run_kind is None:
+        log.info("=== 06:00 idle — no book scheduled today (GP is monthly) ===")
+        return
     set_correlation_id(_thread_id())  # tag this run's logs
-    log.info("=== 06:00 Morning pipeline starting ===")
+    log.info("=== 06:00 Morning pipeline starting (run_kind=%s) ===", run_kind)
 
     equity = get_broker().get_account_equity()
     initial_state = HedgeFundState(
         run_date=date.today().isoformat(),
         capital_usd=equity,
+        run_kind=run_kind,
         briefing="",
         pairs_signals=[],
         pead_signals=[],
+        gp_signals=[],
         macro_regime={
             "regime": "neutral",
             "vix": 0.0,
@@ -156,6 +191,9 @@ async def job_premarket():
     GRAPH.update_state(approved=True/False) when the trader responds,
     then invokes the graph to resume.
     """
+    if todays_run_kind(get_settings().live_strategies, date.today()) is None:
+        log.info("=== 08:30 idle — no book ran today (GP is monthly); no approval to send ===")
+        return
     config = {"configurable": {"thread_id": _thread_id()}}
 
     try:
