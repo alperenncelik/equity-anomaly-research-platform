@@ -1,0 +1,67 @@
+"""test_preview_gp_basket.py -- pure GP-basket preview formatter (network-free)."""
+
+import sys
+
+from scripts.preview_gp_basket import format_basket_report
+
+results: list[tuple[str, bool]] = []
+
+
+def check(name: str, ok: bool, detail: str = "") -> None:
+    results.append((name, ok))
+    print(f"[{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+    assert ok, f"{name}: {detail}"
+
+
+def _sig(t, side, size):
+    return {
+        "ticker": t,
+        "side": side,
+        "strategy": "gp",
+        "size_usd": size,
+        "weight": size / 100000.0,
+    }
+
+
+def test_report_has_legs_sectors_and_neutrality():
+    signals = [
+        _sig("HIQ", "long", 25000.0),  # Tech, GP 0.40
+        _sig("MIDL", "long", 25000.0),  # Energy, GP 0.30
+        _sig("LOQ", "short", 25000.0),  # Tech, GP 0.02
+        _sig("MIDS", "short", 25000.0),  # Energy, GP 0.05
+    ]
+    gp = {"HIQ": 0.40, "MIDL": 0.30, "LOQ": 0.02, "MIDS": 0.05}
+    sectors = {"HIQ": "Tech", "MIDL": "Energy", "LOQ": "Tech", "MIDS": "Energy"}
+    rep = format_basket_report(
+        signals, gp, sectors, 100000.0, universe_n=500, ranked_n=400, as_of="2026-06-30"
+    )
+    ok = "LONG leg" in rep and "SHORT leg" in rep and "DRY-RUN" in rep
+    ok &= "HIQ" in rep and "LOQ" in rep
+    # gross 100k, net 0 (dollar-neutral)
+    ok &= "gross=$100,000" in rep and "net=$0" in rep
+    # per-sector counts present (Tech 1 long / 1 short, Energy 1 / 1)
+    ok &= "Tech" in rep and "Energy" in rep
+    # long leg ordered by GP desc -> HIQ (0.40) before MIDL (0.30)
+    ok &= rep.index("HIQ") < rep.index("MIDL")
+    check("report_has_legs_sectors_and_neutrality", ok, "")
+
+
+def test_report_handles_empty_and_missing_gp():
+    # No signals -> renders header with zero counts, no crash.
+    rep = format_basket_report([], {}, {}, 100000.0, universe_n=0, ranked_n=0, as_of=None)
+    ok = "basket=0 (0 long / 0 short)" in rep and "net=$0" in rep
+    # a name with no gp score renders 'n/a', never crashes
+    rep2 = format_basket_report(
+        [_sig("X", "long", 50000.0)], {}, {"X": None}, 100000.0, 1, 0, "2026-06-30"
+    )
+    ok &= "n/a" in rep2 and "Unknown" in rep2
+    check("report_handles_empty_and_missing_gp", ok, "")
+
+
+if __name__ == "__main__":
+    test_report_has_legs_sectors_and_neutrality()
+    test_report_handles_empty_and_missing_gp()
+    passed = sum(1 for _, ok in results if ok)
+    print("\n" + "=" * 48)
+    print(f"RESULT: {passed}/{len(results)} preview checks passed")
+    sys.exit(0 if passed == len(results) else 1)
