@@ -152,6 +152,14 @@ class Settings(BaseSettings):
     # review, placing NO orders. Flip to False to place real paper orders (still
     # through the human gate). Default ON for safety.
     gp_dry_run: bool = True
+    # ON-DEMAND kickoff: when True, the scheduler runs ONE GP rebalance shortly after
+    # startup via the SAME code path as the scheduled first-trading-day rebalance (build
+    # basket -> risk gate -> human Telegram gate -> execute, respecting gp_dry_run), so
+    # the forward-test can start now instead of waiting for the monthly cadence. It fires
+    # exactly ONCE per process start; it is NOT auto-unset -- unset GP_REBALANCE_NOW after
+    # the first run to avoid re-triggering on the next restart. The monthly cadence and
+    # the daily pead/pairs path are unaffected.
+    gp_rebalance_now: bool = False
     # $100k whole-share tradability: rank GP over the frozen tier1+2 universe but
     # trade only the top-K names by |GP| per leg, so per-name notional is meaningful
     # (a disclosed capacity cap; the GP formula / quintile / sector- & dollar-neutral
