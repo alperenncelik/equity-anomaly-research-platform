@@ -25,20 +25,48 @@ def _pos(symbol, qty, long=True):
 
 
 class FakeBroker:
+    """Models order lifecycle so tests can assert a flatten survives cleanup.
+    close_position appends the symbol to `closed` AND creates an open 'flatten'
+    order; cancel_orders_for cancels only one symbol's open orders; cancel_all_orders
+    (account-wide) cancels every open order. `ops` records the call order."""
+
     def __init__(self, positions):
         self._positions = positions
         self.closed = []
-        self.cancelled = 0
+        self.cancelled = 0  # account-wide cancel_all_orders count (should stay 0 now)
+        self.cancel_for = []  # per-symbol cancels
+        self.ops = []
+        self.orders = []  # {symbol, status}
 
     def get_positions(self):
         return list(self._positions)
 
+    def cancel_orders_for(self, symbol):
+        self.cancel_for.append(symbol)
+        self.ops.append(f"cancel:{symbol}")
+        n = 0
+        for o in self.orders:
+            if o["symbol"] == symbol and o["status"] == "open":
+                o["status"] = "canceled"
+                n += 1
+        return n
+
     def close_position(self, symbol):
         self.closed.append(symbol)
+        self.ops.append(f"close:{symbol}")
+        self.orders.append({"symbol": symbol, "status": "open"})
 
     def cancel_all_orders(self):
         self.cancelled += 1
+        self.ops.append("cancel_all")
+        for o in self.orders:
+            if o["status"] == "open":
+                o["status"] = "canceled"
         return 0
+
+    def flatten_status(self, symbol):
+        fl = [o for o in self.orders if o["symbol"] == symbol]
+        return fl[-1]["status"] if fl else None
 
 
 class FakeJournal:
@@ -91,10 +119,15 @@ def test_pair_reverts_closes_both_legs():
         set(broker.closed) == {"GS", "MS"}
         and rep["closed_pairs"] == ["GS-MS"]
         and len(journal.recorded) == 2
-        and broker.cancelled == 1
+        # per-symbol cancel-before-close for each leg; NO account-wide cancel (which
+        # would have cancelled the just-submitted flattens)
+        and broker.cancelled == 0
+        and broker.ops == ["cancel:GS", "close:GS", "cancel:MS", "close:MS"]
+        and broker.flatten_status("GS") == "open"
+        and broker.flatten_status("MS") == "open"
         and len(rep["alerts"]) == 2
     )
-    check("pair_reverts_closes_both_legs", ok, f"closed={broker.closed} rep={rep['closed_pairs']}")
+    check("pair_reverts_closes_both_legs", ok, f"closed={broker.closed} ops={broker.ops}")
 
 
 def _pair_journal():
@@ -226,8 +259,12 @@ def test_pead_past_horizon_closed():
         and rep["closed_pead"] == ["NVDA"]
         and journal.recorded
         and journal.recorded[0]["side"] == "sell"
+        # cancel-before-close and the flatten survives cleanup (never account-wide)
+        and broker.ops == ["cancel:NVDA", "close:NVDA"]
+        and broker.flatten_status("NVDA") == "open"
+        and broker.cancelled == 0
     )
-    check("pead_past_horizon_closed", ok, f"closed={broker.closed} rec={journal.recorded}")
+    check("pead_past_horizon_closed", ok, f"closed={broker.closed} ops={broker.ops}")
 
 
 def test_pead_within_horizon_held():

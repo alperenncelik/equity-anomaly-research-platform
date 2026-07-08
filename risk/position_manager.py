@@ -41,6 +41,21 @@ from strategies.pairs_trading import (
 
 log = logging.getLogger(__name__)
 
+
+def _cancel_resting_orders(broker, symbol: str) -> None:
+    """Cancel resting orders on `symbol` BEFORE its flatten, so the flatten is never
+    canceled by cleanup. Per-symbol only — an account-wide cancel would kill the
+    flatten (and, across legs/names, each other's). No-op when the broker lacks the
+    per-symbol primitive (fail-safe); never raises."""
+    fn = getattr(broker, "cancel_orders_for", None)
+    if fn is None:
+        return
+    try:
+        fn(symbol)
+    except Exception as e:  # cleanup must never block the flatten
+        log.warning("[exits] cancel_orders_for(%s) failed (non-fatal): %s", symbol, e)
+
+
 # Closing-side state of an open position is derived, never assumed.
 
 
@@ -78,6 +93,11 @@ def _close(
     if not allowed:
         log.info("[exits] close of %s suppressed — %s", symbol, why)
         return False
+    # Clear THIS name's resting orders BEFORE the flatten. The old manage_exits ran
+    # an account-wide cancel_all_orders() AFTER the closes, which cancelled the very
+    # flattens it had just submitted (and, per leg, each other's). Per-symbol +
+    # before-close: a flatten is never canceled by its own cleanup.
+    _cancel_resting_orders(broker, symbol)
     broker.close_position(symbol)
     if guard.record_close(symbol):  # just tripped the breaker → alert once
         alerts.append(
@@ -177,12 +197,9 @@ def manage_exits(
 
         _manage_pairs(broker, market_data, journal, settings, today, pair_legs, report, guard)
         _manage_pead(broker, journal, settings, today, pead_held, pead_open_date, report, guard)
-
-        if report["closed_pairs"] or report["closed_pead"]:
-            try:
-                broker.cancel_all_orders()  # drop any resting orders before/after exits
-            except Exception as e:
-                log.warning("[exits] cancel_all_orders failed: %s", e)
+        # NOTE: no account-wide cancel_all_orders() here. It used to run AFTER the
+        # closes and cancelled the just-submitted flattens. Resting orders are now
+        # cleared per-symbol BEFORE each flatten in _close (never after).
     except Exception as e:  # absolute backstop — exits must never crash the loop
         log.error("[exits] manage_exits failed (non-fatal): %s", e, exc_info=True)
     return report
