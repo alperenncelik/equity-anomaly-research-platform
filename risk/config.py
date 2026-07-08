@@ -43,6 +43,13 @@ class RiskLimits:
 
     # ── Maximum drawdown protection (pre-trade estimate) ──
     max_drawdown_limit: float  # estimated worst-case drawdown / capital
+    # Strategies the PRE-TRADE drawdown gate governs; others (the monthly-rotating gp
+    # factor book) are exempt -- the static-hold estimate mis-fits them (see settings).
+    max_drawdown_check_strategies: frozenset
+
+    # ── Rolling high-water-mark drawdown monitor (live, account-level) ──
+    rolling_drawdown_limit: float  # peak-to-trough equity decline that HALTS rebalances
+    rolling_dd_liquidate: bool  # auto-liquidate on breach (default off)
 
     # ── Sector exposure (net, directional) ──
     sector_net_exposure_limit: float
@@ -80,6 +87,9 @@ class RiskLimits:
             returns_lookback=s.risk_returns_lookback,
             returns_min_obs=s.risk_returns_min_obs,
             max_drawdown_limit=s.risk_max_drawdown_limit,
+            max_drawdown_check_strategies=frozenset(s.risk_max_drawdown_check_strategies),
+            rolling_drawdown_limit=s.risk_rolling_drawdown_limit,
+            rolling_dd_liquidate=s.risk_rolling_dd_liquidate,
             sector_net_exposure_limit=s.risk_sector_net_exposure_limit,
             pair_total_exposure_limit=s.risk_pair_total_exposure_limit,
             max_pair_gross=s.risk_max_pair_gross,

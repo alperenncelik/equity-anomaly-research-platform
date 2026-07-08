@@ -55,6 +55,16 @@ class Settings(BaseSettings):
     risk_returns_lookback: int = 252
     risk_returns_min_obs: int = 30
     risk_max_drawdown_limit: float = 0.25
+    # The PRE-TRADE estimated-max-drawdown gate is a static-hold historical simulation
+    # over the shortest-history name's window. That fits the small pead/pairs books held
+    # roughly static over days/weeks, but MIS-FITS a ~50-name monthly-rotating,
+    # market-neutral quintile factor book (strategy="gp"): it assumes today's extreme-GP
+    # names are held statically for the whole lookback (no monthly rebalancing) and
+    # truncates the window to the newest IPO in the book, so it OVERESTIMATES. So the
+    # gate governs ONLY the strategies listed here; a gp book's DD is still COMPUTED and
+    # reported, but not rejected here -- its live control is the rolling high-water-mark
+    # drawdown monitor (risk/live_monitor.py). Add "gp" to re-enable the pre-trade gate.
+    risk_max_drawdown_check_strategies: list[str] = ["pead", "pairs"]
     risk_sector_net_exposure_limit: float = 0.40
     risk_pair_total_exposure_limit: float = 0.80
     risk_max_pair_gross: float = 0.25
@@ -83,6 +93,17 @@ class Settings(BaseSettings):
     # stop resubmitting the close and alert the operator once. Prevents the 60s
     # live loop from re-sending an un-fillable close every cycle.
     risk_live_close_max_attempts: int = 3
+    # Rolling high-water-mark drawdown monitor (risk/live_monitor.py). Account-level:
+    # each 60s cycle tracks peak equity (HWM) and the peak-to-trough decline. On a
+    # decline >= the limit it BREACHES -> alert + cancel open orders + HALT further GP
+    # rebalances until an operator /resume (auto-liquidate only if the liquidate flag is
+    # set; default OFF, mirroring the intraday breach). HWM + halted flag persist across
+    # restarts in the state file (on the /app/data volume) so a restart never resets the
+    # HWM. This is the correct DD control for the monthly-rotating GP factor book (vs the
+    # pre-trade static-hold estimate, which is exempted for gp above).
+    risk_rolling_drawdown_limit: float = 0.20
+    risk_rolling_dd_liquidate: bool = False
+    risk_rolling_dd_state_path: str = "data/rolling_dd_state.json"
 
     # ── control (global kill switch — control/switch.py) ────────────────────────
     # Redis connection for the transport-agnostic control plane (kill switch).
