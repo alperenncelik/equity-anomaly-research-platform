@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 # Load .env BEFORE importing project modules — several connectors read their
 # API keys at import time, so credentials must be in the environment first.
@@ -46,6 +46,7 @@ get_settings()
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.date import DateTrigger
 
 from connectors.brokers import get_broker
 from control.alerts import notify_alert
@@ -112,15 +113,20 @@ GRAPH = get_graph()
 # ── Job: 06:00 — Full pipeline run ───────────────────────────────────────────
 
 
-async def job_morning_pipeline():
+async def job_morning_pipeline(force_run_kind: str | None = None):
     """
     Start the pipeline. Graph runs until interrupt_before=["human_gate_node"].
     Stores checkpoint in Redis. job_premarket() picks it up at 08:30.
+
+    `force_run_kind` (additive; None for the scheduled 06:00 call) forces the run kind
+    instead of the calendar cadence -- used by the on-demand GP rebalance so it flows
+    through this exact path. The scheduled call passes nothing, so the cadence is
+    unchanged.
     """
     if not is_active():
         log.warning("Kill switch active — halted; skipping morning run.")
         return
-    run_kind = todays_run_kind(get_settings().live_strategies, date.today())
+    run_kind = force_run_kind or todays_run_kind(get_settings().live_strategies, date.today())
     if run_kind is None:
         log.info("=== 06:00 idle — no book scheduled today (GP is monthly) ===")
         return
@@ -182,7 +188,7 @@ async def job_morning_pipeline():
 # ── Job: 08:30 — Send Telegram briefing + approval buttons ───────────────────
 
 
-async def job_premarket():
+async def job_premarket(force: bool = False):
     """
     Read the checkpoint state from Redis (written by job_morning_pipeline),
     extract the briefing + risk_check, and send to Telegram with ✅/❌ buttons.
@@ -190,8 +196,12 @@ async def job_premarket():
     The Telegram bot handler (connectors/telegram_connector.py) calls
     GRAPH.update_state(approved=True/False) when the trader responds,
     then invokes the graph to resume.
+
+    `force` (additive; False for the scheduled 08:30 call) sends the approval prompt
+    even on a cadence-idle day -- used by the on-demand GP rebalance so the operator is
+    prompted now rather than at 08:30.
     """
-    if todays_run_kind(get_settings().live_strategies, date.today()) is None:
+    if not force and todays_run_kind(get_settings().live_strategies, date.today()) is None:
         log.info("=== 08:30 idle — no book ran today (GP is monthly); no approval to send ===")
         return
     config = {"configurable": {"thread_id": _thread_id()}}
@@ -231,6 +241,60 @@ async def job_premarket():
     except Exception as e:
         log.error("08:30 job error: %s", e, exc_info=True)
         await get_control_channel().notify(f"⚠️ Pre-market job ERROR: {e}")
+
+
+# ── On-demand GP rebalance (GP_REBALANCE_NOW) ─────────────────────────────────
+# Runs ONE GP rebalance at startup via the SAME functions as the scheduled first
+# -trading-day rebalance -- no rebalance/portfolio logic is duplicated. It flows
+# through the full live pipeline (build -> risk gate -> human Telegram gate ->
+# execute) and respects gp_dry_run and the kill switch (inherited from
+# job_morning_pipeline). Fires exactly once per process (a one-shot scheduler job).
+
+GP_NOW_DELAY_SEC = 15  # let the scheduler + Telegram bot settle before firing
+
+
+async def _on_demand_gp_rebalance():
+    """One on-demand GP rebalance now, then prompt for approval immediately."""
+    log.warning(
+        "GP_REBALANCE_NOW set — running ONE on-demand GP rebalance now "
+        "(same path as the scheduled first-trading-day rebalance)."
+    )
+    await job_morning_pipeline(force_run_kind="gp_rebalance")
+    await job_premarket(force=True)
+    log.warning(
+        "GP_REBALANCE_NOW is STILL SET — unset it (env) to avoid re-triggering the "
+        "on-demand rebalance on the next restart. It is not auto-unset."
+    )
+
+
+def maybe_schedule_gp_rebalance_now(scheduler) -> bool:
+    """Enqueue exactly ONE on-demand GP rebalance iff gp_rebalance_now is set AND gp is a
+    live strategy. Returns True if enqueued. A one-shot DateTrigger job (fixed id,
+    replace_existing) -- fires once per process start, never on the 60s loop."""
+    s = get_settings()
+    if not s.gp_rebalance_now:
+        return False
+    if "gp" not in set(s.live_strategies):
+        log.warning(
+            "GP_REBALANCE_NOW set but 'gp' not in LIVE_STRATEGIES (%s) — nothing to "
+            "rebalance; skipping.",
+            s.live_strategies,
+        )
+        return False
+    run_at = datetime.now(EASTERN) + timedelta(seconds=GP_NOW_DELAY_SEC)
+    scheduler.add_job(
+        _on_demand_gp_rebalance,
+        DateTrigger(run_date=run_at, timezone=EASTERN),
+        id="gp_rebalance_now",
+        replace_existing=True,
+    )
+    log.warning(
+        "GP_REBALANCE_NOW=true — enqueued ONE on-demand GP rebalance at %s "
+        "(dry_run=%s); fires once this process start.",
+        run_at.isoformat(),
+        s.gp_dry_run,
+    )
+    return True
 
 
 # ── Fill reconciliation ──────────────────────────────────────────────────────
@@ -407,6 +471,10 @@ async def main():
     await bot_app.start()
     await bot_app.updater.start_polling()
     log.info("Telegram bot polling started.")
+
+    # ── On-demand GP rebalance kickoff (GP_REBALANCE_NOW) — fires once, shortly after
+    #    the bot is up; no-op unless the flag is set. ──
+    maybe_schedule_gp_rebalance_now(scheduler)
 
     try:
         # Run risk monitor concurrently with scheduler + bot
