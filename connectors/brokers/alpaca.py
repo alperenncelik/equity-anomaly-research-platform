@@ -37,6 +37,11 @@ class AlpacaBroker:
         # Consulted by risk.close_guard to avoid stacking duplicate flattens.
         return _ac.get_open_orders()
 
+    def cancel_orders_for(self, symbol: str) -> int:
+        # Cancel only THIS symbol's resting orders (per-symbol), so a flatten is
+        # never canceled by an account-wide cleanup. Called BEFORE close_position.
+        return _ac.cancel_orders_for(symbol)
+
     def close_position(self, symbol: str) -> None:
         return _ac.close_position(symbol)
 

@@ -237,6 +237,35 @@ def get_open_orders() -> list:
         return []
 
 
+def cancel_orders_for(symbol: str) -> int:
+    """Cancel only the OPEN orders for `symbol` — never other names' orders.
+
+    Used to clear resting orders on a name BEFORE submitting its flatten, so a
+    market close is never canceled by an account-wide cleanup (the account-wide
+    cancel_all_orders() would cancel the just-submitted flatten, and — when several
+    names close in one cycle — one name's cleanup would cancel another's flatten).
+    Per-symbol cancellation touches no flatten (its own or others'). Returns the
+    count cancelled; 0 on any error (logged, never raised)."""
+    try:
+        client = _trading()
+        open_orders = client.get_orders(filter=GetOrdersRequest(status=QueryOrderStatus.OPEN))
+    except Exception as e:
+        log.error("[alpaca] cancel_orders_for(%s): could not list open orders: %s", symbol, e)
+        return 0
+    cancelled = 0
+    for o in open_orders:
+        if getattr(o, "symbol", None) != symbol:
+            continue
+        try:
+            client.cancel_order_by_id(o.id)
+            cancelled += 1
+        except Exception as e:  # one bad cancel must not abort the rest
+            log.warning("[alpaca] cancel_order_by_id failed for %s: %s", getattr(o, "id", "?"), e)
+    if cancelled:
+        log.info("[alpaca] cancelled %d resting order(s) for %s", cancelled, symbol)
+    return cancelled
+
+
 def liquidate_all_positions() -> int:
     """Close every open position at market. Returns count closed."""
     try:
