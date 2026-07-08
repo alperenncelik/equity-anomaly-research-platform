@@ -56,6 +56,7 @@ from control.switch import is_active
 from graph.pipeline import get_graph
 from graph.state import HedgeFundState
 from risk.live_monitor import run_live_risk_check
+from risk.rolling_drawdown import get_rolling_dd_guard
 
 # ── Timezone — schedule everything in US market time ─────────────────────────
 # IMPORTANT: pass an explicit tzinfo OBJECT, never the bare string "US/Eastern".
@@ -129,6 +130,14 @@ async def job_morning_pipeline(force_run_kind: str | None = None):
     run_kind = force_run_kind or todays_run_kind(get_settings().live_strategies, date.today())
     if run_kind is None:
         log.info("=== 06:00 idle — no book scheduled today (GP is monthly) ===")
+        return
+    # A rolling-drawdown breach halts GP rebalances (scheduled AND on-demand, which routes
+    # through here) until an operator /resume. The daily pead/pairs path is not gated.
+    if run_kind == "gp_rebalance" and get_rolling_dd_guard().is_halted():
+        log.warning("=== GP rebalance HALTED by rolling-drawdown breach — /resume to re-enable ===")
+        await get_control_channel().notify(
+            "⚠️ GP rebalance skipped — HALTED by a rolling-drawdown breach. Review, then /resume."
+        )
         return
     set_correlation_id(_thread_id())  # tag this run's logs
     log.info("=== 06:00 Morning pipeline starting (run_kind=%s) ===", run_kind)

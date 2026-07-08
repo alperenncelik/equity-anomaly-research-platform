@@ -288,6 +288,99 @@ def test_stop_submit_failure_reported_truthfully():
     check("stop_submit_failure_reported_truthfully", ok, f"msgs={chan.msgs}")
 
 
+# ── Rolling high-water-mark drawdown monitor ──────────────────────────────────
+import json as _json  # noqa: E402
+import os as _os  # noqa: E402
+import tempfile as _tempfile  # noqa: E402
+
+import risk.rolling_drawdown as rdd  # noqa: E402
+
+
+def _seed_guard(hwm=None, halted=False):
+    """A guard backed by a fresh temp state file (optionally pre-seeded)."""
+    path = _os.path.join(_tempfile.mkdtemp(), "rolling_dd_state.json")
+    if hwm is not None:
+        with open(path, "w") as f:
+            _json.dump({"hwm": hwm, "halted": halted}, f)
+    return rdd.RollingDrawdownGuard(path=path), path
+
+
+def _install_guard(guard):
+    o = lm.get_rolling_dd_guard
+    lm.get_rolling_dd_guard = lambda: guard
+    return lambda: setattr(lm, "get_rolling_dd_guard", o)
+
+
+class LiqBroker(FakeBroker):
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.liquidated = 0
+
+    def liquidate_all(self):
+        self.liquidated += 1
+        return 0
+
+
+def test_rolling_dd_breach_halts_cancels_no_liquidate():
+    # Peak 125k was reached in a PRIOR session; today's equity 100k is flat intraday
+    # (no session breach) but -20% vs the rolling HWM -> rolling breach.
+    guard, path = _seed_guard(hwm=125_000.0)
+    broker = LiqBroker([], equity=100_000.0)  # no positions
+    chan = FakeChannel()
+    restore = _install(broker, chan)
+    restore_g = _install_guard(guard)
+    try:
+        asyncio.run(lm.run_live_risk_check())
+    finally:
+        restore_g()
+        restore()
+    ok = (
+        guard.is_halted()  # HALTED
+        and _json.load(open(path))["halted"] is True  # persisted
+        and broker.cancelled == 1  # orders cancelled
+        and broker.liquidated == 0  # NOT liquidated by default
+        and any("ROLLING DRAWDOWN" in m for m in chan.msgs)  # alerted
+    )
+    check("rolling_dd_breach_halts_cancels_no_liquidate", ok, f"msgs={len(chan.msgs)}")
+
+
+def test_rolling_dd_breach_liquidates_when_configured():
+    from dataclasses import replace
+
+    guard, _ = _seed_guard(hwm=125_000.0)
+    broker = LiqBroker([], equity=100_000.0)
+    chan = FakeChannel()
+    restore = _install(broker, chan)
+    restore_g = _install_guard(guard)
+    o_lim = lm.get_risk_limits
+    liq_limits = replace(o_lim(), rolling_dd_liquidate=True)
+    lm.get_risk_limits = lambda: liq_limits
+    try:
+        asyncio.run(lm.run_live_risk_check())
+    finally:
+        lm.get_risk_limits = o_lim
+        restore_g()
+        restore()
+    ok = guard.is_halted() and broker.liquidated == 1
+    check("rolling_dd_breach_liquidates_when_configured", ok, f"liq={broker.liquidated}")
+
+
+def test_rolling_dd_no_breach_below_limit():
+    # -10% vs HWM (< 20% limit) -> no breach, not halted, no cancel.
+    guard, _ = _seed_guard(hwm=110_000.0)
+    broker = LiqBroker([], equity=100_000.0)
+    chan = FakeChannel()
+    restore = _install(broker, chan)
+    restore_g = _install_guard(guard)
+    try:
+        asyncio.run(lm.run_live_risk_check())
+    finally:
+        restore_g()
+        restore()
+    ok = (not guard.is_halted()) and broker.cancelled == 0 and not chan.msgs
+    check("rolling_dd_no_breach_below_limit", ok, "")
+
+
 if __name__ == "__main__":
     test_implausible_loss_not_closed()
     test_normal_stop_still_closes()
@@ -298,6 +391,9 @@ if __name__ == "__main__":
     test_stop_says_closed_only_when_position_clears()
     test_stop_says_submitted_when_not_cleared()
     test_stop_submit_failure_reported_truthfully()
+    test_rolling_dd_breach_halts_cancels_no_liquidate()
+    test_rolling_dd_breach_liquidates_when_configured()
+    test_rolling_dd_no_breach_below_limit()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)

@@ -21,6 +21,7 @@ from connectors.brokers import get_broker
 from control.channel import get_control_channel
 from risk.close_guard import get_close_guard, reset_close_guard
 from risk.config import get_risk_limits
+from risk.rolling_drawdown import get_rolling_dd_guard
 
 log = logging.getLogger(__name__)
 
@@ -59,10 +60,19 @@ async def run_live_risk_check() -> None:
         _session_start_equity = equity
         log.info("[live_risk] Session start equity set: $%s", f"{equity:,.0f}")
 
-    # ── Portfolio-level drawdown check ────────────────────────────────────────
+    # ── Portfolio-level intraday (session) drawdown check ─────────────────────
     drawdown = (_session_start_equity - equity) / _session_start_equity
     if drawdown >= limits.intraday_loss_limit:
         await _handle_portfolio_breach(drawdown, equity)
+        return  # already acted; skip per-position checks this cycle
+
+    # ── Rolling high-water-mark drawdown check (account-level, persists across ──
+    #    restarts; halts GP rebalances on breach). Independent of the session
+    #    baseline above -- it measures decline from the all-time equity peak.
+    guard = get_rolling_dd_guard()
+    hwm, rolling_dd = guard.update(equity)
+    if rolling_dd >= limits.rolling_drawdown_limit and not guard.is_halted():
+        await _handle_rolling_drawdown_breach(rolling_dd, equity, hwm, guard)
         return  # already acted; skip per-position checks this cycle
 
     # ── Per-position stop-loss check ──────────────────────────────────────────
@@ -140,6 +150,32 @@ async def _handle_portfolio_breach(drawdown: float, equity: float) -> None:
     else:
         msg += "\nPositions left open — manual review required."
 
+    log.error("[live_risk] %s", msg.replace("\n", " "))
+    await get_control_channel().notify(msg)
+
+
+async def _handle_rolling_drawdown_breach(
+    drawdown: float, equity: float, hwm: float, guard
+) -> None:
+    """Rolling high-water-mark drawdown breached -- cancel open orders, HALT further GP
+    rebalances (persisted; cleared by an operator /resume), alert, and optionally
+    liquidate. Mirrors _handle_portfolio_breach: no auto-liquidation unless configured."""
+    limits = get_risk_limits()
+    broker = get_broker()
+    cancelled = broker.cancel_all_orders()
+    guard.halt(f"rolling drawdown {drawdown:.2%} from HWM ${hwm:,.0f}")
+    msg = (
+        f"🚨 **ROLLING DRAWDOWN BREACH** 🚨\n"
+        f"Book down {drawdown:.2%} from high-water-mark ${hwm:,.0f} (equity ${equity:,.0f}) "
+        f"≥ {limits.rolling_drawdown_limit:.0%}\n"
+        f"Cancelled {cancelled} open order(s). GP rebalances HALTED — manual review; "
+        f"/resume to re-enable."
+    )
+    if limits.rolling_dd_liquidate:
+        closed = broker.liquidate_all()
+        msg += f"\nLiquidated {closed} position(s)."
+    else:
+        msg += "\nPositions left open — no auto-liquidation."
     log.error("[live_risk] %s", msg.replace("\n", " "))
     await get_control_channel().notify(msg)
 

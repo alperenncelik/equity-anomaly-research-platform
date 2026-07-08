@@ -124,12 +124,153 @@ def test_flag_does_not_affect_cadence():
     check("flag_does_not_affect_cadence", ok, "")
 
 
+# ── Rolling-drawdown halt gates GP rebalances ─────────────────────────────────
+import os as _os  # noqa: E402
+import tempfile as _tempfile  # noqa: E402
+
+import risk.rolling_drawdown as rdd  # noqa: E402
+
+
+class _FakeSnap:
+    def __init__(self):
+        self.next = ("human_gate_node",)
+        self.values = {}
+
+
+class _FakeGraph:
+    def __init__(self):
+        self.streamed = False
+
+    async def astream(self, state, config=None):
+        self.streamed = True
+        yield {"research_node": {}}
+
+    async def aget_state(self, config):
+        return _FakeSnap()
+
+
+class _FakeBroker:
+    def get_account_equity(self):
+        return 100_000.0
+
+
+class _RecCh:
+    def __init__(self):
+        self.msgs = []
+
+    async def notify(self, m):
+        self.msgs.append(m)
+
+    async def present_approval(self, *a, **k):
+        pass
+
+
+def _install_sched(halted: bool):
+    guard = rdd.RollingDrawdownGuard(path=_os.path.join(_tempfile.mkdtemp(), "s.json"))
+    if halted:
+        guard.halt("test")
+    keys = [
+        "is_active",
+        "get_broker",
+        "GRAPH",
+        "get_control_channel",
+        "get_rolling_dd_guard",
+        "record_heartbeat",
+    ]
+    saved = {k: getattr(scheduler, k) for k in keys}
+    fg, rec = _FakeGraph(), _RecCh()
+    scheduler.is_active = lambda: True
+    scheduler.get_broker = lambda: _FakeBroker()
+    scheduler.GRAPH = fg
+    scheduler.get_control_channel = lambda: rec
+    scheduler.get_rolling_dd_guard = lambda: guard
+    scheduler.record_heartbeat = lambda *a, **k: None
+
+    def restore():
+        for k, v in saved.items():
+            setattr(scheduler, k, v)
+
+    return fg, rec, restore
+
+
+def test_gp_rebalance_gated_when_rolling_dd_halted():
+    fg, rec, restore = _install_sched(halted=True)
+    try:
+        asyncio.run(scheduler.job_morning_pipeline(force_run_kind="gp_rebalance"))
+    finally:
+        restore()
+    ok = fg.streamed is False and any("HALTED" in m for m in rec.msgs)  # skipped, alerted
+    check(
+        "gp_rebalance_gated_when_rolling_dd_halted", ok, f"streamed={fg.streamed} msgs={rec.msgs}"
+    )
+
+
+def test_daily_path_not_gated_by_rolling_dd_halt():
+    # even with the rolling halt set, a DAILY (pead/pairs) run is NOT gated -> proceeds.
+    fg, rec, restore = _install_sched(halted=True)
+    try:
+        asyncio.run(scheduler.job_morning_pipeline(force_run_kind="daily"))
+    finally:
+        restore()
+    check("daily_path_not_gated_by_rolling_dd_halt", fg.streamed is True, f"streamed={fg.streamed}")
+
+
+def test_gp_rebalance_proceeds_when_not_halted():
+    fg, rec, restore = _install_sched(halted=False)
+    try:
+        asyncio.run(scheduler.job_morning_pipeline(force_run_kind="gp_rebalance"))
+    finally:
+        restore()
+    check("gp_rebalance_proceeds_when_not_halted", fg.streamed is True, f"streamed={fg.streamed}")
+
+
+def test_resume_clears_rolling_dd_halt():
+    import control.channel as cc
+    import control.switch as sw
+
+    guard = rdd.RollingDrawdownGuard(path=_os.path.join(_tempfile.mkdtemp(), "s.json"))
+    guard.halt("test")
+    o_guard = rdd._GUARD
+    rdd.set_rolling_dd_guard(guard)
+    o_resume = sw.resume
+    sw.resume = lambda: None  # avoid the Redis-backed kill-switch write in a test
+
+    class _Ch(cc.BaseControlChannel):
+        def __init__(self):
+            self.msgs = []
+
+        async def notify(self, m):
+            self.msgs.append(m)
+
+        async def alert(self, m):
+            pass
+
+        async def send_report(self, m):
+            pass
+
+        async def present_approval(self, *a, **k):
+            pass
+
+    ch = _Ch()
+    try:
+        asyncio.run(ch.resume())
+    finally:
+        sw.resume = o_resume
+        rdd.set_rolling_dd_guard(o_guard)
+    ok = guard.is_halted() is False and any("Rolling-drawdown" in m for m in ch.msgs)
+    check("resume_clears_rolling_dd_halt", ok, f"halted={guard.is_halted()}")
+
+
 if __name__ == "__main__":
     test_flag_true_enqueues_exactly_one_job()
     test_flag_false_enqueues_nothing()
     test_flag_true_but_gp_not_live_skips()
     test_on_demand_routes_through_scheduled_path()
     test_flag_does_not_affect_cadence()
+    test_gp_rebalance_gated_when_rolling_dd_halted()
+    test_daily_path_not_gated_by_rolling_dd_halt()
+    test_gp_rebalance_proceeds_when_not_halted()
+    test_resume_clears_rolling_dd_halt()
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
     print(f"RESULT: {passed}/{len(results)} gp-rebalance-now checks passed")

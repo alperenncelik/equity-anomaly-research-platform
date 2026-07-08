@@ -136,9 +136,11 @@ class BaseControlChannel(ABC):
 
     async def resume(self) -> None:
         from control.switch import resume as _resume
+        from risk.rolling_drawdown import get_rolling_dd_guard
 
         _resume()
-        await self.notify("✅ Bot re-activated.")
+        get_rolling_dd_guard().resume()  # also clear a rolling-drawdown halt (GP rebalances)
+        await self.notify("✅ Bot re-activated. Rolling-drawdown halt cleared (if any).")
 
     # ── inbound: per-position approval ──
     async def approve_position(self, thread_id: str, ticker: str) -> None:
