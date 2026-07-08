@@ -46,6 +46,20 @@ def test_report_has_legs_sectors_and_neutrality():
     check("report_has_legs_sectors_and_neutrality", ok, "")
 
 
+def test_net_signs_by_side_not_by_size_sign():
+    # Robustness: even if size_usd arrives SIGNED (short = -2000, the old gp_live bug),
+    # the report must sign by SIDE via abs() -> net stays ~0, not = gross.
+    signals = [
+        {"ticker": "L", "side": "long", "strategy": "gp", "size_usd": 2000.0, "weight": 0.02},
+        {"ticker": "S", "side": "short", "strategy": "gp", "size_usd": -2000.0, "weight": 0.02},
+    ]
+    rep = format_basket_report(
+        signals, {"L": 0.4, "S": 0.05}, {"L": "Tech", "S": "Tech"}, 100000.0, 10, 8, "x"
+    )
+    ok = "net=$0" in rep and "gross=$4,000" in rep  # net nets to 0, gross is the sum of |size|
+    check("net_signs_by_side_not_by_size_sign", ok, "")
+
+
 def test_report_handles_empty_and_missing_gp():
     # No signals -> renders header with zero counts, no crash.
     rep = format_basket_report([], {}, {}, 100000.0, universe_n=0, ranked_n=0, as_of=None)
@@ -60,6 +74,7 @@ def test_report_handles_empty_and_missing_gp():
 
 if __name__ == "__main__":
     test_report_has_legs_sectors_and_neutrality()
+    test_net_signs_by_side_not_by_size_sign()
     test_report_handles_empty_and_missing_gp()
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)

@@ -54,8 +54,10 @@ def format_basket_report(
         (s for s in signals if s["side"] == "short"),
         key=lambda s: (gp_scores.get(s["ticker"], float("inf")), s["ticker"]),
     )
+    # size_usd is a POSITIVE magnitude; `side` carries direction (codebase convention).
+    # Sign by SIDE via abs() so a mis-signed size_usd can never double-negate the net.
     gross = sum(abs(float(s["size_usd"])) for s in signals)
-    net = sum(float(s["size_usd"]) * (1 if s["side"] == "long" else -1) for s in signals)
+    net = sum(abs(float(s["size_usd"])) * (1 if s["side"] == "long" else -1) for s in signals)
     sec_long = Counter((sectors.get(s["ticker"]) or "Unknown") for s in longs)
     sec_short = Counter((sectors.get(s["ticker"]) or "Unknown") for s in shorts)
 

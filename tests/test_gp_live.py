@@ -38,6 +38,15 @@ def _universe(sector, n, gp_lo=0.0, gp_hi=0.4):
     return funds, secs
 
 
+def _signed_net(sigs):
+    # size_usd is a POSITIVE magnitude; direction comes from side.
+    return sum(s["size_usd"] * (1 if s["side"] == "long" else -1) for s in sigs)
+
+
+def _leg_weight(sigs, side):
+    return sum(s["weight"] for s in sigs if s["side"] == side)
+
+
 def test_ranking_quintiles_and_dollar_neutral():
     # One sector, 10 names, GP increasing with index. Quintile (k=2): long top 2
     # (highest GP), short bottom 2 (lowest). No cap binds (max_names_per_leg large).
@@ -46,8 +55,9 @@ def test_ranking_quintiles_and_dollar_neutral():
     longs = {s["ticker"] for s in sigs if s["side"] == "long"}
     shorts = {s["ticker"] for s in sigs if s["side"] == "short"}
     ok = longs == {"T08", "T09"} and shorts == {"T00", "T01"}
-    ok &= abs(sum(s["weight"] for s in sigs)) < 1e-9  # dollar-neutral
-    ok &= abs(sum(s["weight"] for s in sigs if s["weight"] > 0) - 0.5) < 1e-9  # 0.5 long leg
+    ok &= abs(_signed_net(sigs)) < 1e-6  # dollar-neutral (signed by side)
+    ok &= abs(_leg_weight(sigs, "long") - 0.5) < 1e-9  # 0.5 long leg
+    ok &= all(s["weight"] > 0 and s["size_usd"] > 0 for s in sigs)  # POSITIVE magnitudes
     ok &= all(s["strategy"] == "gp" for s in sigs)
     ok &= all(abs(s["size_usd"] - s["weight"] * 100_000.0) < 0.01 for s in sigs)  # sizing
     check(
@@ -68,7 +78,7 @@ def test_sector_neutral_when_cap_does_not_bind():
     n_long_tech = sum(1 for t in longs if t.startswith("T"))
     n_long_en = sum(1 for t in longs if t.startswith("E"))
     ok = n_long_tech == 2 and n_long_en == 2 and len(longs) == 4 and len(shorts) == 4
-    ok &= abs(sum(s["weight"] for s in sigs)) < 1e-9
+    ok &= abs(_signed_net(sigs)) < 1e-6
     check(
         "sector_neutral_when_cap_does_not_bind", ok, f"long_tech={n_long_tech} long_en={n_long_en}"
     )
@@ -98,7 +108,7 @@ def test_top_k_cap_per_leg_and_dollar_neutral():
     short_tk = {s["ticker"] for s in shorts}
     ok = long_tk == {"T27", "T28", "T29"} and short_tk == {"T00", "T01", "T02"}
     ok &= len(longs) == 3 and len(shorts) == 3
-    ok &= abs(sum(s["weight"] for s in sigs)) < 1e-6  # still dollar-neutral
+    ok &= abs(_signed_net(sigs)) < 1e-6  # still dollar-neutral
     ok &= abs(longs[0]["weight"] - (0.5 / 3)) < 1e-6  # each long name = 0.5/3 (6-dp rounded)
     check(
         "top_k_cap_per_leg_and_dollar_neutral",
@@ -108,12 +118,33 @@ def test_top_k_cap_per_leg_and_dollar_neutral():
 
 
 def test_cap_legs_no_cap_when_k_nonpositive():
+    # _cap_legs returns SIGNED weights internally (run_gp_strategy converts to magnitude).
     w = {"A": 0.25, "B": 0.25, "C": -0.25, "D": -0.25}
     gp = {"A": 0.4, "B": 0.3, "C": 0.1, "D": 0.05}
-    out = _cap_legs(w, gp, 0)  # k<=0 -> no cap; re-weight both legs to 0.5
+    sec = {"A": "S", "B": "S", "C": "S", "D": "S"}
+    out = _cap_legs(w, gp, sec, 0)  # k<=0 -> no cap; re-weight both legs to 0.5
     ok = set(out) == {"A", "B", "C", "D"} and abs(sum(out.values())) < 1e-9
     ok &= abs(out["A"] - 0.25) < 1e-9 and abs(out["C"] + 0.25) < 1e-9
     check("cap_legs_no_cap_when_k_nonpositive", ok, f"out={out}")
+
+
+def test_cap_is_sector_balanced_per_leg():
+    # Two sectors; GP arranged so a GLOBAL top-K cap would tilt sectors (Tech has the
+    # most extreme longs, Energy the most extreme shorts). The sector-balanced cap must
+    # keep per-sector long count == short count -> zero per-sector net names.
+    # Tech: high GP (longs strong); Energy: low GP (shorts strong).
+    ft, st = _universe("Tech", 10, gp_lo=0.30, gp_hi=0.60)
+    fe, se = _universe("Energy", 10, gp_lo=-0.10, gp_hi=0.20)
+    funds, secs = {**ft, **fe}, {**st, **se}
+    sigs = run_gp_strategy(funds, secs, 100_000.0, max_names_per_leg=2)  # 2 pairs total
+    from collections import Counter
+
+    long_sec = Counter(secs[s["ticker"]] for s in sigs if s["side"] == "long")
+    short_sec = Counter(secs[s["ticker"]] for s in sigs if s["side"] == "short")
+    # every sector present must have EQUAL long and short counts (net names == 0)
+    ok = all(long_sec.get(k, 0) == short_sec.get(k, 0) for k in set(long_sec) | set(short_sec))
+    ok &= abs(_signed_net(sigs)) < 1e-6  # dollar-neutral
+    check("cap_is_sector_balanced_per_leg", ok, f"long={dict(long_sec)} short={dict(short_sec)}")
 
 
 # ── committed live universe (runtime-safe, no data/ dependency) ─────────────────
@@ -166,15 +197,54 @@ def test_dry_run_build_produces_nonempty_basket():
     check("dry_run_build_produces_nonempty_basket", ok, f"n_signals={len(sigs)}")
 
 
+def test_gp_orders_are_dollar_neutral_via_rebalance():
+    # The ACTUAL orders (not just the display) must be dollar-neutral: short-leg names
+    # -> SELL, long-leg -> BUY, and the whole book nets ~$0. Flat starting book.
+    import connectors.order_builder as ob
+    from connectors.order_builder import rebalance_orders
+
+    ft, st = _universe("Tech", 20)
+    fe, se = _universe("Energy", 20)
+    funds, secs = {**ft, **fe}, {**st, **se}
+    sigs = run_gp_strategy(funds, secs, 100_000.0, max_names_per_leg=4)
+
+    class _FlatBroker:
+        def get_positions(self):
+            return []
+
+    orig = ob.get_last_price
+    ob.get_last_price = lambda t: 100.0
+    try:
+        orders = rebalance_orders(sigs, _FlatBroker())
+    finally:
+        ob.get_last_price = orig
+
+    long_names = {s["ticker"] for s in sigs if s["side"] == "long"}
+    short_names = {s["ticker"] for s in sigs if s["side"] == "short"}
+    long_ok = all(o["side"] == "buy" for o in orders if o["ticker"] in long_names)
+    short_ok = all(o["side"] == "sell" for o in orders if o["ticker"] in short_names)
+    # signed dollar exposure (buy +, sell -) at $100/share
+    net_dollar = sum((o["qty"] if o["side"] == "buy" else -o["qty"]) for o in orders) * 100.0
+    short_dollar = sum(-o["qty"] for o in orders if o["ticker"] in short_names) * 100.0
+    ok = long_ok and short_ok and abs(net_dollar) < 100.0 and short_dollar < 0
+    check(
+        "gp_orders_are_dollar_neutral_via_rebalance",
+        ok,
+        f"net=${net_dollar:.0f} short=${short_dollar:.0f}",
+    )
+
+
 if __name__ == "__main__":
     test_ranking_quintiles_and_dollar_neutral()
     test_sector_neutral_when_cap_does_not_bind()
     test_cogs_and_assets_hygiene_drop()
     test_top_k_cap_per_leg_and_dollar_neutral()
     test_cap_legs_no_cap_when_k_nonpositive()
+    test_cap_is_sector_balanced_per_leg()
     test_current_universe_committed_file_nonempty()
     test_current_universe_reads_given_path_no_data_dep()
     test_dry_run_build_produces_nonempty_basket()
+    test_gp_orders_are_dollar_neutral_via_rebalance()
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
     print(f"RESULT: {passed}/{len(results)} gp-live checks passed")

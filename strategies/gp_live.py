@@ -40,20 +40,50 @@ from qualfactor.signal import gross_profitability
 log = logging.getLogger(__name__)
 
 
-def _cap_legs(weights: dict[str, float], gp_scores: dict[str, float], k: int) -> dict[str, float]:
-    """Cap each leg to the top-`k` names by |GP| (longs = highest GP, shorts = lowest),
-    then equal-weight each leg to exactly GROSS_TARGET/2 so the capped book is gross
-    1.0 and dollar-neutral. k <= 0 means no cap. Deterministic (ticker tie-break).
+def _cap_legs(
+    weights: dict[str, float],
+    gp_scores: dict[str, float],
+    sectors: dict[str, str | None],
+    k: int,
+) -> dict[str, float]:
+    """SECTOR-BALANCED capacity cap: keep the strongest names per leg while holding the
+    per-sector long/short counts EQUAL, so the capped $100k book stays market- AND
+    sector-neutral (a plain global top-K by |GP| reintroduced sector bets, e.g.
+    Industrials 1 long / 8 short). Each leg is then equal-weighted to exactly
+    GROSS_TARGET/2 (gross 1.0, dollar-neutral). k <= 0 means no cap.
+
+    Mechanism (only WHICH names the cap keeps changes; the GP formula / quintile ranking
+    from qualfactor.target_weights are unchanged): within each sector, pair the i-th
+    highest-GP long with the i-th lowest-GP short and rank pairs by long-minus-short GP
+    spread; keep the top-k pairs across all sectors. Each kept pair adds one long AND one
+    short to the SAME sector, so per-sector counts stay balanced by construction.
 
     The frozen PER_NAME_CAP (a concentration guard for the ~300-name backtest book) is
-    NOT re-applied here: the top-K cap IS the concentration control, and at the default
-    K=25 the equal weight (0.5/25 = 0.02) equals that cap anyway. This keeps the live
-    book at the intended gross 1.0 for any K rather than shrinking it."""
-    longs = [t for t, w in weights.items() if w > 0]
-    shorts = [t for t, w in weights.items() if w < 0]
+    NOT re-applied: the top-K cap IS the concentration control, and at K=25 the equal
+    weight (0.5/25 = 0.02) equals that cap anyway."""
+    longs_by_sec: dict[str, list[str]] = {}
+    shorts_by_sec: dict[str, list[str]] = {}
+    for t, w in weights.items():
+        sec = sectors.get(t) or "Unknown"
+        (longs_by_sec if w > 0 else shorts_by_sec).setdefault(sec, []).append(t)
+    for sec, names in longs_by_sec.items():
+        names.sort(key=lambda t: (-gp_scores[t], t))  # strongest longs first
+    for sec, names in shorts_by_sec.items():
+        names.sort(key=lambda t: (gp_scores[t], t))  # strongest shorts first
+
+    pairs: list[tuple[float, str, int, str, str]] = []
+    for sec in set(longs_by_sec) & set(shorts_by_sec):
+        m = min(len(longs_by_sec[sec]), len(shorts_by_sec[sec]))
+        for i in range(m):
+            lt, st = longs_by_sec[sec][i], shorts_by_sec[sec][i]
+            spread = gp_scores[lt] - gp_scores[st]  # long-vs-short GP spread (signal strength)
+            pairs.append((spread, sec, i, lt, st))
+    pairs.sort(key=lambda p: (-p[0], p[1], p[2]))  # strongest spread first; deterministic
     if k and k > 0:
-        longs = sorted(longs, key=lambda t: (-gp_scores[t], t))[:k]
-        shorts = sorted(shorts, key=lambda t: (gp_scores[t], t))[:k]
+        pairs = pairs[:k]
+
+    longs = [p[3] for p in pairs]
+    shorts = [p[4] for p in pairs]
     out: dict[str, float] = {}
     if longs:
         wl = GROSS_TARGET / 2.0 / len(longs)
@@ -78,8 +108,21 @@ def run_gp_strategy(
     fundamentals: {ticker: as_of fundamentals row (fundpanel/get_fundamentals_history
     shape) or None}. sectors: {ticker: GICS sector or None}. GP is computed with the
     frozen hygiene (cogs>0, assets>0); names failing it are dropped. Sector-neutral
-    dollar-neutral quintiles (frozen qualfactor.portfolio.target_weights), then capped
-    to top-K/leg. size_usd = weight * capital. Returns signals sorted by ticker.
+    dollar-neutral quintiles (frozen qualfactor.portfolio.target_weights), then a
+    SECTOR-BALANCED top-K/leg capacity cap.
+
+    NOTE (faithfulness to the frozen backtest): the universe is NOT filtered by sector,
+    so Financials and Real Estate names whose statements report cost_of_revenue>0 &
+    total_assets>0 are INCLUDED even though gross profitability is not economically
+    meaningful for them -- exactly as in the frozen qualfactor backtest (which excludes
+    only by the cogs/assets hygiene, and drops the many COGS-null financials). The
+    frozen def also has NO GP-magnitude cap, so a corrupt denominator can yield an
+    implausible GP (e.g. a mis-reported total_assets); such names are left in to match
+    the backtest rather than silently deviate from it.
+
+    CONVENTION: size_usd and weight are POSITIVE magnitudes; `side` carries the
+    direction (matching pead/pairs and risk.rule_engine._signed). Returns signals
+    sorted by ticker.
     """
     names = universe if universe is not None else list(fundamentals.keys())
     gp_scores: dict[str, float] = {}
@@ -96,18 +139,18 @@ def run_gp_strategy(
         per_name_cap=PER_NAME_CAP,
         min_sector_names=MIN_SECTOR_NAMES,
     )
-    weights = _cap_legs(weights, gp_scores, int(max_names_per_leg))
+    weights = _cap_legs(weights, gp_scores, sectors, int(max_names_per_leg))
 
     signals: list[dict] = []
     for t in sorted(weights):
-        w = float(weights[t])
+        w = float(weights[t])  # signed leg weight (long > 0, short < 0)
         signals.append(
             {
                 "ticker": t,
-                "weight": round(w, 6),
+                "weight": round(abs(w), 6),  # POSITIVE magnitude; side carries direction
                 "side": "long" if w > 0 else "short",
                 "strategy": "gp",
-                "size_usd": round(w * float(capital_usd), 2),
+                "size_usd": round(abs(w) * float(capital_usd), 2),  # POSITIVE notional
             }
         )
     log.info(
