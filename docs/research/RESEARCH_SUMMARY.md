@@ -1,12 +1,12 @@
 # Edge research — executive summary
 
-One-page verdict on the systematic-edge search: **11 completed pre-registered
+One-page verdict on the systematic-edge search: **12 completed pre-registered
 family tests** — six on a closed ~455-name US large-cap universe (2022-2026),
-then replications, a survivorship-delta experiment, and two new hypotheses on a
-survivorship-free point-in-time universe (2015-2026) under the Deflated-Sharpe
-anti-p-hacking rule. Full narrative + evidence:
-[`edge-research-log.md`](edge-research-log.md) (sections 1-14); every number
-traces to a committed JSON in [`../../results/`](../../results/).
+then replications, a survivorship-delta experiment, two new hypotheses, and a
+gross-profitability quality cross-section on a survivorship-free point-in-time
+universe (2015-2026) under the Deflated-Sharpe anti-p-hacking rule. Full
+narrative + evidence: [`edge-research-log.md`](edge-research-log.md) (sections
+1-15); every number traces to a committed JSON in [`../../results/`](../../results/).
 
 ## Verdict table
 
@@ -22,6 +22,7 @@ traces to a committed JSON in [`../../results/`](../../results/).
 | **Residual momentum (H2) replication** (same source/windows) -- `replication_registration_2026-07.json` | same section-9 bars, unchanged | **Sharpe -0.27 primary** (5/6 bars fail; **raw BEATS residual** -0.20 vs -0.27), -0.10 secondary; counter-cyclical (R4 all-weather label) but bars fail; low-n 2020 leg flips sign +3.77 -> -2.41 | **NO-GO** (sec. 11) |
 | **Defensive low-volatility (C1 / H1b)** -- PIT tier1+2 total-return 2015-2026, total-vol sort, dollar-neutral, `|beta|` gate, DSR N=10 (`lowvol/params.py`) | Sharpe > 0.3 - PF > 1.05 - %pos > 60 - maxDD <= 15% - `\|beta\|` < 0.15 - DSR >= 0.95 | **Sharpe 0.15**, PF 0.83, %pos 24%, maxDD -94.6%, **aligned beta -0.53 (short-beta EVERY fold -- the section-8 leak signature)**; all-weather gate passes (+0.57) but the book is short-market, not market-neutral; 5/5 bars + DSR fail | **NO-GO** (sec. 13) |
 | **Small/mid-cap PEAD (C2, tier2/3)** -- PIT tier2/3 total-return 2015-2026, hedged-long, **ADV cost model** + 10% participation cap, 1.0x gross cap, DSR N=11 (`peadmc/params.py`) | Sharpe > 0.3 - PF > 1.05 - %pos > 60 - maxDD <= 15% - `\|beta\|` < 0.15 (NET of ADV costs) - DSR >= 0.95 | **drift is real GROSS (Sharpe 0.30, +41%) but realistic ADV costs HALVE it to net Sharpe 0.14 (+10%)** -- the gross-to-net gap IS the finding (Chordia et al. 2009 confirmed); 4/5 bars fail (beta -0.01 passes, hedge clean), DSR 0.00, 2x-cost stress negative; participation cap never binds at $100k (costs not capacity) | **NO-GO** (sec. 14) |
+| **Gross-profitability quality (Q1)** -- Novy-Marx (2013) (revenue-COGS)/assets, PIT tier1+2 total-return 2015-2026, dollar- + sector-neutral quintile, monthly rebalance, DSR N=12 (`qualfactor/params.py`) | Sharpe > 0.3 - PF > 1.05 - %pos > 60 - maxDD <= 15% - `\|beta\|` < 0.15 - DSR >= 0.95 | **FIRST book to clear all 5 headline bars**: net Sharpe **0.46**, PF 1.08, %pos 81%, maxDD 11.6%, `\|beta\|` 0.04 (clean market-neutral -- mixed-sign beta across folds, NOT the sec-8/13 short-beta leak; all-weather on the legs the window spans); but **DSR 0.028 << 0.95** at N=12 -- a modest, fat-tailed edge (skew -1.40, kurt 20) found late in a multiple-testing program | **NO-GO** (DSR gate; sec. 15) |
 
 **Bottom line: no validated all-weather deployable edge -- six families tested, zero
 survivors.** The only survivor net of market (the short-hedged PEAD book) is real but
@@ -32,6 +33,20 @@ only), bars in `params.py` before any run, stopping rules honored (no sweeps, no
 -- and both are honest NO-GOs. The remaining directions all need data the platform lacks
 (a second bear of history, point-in-time fundamentals, or volume/ADV), so the next step
 is a **data-capability decision, not another closes-only hypothesis.**
+
+**Quality-factor result (2026-07-07, section 15).** The first fundamentals-based cross-section
+-- Novy-Marx gross profitability, (revenue-COGS)/assets, on the PIT universe -- is the
+**closest near-miss yet.** It is the FIRST book to clear all five headline bars (net Sharpe
+0.46, PF 1.08, %pos 81%, maxDD 11.6%, aligned `|beta|` 0.04) and does so honestly: clean
+market-neutrality (mixed-sign beta across folds -- not the sections-8/13 short-beta leak) and
+all-weather on the legs the 2015-2026 window spans (SPY-below-200dMA +1.23, 2022 +0.97). It
+still FAILS the anti-p-hacking gate -- **DSR 0.028 << 0.95 at N=12** -- because the edge is
+modest (0.46 annual) and fat-tailed (skew -1.40, kurtosis 20), exactly the profile the
+deflated-Sharpe rule is built to reject late in a multiple-testing program. NO-GO, nothing
+deployed. The binding constraint is now the return DISTRIBUTION and the trial count, not a
+beta leak -- so the honest next step is an out-of-sample confirmation on independent,
+longer-history survivorship-free data (a Sharadar-based 1998-2026 replication covering the
+2000/2008 bears), separately pre-registered, not a re-run of the frozen config.
 
 **Replication update (2026-07-03, sections 10-11).** With the EODHD entitlement the two
 deployable-adjacent books were re-run pre-registered on STRICTLY UNSEEN 2015-2021 data
