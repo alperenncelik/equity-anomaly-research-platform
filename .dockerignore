@@ -30,3 +30,7 @@ data/
 **/cache/
 *_cache/
 backtest_cache/
+
+# KEEP in the image: the live GP book reads universe/live_tier1_2.json at runtime
+# (data/ is excluded above and shadowed by the /app/data volume). Do NOT add a
+# pattern that excludes universe/.
