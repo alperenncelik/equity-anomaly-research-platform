@@ -141,6 +141,9 @@ def evaluate_risk(
             )
 
     # ── 7. Correlation concentration (opt-in; needs a price provider) ─────────
+    # Scoped by strategy: governs only pead/pairs by default; the diversified gp factor
+    # book is exempt (correlated same-sector names are expected). Every OTHER risk check
+    # above/below still applies to gp.
     if limits.correlation_enabled and price_provider is not None:
         violations.extend(
             check_correlation(
@@ -148,6 +151,7 @@ def evaluate_risk(
                 price_provider,
                 limits.correlation_limit,
                 limits.correlation_lookback,
+                check_strategies=limits.correlation_check_strategies,
             )
         )
 
@@ -258,16 +262,26 @@ def check_correlation(
     price_provider,
     limit: float,
     lookback: int,
+    check_strategies=None,
 ) -> list[str]:
     """
     Flag pairs of DISTINCT positions whose daily log returns are too correlated
     (concentration risk). The two legs of one pair share a pair_id and are
     expected to be correlated, so they are represented once (their "a" leg) and
     never compared against each other. Degrades to [] on any data error.
+
+    `check_strategies` (set of strategy tags) scopes the gate: only signals whose
+    strategy is in it participate in the correlation matrix. None = include ALL
+    (backward-compatible). A diversified factor book (strategy="gp") is exempted this
+    way -- correlated same-sector names are expected there and its risk is controlled
+    by breadth + dollar/sector-neutrality, not pairwise decorrelation.
     """
-    # One representative ticker per position (pair → its leg "a").
+    # One representative ticker per position (pair → its leg "a"), restricted to the
+    # governed strategies.
     reps: dict[str, str] = {}
     for s in signals:
+        if check_strategies is not None and s.get("strategy") not in check_strategies:
+            continue
         pair_id = s.get("pair_id")
         if pair_id is not None:
             if s.get("leg") == "a":

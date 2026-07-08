@@ -523,6 +523,49 @@ def test_correlation_disabled_by_default_skips():
     )
 
 
+def test_gp_exempt_from_correlation_but_pead_not():
+    # Two highly correlated same-sector names. The correlation gate must REJECT them as
+    # a pead book but EXEMPT them as a gp factor book (per correlation_check_strategies).
+    rs = np.random.RandomState(11)
+    base = np.cumsum(rs.randn(70)) + 100
+
+    class Prices:
+        def get_closes(self, ticker, lookback_days=60):
+            seed = zlib.crc32(ticker.encode()) % (2**32)
+            return list(base + np.random.RandomState(seed).randn(70) * 0.01)  # ~identical → corr~1
+
+        def get_fundamentals(self, ticker):
+            return {}  # sector Unknown → excluded from the sector check (isolates correlation)
+
+    enabled = replace(
+        LIMITS,
+        correlation_enabled=True,
+        correlation_limit=0.80,
+        correlation_lookback=60,
+        returns_lookback=60,
+        net_exposure_limit=1.0,
+        sector_net_exposure_limit=1.0,
+        var_limit_pct=1.0,
+        max_drawdown_limit=1.0,
+    )
+    corr_names = [
+        {"ticker": "CLSK", "side": "short", "size_usd": 2_000.0, "weight": 0.02},
+        {"ticker": "MARA", "side": "short", "size_usd": 2_000.0, "weight": 0.02},
+    ]
+    gp_book = [dict(s, strategy="gp") for s in corr_names]
+    pead_book = [dict(s, strategy="pead") for s in corr_names]
+
+    r_gp = evaluate_risk(gp_book, CAP, RISK_ON, price_provider=Prices(), limits=enabled)
+    r_pead = evaluate_risk(pead_book, CAP, RISK_ON, price_provider=Prices(), limits=enabled)
+    ok = not has(r_gp["violations"], "correlation") and has(r_pead["violations"], "correlation")
+    check(
+        "gp_exempt_from_correlation_but_pead_not",
+        ok,
+        f"gp={[v for v in r_gp['violations'] if 'orrelation' in v]} "
+        f"pead={[v for v in r_pead['violations'] if 'orrelation' in v]}",
+    )
+
+
 # ── Boundary tolerance (2026-07-02 abort regression) ──────────────────────────
 def test_position_at_cap_passes_with_nonround_equity():
     # With a NON-ROUND equity, a position sized AT the single-position cap must PASS.
@@ -629,6 +672,7 @@ if __name__ == "__main__":
     test_dynamic_sector_counts_against_limit()
     test_correlation_enabled_cost_and_scope()
     test_correlation_disabled_by_default_skips()
+    test_gp_exempt_from_correlation_but_pead_not()
     test_position_at_cap_passes_with_nonround_equity()
     test_genuine_over_cap_still_flagged()
     test_gp_position_cap_separate_from_pead_pairs()
