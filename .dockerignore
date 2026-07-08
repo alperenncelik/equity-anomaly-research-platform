@@ -21,3 +21,12 @@ __pycache__/
 .pytest_cache/
 .idea/
 .vscode/
+
+# Build bloat: offline research data + fetch caches. The runtime is scheduler.py
+# (the live pipeline); it never reads data/ or any cache dir (those are used only
+# by the OFFLINE backtests/research, which are not run in the container). Baking
+# them via `COPY . .` added ~150MB+ and filled the VPS disk.
+data/
+**/cache/
+*_cache/
+backtest_cache/
