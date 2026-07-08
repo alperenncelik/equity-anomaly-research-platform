@@ -33,14 +33,7 @@ import time
 from datetime import date
 
 from config.settings import get_settings
-from qualfactor.params import (
-    GROSS_TARGET,
-    MIN_SECTOR_NAMES,
-    N_BUCKETS,
-    PER_NAME_CAP,
-    UNIVERSE_SNAPSHOT_DIR,
-    UNIVERSE_TIERS,
-)
+from qualfactor.params import GROSS_TARGET, MIN_SECTOR_NAMES, N_BUCKETS, PER_NAME_CAP
 from qualfactor.portfolio import target_weights
 from qualfactor.signal import gross_profitability
 
@@ -130,14 +123,25 @@ def run_gp_strategy(
 # ── live composition root (network + on-disk monthly cache) ───────────────────
 
 
-def current_universe(today: str, snapshot_dir: str = UNIVERSE_SNAPSHOT_DIR, tiers=UNIVERSE_TIERS):
-    """Current investable universe = members of the snapshot effective for `today`
-    (latest committed pituniverse snapshot; a fresh liquid cross-section). A name
-    that has since delisted is dropped later when its price/fundamentals are
-    unavailable -- never invented."""
-    from pituniverse.membership import load_tiers
+def current_universe(path: str | None = None) -> list[str]:
+    """Current investable universe for the LIVE GP book, from the COMMITTED flat file
+    (config.live_universe_path, default universe/live_tier1_2.json).
 
-    return sorted(load_tiers(snapshot_dir, tiers).members_on(today))
+    RUNTIME-SAFE: no data/ or pituniverse dependency -- data/ is excluded from the
+    image and shadowed by the /app/data volume, so the live container cannot read the
+    snapshots. Regenerate the file offline with scripts/refresh_live_universe.py. A
+    name that has since delisted is dropped later when its price/fundamentals are
+    unavailable. Returns [] (logged) if the file is missing/unreadable -- the caller
+    then produces no basket rather than fabricate one."""
+    p = path or get_settings().live_universe_path
+    try:
+        with open(p) as f:
+            payload = json.load(f)
+    except (OSError, ValueError) as e:
+        log.error("[gp_live] live universe file %s unreadable (%s) -- empty universe", p, e)
+        return []
+    tickers = payload.get("tickers") if isinstance(payload, dict) else payload
+    return sorted({str(t) for t in (tickers or []) if t})
 
 
 def load_live_fundamentals(client, universe, cache_path, max_age_days, today, lag_days) -> dict:
@@ -204,7 +208,7 @@ def build_gp_signals(
     try:
         from connectors.eodhd_connector import EODHDClient
 
-        universe = current_universe(today)
+        universe = current_universe()
         fundamentals = load_live_fundamentals(
             EODHDClient(),
             universe,

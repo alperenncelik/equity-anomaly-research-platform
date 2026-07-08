@@ -162,6 +162,11 @@ class Settings(BaseSettings):
     # the TTL, to respect EODHD rate limits across the month.
     gp_fundamentals_cache_path: str = "data/live_gp_fundamentals.json"
     gp_fundamentals_max_age_days: int = 30
+    # COMMITTED current-universe list the LIVE GP book reads at runtime. It lives
+    # OUTSIDE data/ on purpose: data/ is excluded from the image (.dockerignore) and
+    # shadowed by the /app/data volume, so the live container cannot read the
+    # pituniverse snapshots. Regenerate quarterly with scripts/refresh_live_universe.py.
+    live_universe_path: str = "universe/live_tier1_2.json"
 
     # OFFLINE proof-of-edge (peadbt/) only: minimum |EPS surprise| to take a signed
     # trade. 0.0 = trade every plausible signed surprise (the base-edge default);

@@ -5,9 +5,12 @@ sector- & dollar-neutrality, the committed cogs/assets data-hygiene drop, and th
 top-K per-leg tradability cap. The factor definition is the frozen qualfactor one.
 """
 
+import json
+import os
 import sys
+import tempfile
 
-from strategies.gp_live import _cap_legs, run_gp_strategy
+from strategies.gp_live import _cap_legs, current_universe, run_gp_strategy
 
 results: list[tuple[str, bool]] = []
 
@@ -113,12 +116,65 @@ def test_cap_legs_no_cap_when_k_nonpositive():
     check("cap_legs_no_cap_when_k_nonpositive", ok, f"out={out}")
 
 
+# ── committed live universe (runtime-safe, no data/ dependency) ─────────────────
+def test_current_universe_committed_file_nonempty():
+    # The DEFAULT committed file (universe/live_tier1_2.json) loads a big, sorted,
+    # deduped, non-empty list -- the live container reads this, not data/.
+    u = current_universe()
+    ok = (
+        len(u) >= 100
+        and u == sorted(u)
+        and len(u) == len(set(u))
+        and all(isinstance(t, str) for t in u)
+    )
+    check("current_universe_committed_file_nonempty", ok, f"n={len(u)}")
+
+
+def test_current_universe_reads_given_path_no_data_dep():
+    # Reads an arbitrary flat file OUTSIDE data/ -> proves no data/ dependency.
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, "u.json")
+    with open(p, "w") as f:
+        json.dump({"as_of": "2026-06-30", "tiers": [1, 2], "tickers": ["ZZZ", "AAA", "AAA"]}, f)
+    u = current_universe(path=p)
+    ok = u == ["AAA", "ZZZ"]  # sorted + deduped
+    # a missing file -> [] (logged), never raises
+    ok &= current_universe(path=os.path.join(d, "nope.json")) == []
+    check("current_universe_reads_given_path_no_data_dep", ok, f"u={u}")
+
+
+def test_dry_run_build_produces_nonempty_basket():
+    # The committed universe + synthetic fundamentals over a subset -> a non-empty
+    # basket (the empty-universe blocker would have yielded []).
+    names = current_universe()[:30]
+    funds = {}
+    secs = {}
+    for i, tk in enumerate(names):
+        gp = 0.4 * i / (len(names) - 1)  # GP spread 0..0.4
+        funds[tk] = {
+            "total_revenue": 1000.0,
+            "cost_of_revenue": 1000.0 - gp * 1000.0,
+            "total_assets": 1000.0,
+        }
+        secs[tk] = "Tech"
+    sigs = run_gp_strategy(funds, secs, capital_usd=100_000.0, max_names_per_leg=25, universe=names)
+    ok = (
+        len(sigs) > 0
+        and any(s["side"] == "long" for s in sigs)
+        and any(s["side"] == "short" for s in sigs)
+    )
+    check("dry_run_build_produces_nonempty_basket", ok, f"n_signals={len(sigs)}")
+
+
 if __name__ == "__main__":
     test_ranking_quintiles_and_dollar_neutral()
     test_sector_neutral_when_cap_does_not_bind()
     test_cogs_and_assets_hygiene_drop()
     test_top_k_cap_per_leg_and_dollar_neutral()
     test_cap_legs_no_cap_when_k_nonpositive()
+    test_current_universe_committed_file_nonempty()
+    test_current_universe_reads_given_path_no_data_dep()
+    test_dry_run_build_produces_nonempty_basket()
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
     print(f"RESULT: {passed}/{len(results)} gp-live checks passed")
