@@ -31,9 +31,10 @@ def _pos(symbol, plpc):
 
 
 class FakeBroker:
-    def __init__(self, positions, equity=100_000.0):
+    def __init__(self, positions, equity=100_000.0, clears=False):
         self._positions = positions
         self._equity = equity
+        self._clears = clears  # True → close_position actually removes the position
         self.closed = []
         self.cancelled = 0
         self.open_orders = []  # symbols with a resting order
@@ -48,7 +49,9 @@ class FakeBroker:
         return [SimpleNamespace(symbol=s) for s in self.open_orders]
 
     def close_position(self, symbol):
-        self.closed.append(symbol)  # does NOT clear the position (simulates reject)
+        self.closed.append(symbol)
+        if self._clears:  # confirmed flatten → position gone; else it persists (reject)
+            self._positions = [p for p in self._positions if getattr(p, "symbol", None) != symbol]
 
     def cancel_all_orders(self):
         self.cancelled += 1
@@ -228,6 +231,63 @@ def test_two_stops_one_cycle_neither_flatten_canceled():
     check("two_stops_one_cycle_neither_flatten_canceled", ok, f"ops={broker.ops}")
 
 
+def test_stop_says_closed_only_when_position_clears():
+    # The flatten actually clears -> the message truthfully says "Position closed".
+    broker = FakeBroker([_pos("NKE", -0.12)], clears=True)
+    chan = FakeChannel()
+    restore = _install(broker, chan)
+    try:
+        asyncio.run(lm.run_live_risk_check())
+    finally:
+        restore()
+    ok = (
+        broker.closed == ["NKE"]
+        and any("Position closed at market" in m for m in chan.msgs)
+        and not any("not yet confirmed" in m for m in chan.msgs)
+    )
+    check("stop_says_closed_only_when_position_clears", ok, f"msgs={chan.msgs}")
+
+
+def test_stop_says_submitted_when_not_cleared():
+    # The flatten does NOT clear (squeeze/reject) -> must NOT claim it closed.
+    broker = FakeBroker([_pos("PENG", -0.20)])  # clears=False -> position persists
+    chan = FakeChannel()
+    restore = _install(broker, chan)
+    try:
+        asyncio.run(lm.run_live_risk_check())
+    finally:
+        restore()
+    ok = (
+        broker.closed == ["PENG"]
+        and any("not yet confirmed" in m for m in chan.msgs)
+        and not any("Position closed at market" in m for m in chan.msgs)
+    )
+    check("stop_says_submitted_when_not_cleared", ok, f"msgs={chan.msgs}")
+
+
+def test_stop_submit_failure_reported_truthfully():
+    # A real broker submit failure is reported as a SUBMIT failure (not a close), and
+    # the breaker is not tripped (no order went out).
+    class Boom(FakeBroker):
+        def close_position(self, symbol):
+            raise RuntimeError("submit rejected")
+
+    broker = Boom([_pos("XYZ", -0.20)])
+    chan = FakeChannel()
+    restore = _install(broker, chan)
+    try:
+        asyncio.run(lm.run_live_risk_check())
+    finally:
+        restore()
+    ok = (
+        broker.closed == []
+        and any("FAILED to submit" in m for m in chan.msgs)
+        and not any("Position closed at market" in m for m in chan.msgs)
+        and not any("CIRCUIT-BREAKER" in m for m in chan.msgs)
+    )
+    check("stop_submit_failure_reported_truthfully", ok, f"msgs={chan.msgs}")
+
+
 if __name__ == "__main__":
     test_implausible_loss_not_closed()
     test_normal_stop_still_closes()
@@ -235,6 +295,9 @@ if __name__ == "__main__":
     test_open_order_blocks_resubmit()
     test_flatten_survives_cleanup_and_cancel_before_close()
     test_two_stops_one_cycle_neither_flatten_canceled()
+    test_stop_says_closed_only_when_position_clears()
+    test_stop_says_submitted_when_not_cleared()
+    test_stop_submit_failure_reported_truthfully()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)

@@ -101,6 +101,27 @@ def _cancel_resting_orders(broker, symbol: str) -> None:
         log.warning("[live_risk] cancel_orders_for(%s) failed (non-fatal): %s", symbol, e)
 
 
+def _position_cleared(broker, symbol: str) -> bool:
+    """True only if `symbol` is no longer among the broker's open positions after a
+    close was submitted. On any error, return False — we never CLAIM a close cleared
+    when it cannot be confirmed (truthful messaging)."""
+    try:
+        held = {getattr(p, "symbol", None) for p in broker.get_positions()}
+    except Exception as e:
+        log.warning("[live_risk] could not confirm %s cleared: %s", symbol, e)
+        return False
+    return symbol not in held
+
+
+async def _safe_notify(text: str) -> None:
+    """Send an operator notification; a delivery failure is logged, never raised (it
+    must not crash the risk loop nor be misreported as a trading failure)."""
+    try:
+        await get_control_channel().notify(text)
+    except Exception as e:  # noqa: BLE001 — notifications must not crash the loop
+        log.error("[live_risk] notify failed (non-fatal): %s", e)
+
+
 async def _handle_portfolio_breach(drawdown: float, equity: float) -> None:
     """Portfolio-level hard limit hit — cancel all orders, alert, optional flatten."""
     limits = get_risk_limits()
@@ -138,33 +159,43 @@ async def _handle_position_stop(position, unrealized_pct: float) -> None:
         log.info("[live_risk] stop on %s suppressed — %s", symbol, reason)
         return
 
+    # ── Broker action, isolated: a notify failure must never be misreported as a
+    #    close failure. Clear THIS name's resting orders BEFORE the flatten (the old
+    #    close-then-cancel_all order canceled the flatten itself). ──
     try:
-        # Clear THIS name's resting orders BEFORE submitting the flatten. The old
-        # order (close then cancel_all_orders) canceled the just-submitted flatten
-        # itself (0 fill), so the position never cleared and the breaker tripped.
-        # Per-symbol + before-close: the flatten is never canceled by its cleanup,
-        # and a second stopping name in the same cycle can't cancel this flatten.
         _cancel_resting_orders(broker, symbol)
         broker.close_position(symbol)
-        just_tripped = guard.record_close(symbol)
-        msg = (
-            f"🛑 **STOP-LOSS** {symbol}\n"
-            f"Unrealised {unrealized_pct:.2%} ≤ -{get_risk_limits().single_position_stop:.0%}\n"
-            f"Position closed at market."
-        )
-        log.warning("[live_risk] %s", msg.replace("\n", " "))
-        await get_control_channel().notify(msg)
-        if just_tripped:
-            await get_control_channel().notify(
-                f"🚫 **CIRCUIT-BREAKER** {symbol}\n"
-                f"{guard.max_attempts} consecutive closes did not clear the position "
-                f"(likely a rejected/un-fillable flatten). No further auto-close this "
-                f"session — manual review needed."
-            )
     except Exception as e:
-        log.error("[live_risk] Failed to close %s on stop: %s", symbol, e)
-        await get_control_channel().notify(
-            f"⚠️ Stop-loss on {symbol} triggered but close FAILED: {e}"
+        log.error("[live_risk] Failed to submit close for %s on stop: %s", symbol, e)
+        await _safe_notify(f"⚠️ Stop-loss on {symbol}: close order FAILED to submit: {e}")
+        return
+
+    just_tripped = guard.record_close(symbol)
+
+    # ── Truthful wording: only claim "closed" when the position ACTUALLY cleared;
+    #    otherwise report it as submitted-not-yet-confirmed and let the CloseGuard
+    #    circuit-breaker handle a flatten that never clears. ──
+    cleared = _position_cleared(broker, symbol)
+    head = (
+        f"🛑 **STOP-LOSS** {symbol}\n"
+        f"Unrealised {unrealized_pct:.2%} ≤ -{get_risk_limits().single_position_stop:.0%}\n"
+    )
+    body = (
+        "Position closed at market."
+        if cleared
+        else (
+            "Close SUBMITTED at market — not yet confirmed (position still open; the "
+            "circuit-breaker will stop retrying if it never clears)."
+        )
+    )
+    log.warning("[live_risk] %s", (head + body).replace("\n", " "))
+    await _safe_notify(head + body)
+    if just_tripped:
+        await _safe_notify(
+            f"🚫 **CIRCUIT-BREAKER** {symbol}\n"
+            f"{guard.max_attempts} consecutive closes did not clear the position "
+            f"(likely a rejected/un-fillable flatten). No further auto-close this "
+            f"session — manual review needed."
         )
 
 
