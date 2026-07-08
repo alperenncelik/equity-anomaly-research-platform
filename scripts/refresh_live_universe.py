@@ -27,7 +27,13 @@ DEFAULT_OUT = "universe/live_tier1_2.json"
 
 def build(snapshot_dir: str, tiers) -> dict:
     """Flat tier1+2 member list from the LATEST snapshot file (parsed directly, so
-    there is no effective-date ambiguity). Sorted, deduped; native JSON."""
+    there is no effective-date ambiguity). Sorted, deduped; native JSON.
+
+    Also embeds a `sectors` map (ticker -> GICS sector) captured from the snapshot
+    members when they carry one, so the LIVE GP book needs NO sector fetch at runtime
+    (the sector-neutral construction reads this seed). Names without a snapshot sector
+    are simply absent from the map -- the runtime resolves them from the persistent
+    live sector cache / a one-time fetch. No sector is fabricated."""
     snaps = sorted(glob.glob(os.path.join(snapshot_dir, "*.json")))
     if not snaps:
         raise SystemExit(f"no pituniverse snapshots in {snapshot_dir}")
@@ -35,13 +41,21 @@ def build(snapshot_dir: str, tiers) -> dict:
     with open(latest) as f:
         d = json.load(f)
     tset = set(tiers)
-    tickers = sorted({m["code"] for m in d.get("members", []) if m.get("tier") in tset})
+    members = [m for m in d.get("members", []) if m.get("tier") in tset]
+    tickers = sorted({m["code"] for m in members})
+    sectors: dict[str, str] = {}
+    for m in members:
+        code = m.get("code")
+        sec = m.get("sector") or m.get("gics_sector")
+        if code and sec:
+            sectors[str(code)] = str(sec)
     return {
         "as_of": d.get("quarter_end") or os.path.basename(latest).replace(".json", ""),
         "tiers": sorted(tset),
         "source": "pituniverse latest snapshot tier1+2 members",
         "n": len(tickers),
         "tickers": tickers,
+        "sectors": sectors,
     }
 
 
@@ -52,12 +66,25 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     payload = build(args.snapshot_dir, UNIVERSE_TIERS)
+    # Non-destructive: keep a previously-committed sector for any current ticker the new
+    # snapshot did not carry one for, so re-running never WIPES known sectors (the live
+    # GP book seeds its sector-neutral construction from this map).
+    try:
+        with open(args.out) as f:
+            prev_sectors = json.load(f).get("sectors", {}) or {}
+    except (OSError, ValueError):
+        prev_sectors = {}
+    for t in payload["tickers"]:
+        if not payload["sectors"].get(t) and prev_sectors.get(t):
+            payload["sectors"][t] = prev_sectors[t]
+
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     with open(args.out, "w") as f:
         json.dump(payload, f, indent=1)
         f.write("\n")
     print(
-        f"wrote {args.out}: {payload['n']} tier{payload['tiers']} tickers as_of {payload['as_of']}"
+        f"wrote {args.out}: {payload['n']} tier{payload['tiers']} tickers "
+        f"({len(payload['sectors'])} with sectors) as_of {payload['as_of']}"
     )
     return 0
 
