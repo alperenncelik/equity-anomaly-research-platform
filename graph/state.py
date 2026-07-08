@@ -46,7 +46,7 @@ class PortfolioSignal(TypedDict):
     ticker: str
     weight: float  # target portfolio weight, sum ≤ 1
     side: Literal["long", "short"]
-    strategy: Literal["pairs", "pead"]
+    strategy: Literal["pairs", "pead", "gp"]
     size_usd: float  # notional
 
     # ── two-leg (statistical-arbitrage) linkage ──

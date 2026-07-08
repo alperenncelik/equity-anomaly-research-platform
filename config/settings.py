@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     # a diversified set of smaller positions; single-position + gross/net caps
     # still bind. A two-leg pair counts as ONE position toward this cap.
     risk_max_positions_per_strategy: int = 10
+    # A diversified cross-sectional book (the GP quality shadow-test) is inherently
+    # many-name, so it gets its own per-strategy position cap; pead/pairs keep the
+    # cap above. Applies only to signals tagged strategy="gp".
+    risk_max_positions_gp: int = 60
     risk_var_limit_pct: float = 0.02
     risk_volatility_lookback: int = 20
     risk_returns_lookback: int = 252
@@ -136,6 +140,29 @@ class Settings(BaseSettings):
     # ~-100% collapse) otherwise passes the price>0 check and becomes a phantom
     # short. Names this thin are outside the tradable universe anyway.
     order_min_price_usd: float = 1.0
+
+    # ── live strategy selection + GP quality shadow-test (strategies/gp_live.py) ──
+    # Which strategy set the LIVE pipeline trades. The GP quality book is a forward
+    # (paper) out-of-sample shadow-test of the frozen qualfactor factor -- it does
+    # NOT bypass the risk engine or the human Telegram gate, and it is NOT a claim
+    # that GP is validated. Set to ["pead", "pairs"] to restore the previous book
+    # (both strategy sets are preserved, only gated off).
+    live_strategies: list[str] = ["gp"]
+    # DRY-RUN: the first rebalance(s) compute the intended basket and Telegram it for
+    # review, placing NO orders. Flip to False to place real paper orders (still
+    # through the human gate). Default ON for safety.
+    gp_dry_run: bool = True
+    # $100k whole-share tradability: rank GP over the frozen tier1+2 universe but
+    # trade only the top-K names by |GP| per leg, so per-name notional is meaningful
+    # (a disclosed capacity cap; the GP formula / quintile / sector- & dollar-neutral
+    # construction are the FROZEN qualfactor definition, imported not re-typed).
+    gp_max_names_per_leg: int = 25
+    # Live GP uses CURRENT EODHD fundamentals (survivorship/PIT is a backtest-only
+    # concern). Cache the monthly universe fetch on disk and refresh when older than
+    # the TTL, to respect EODHD rate limits across the month.
+    gp_fundamentals_cache_path: str = "data/live_gp_fundamentals.json"
+    gp_fundamentals_max_age_days: int = 30
+
     # OFFLINE proof-of-edge (peadbt/) only: minimum |EPS surprise| to take a signed
     # trade. 0.0 = trade every plausible signed surprise (the base-edge default);
     # raise it to test whether a bigger-surprise subset drifts harder. Not read by

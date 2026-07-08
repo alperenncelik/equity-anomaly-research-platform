@@ -600,8 +600,40 @@ if __name__ == "__main__":
     test_correlation_disabled_by_default_skips()
     test_position_at_cap_passes_with_nonround_equity()
     test_genuine_over_cap_still_flagged()
+    test_gp_position_cap_separate_from_pead_pairs()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
     print(f"RESULT: {passed}/{len(results)} risk-management checks passed")
     sys.exit(0 if passed == len(results) else 1)
+
+
+def _gp_book(n, size=1000.0):
+    return [
+        {
+            "ticker": f"G{i}",
+            "side": "long" if i % 2 == 0 else "short",
+            "strategy": "gp",
+            "size_usd": size,
+            "weight": size / CAP,
+        }
+        for i in range(n)
+    ]
+
+
+def test_gp_position_cap_separate_from_pead_pairs():
+    # The GP quality book uses its own (60) position cap; pead/pairs keep the 10-cap.
+    def has_count(r):
+        return any("positions — limit is" in v for v in r["violations"])
+
+    r30 = evaluate_risk(_gp_book(30), CAP, RISK_ON)  # 30 gp names <= 60 -> no count breach
+    r61 = evaluate_risk(_gp_book(61), CAP, RISK_ON)  # 61 gp names > 60 -> breach
+    pead11 = [
+        {"ticker": f"P{i}", "side": "long", "strategy": "pead", "size_usd": 500.0, "weight": 0.005}
+        for i in range(11)
+    ]
+    rp = evaluate_risk(pead11, CAP, RISK_ON)  # 11 pead names > 10 -> breach (unchanged)
+    ok = (not has_count(r30)) and has_count(r61) and has_count(rp)
+    check(
+        "gp_position_cap_separate_from_pead_pairs", ok, f"r30={has_count(r30)} r61={has_count(r61)}"
+    )

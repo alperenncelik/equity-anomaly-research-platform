@@ -31,6 +31,7 @@ class RiskLimits:
     net_exposure_limit: float  # |long - short| / capital
     single_position_limit: float  # per position / capital
     max_positions_per_strategy: int
+    max_positions_gp: int  # separate cap for the many-name GP quality book
 
     # ── Maximum portfolio risk (parametric VaR budget) ──
     var_limit_pct: float  # 1-day 95% VaR / capital
@@ -70,6 +71,7 @@ class RiskLimits:
             net_exposure_limit=s.risk_net_exposure_limit,
             single_position_limit=s.risk_single_position_limit,
             max_positions_per_strategy=s.risk_max_positions_per_strategy,
+            max_positions_gp=s.risk_max_positions_gp,
             var_limit_pct=s.risk_var_limit_pct,
             volatility_lookback=s.risk_volatility_lookback,
             returns_lookback=s.risk_returns_lookback,

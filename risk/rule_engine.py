@@ -111,12 +111,12 @@ def evaluate_risk(
             )
 
     # ── 4. Max positions per strategy (a two-leg pair = one position) ─────────
+    # The GP quality book is a diversified cross-section, so it has its own (larger)
+    # cap; pead/pairs keep the default. The gate still fully applies to GP.
     for strat, count in _count_positions(portfolio_signals).items():
-        if count > limits.max_positions_per_strategy:
-            violations.append(
-                f"Strategy '{strat}' has {count} positions — limit is "
-                f"{limits.max_positions_per_strategy}"
-            )
+        cap_n = limits.max_positions_gp if strat == "gp" else limits.max_positions_per_strategy
+        if count > cap_n:
+            violations.append(f"Strategy '{strat}' has {count} positions — limit is {cap_n}")
 
     # ── 5. Sector exposure (net, directional) ─────────────────────────────────
     for sector, exposure in _sector_net_exposures(portfolio_signals, cap, price_provider).items():
