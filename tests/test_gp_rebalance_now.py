@@ -224,41 +224,72 @@ def test_gp_rebalance_proceeds_when_not_halted():
     check("gp_rebalance_proceeds_when_not_halted", fg.streamed is True, f"streamed={fg.streamed}")
 
 
-def test_resume_clears_rolling_dd_halt():
-    import control.channel as cc
-    import control.switch as sw
+import control.channel as cc  # noqa: E402
+import control.switch as sw  # noqa: E402
 
+
+class _Ch(cc.BaseControlChannel):
+    def __init__(self):
+        self.msgs = []
+        self.kill_resumed = 0
+
+    async def notify(self, m):
+        self.msgs.append(m)
+
+    async def alert(self, m):
+        pass
+
+    async def send_report(self, m):
+        pass
+
+    async def present_approval(self, *a, **k):
+        pass
+
+
+def _halted_guard():
     guard = rdd.RollingDrawdownGuard(path=_os.path.join(_tempfile.mkdtemp(), "s.json"))
     guard.halt("test")
+    return guard
+
+
+def test_global_resume_does_not_clear_gp_halt():
+    # /resume is the GLOBAL kill switch only -- it must NOT silently re-enable a
+    # drawdown-halted GP book.
+    guard = _halted_guard()
     o_guard = rdd._GUARD
     rdd.set_rolling_dd_guard(guard)
     o_resume = sw.resume
-    sw.resume = lambda: None  # avoid the Redis-backed kill-switch write in a test
-
-    class _Ch(cc.BaseControlChannel):
-        def __init__(self):
-            self.msgs = []
-
-        async def notify(self, m):
-            self.msgs.append(m)
-
-        async def alert(self, m):
-            pass
-
-        async def send_report(self, m):
-            pass
-
-        async def present_approval(self, *a, **k):
-            pass
-
+    sw.resume = lambda: None  # stub the Redis-backed kill-switch write
     ch = _Ch()
     try:
         asyncio.run(ch.resume())
     finally:
         sw.resume = o_resume
         rdd.set_rolling_dd_guard(o_guard)
-    ok = guard.is_halted() is False and any("Rolling-drawdown" in m for m in ch.msgs)
-    check("resume_clears_rolling_dd_halt", ok, f"halted={guard.is_halted()}")
+    ok = guard.is_halted() is True  # STILL halted after a global resume
+    check("global_resume_does_not_clear_gp_halt", ok, f"halted={guard.is_halted()}")
+
+
+def test_resume_gp_clears_only_the_dd_halt():
+    # /resume_gp clears the rolling-drawdown halt and does NOT touch the kill switch.
+    guard = _halted_guard()
+    o_guard = rdd._GUARD
+    rdd.set_rolling_dd_guard(guard)
+    o_resume = sw.resume
+    kill_calls = []
+    sw.resume = lambda: kill_calls.append(1)
+    ch = _Ch()
+    try:
+        asyncio.run(ch.resume_gp())
+    finally:
+        sw.resume = o_resume
+        rdd.set_rolling_dd_guard(o_guard)
+    ok = (
+        guard.is_halted() is False  # DD halt cleared
+        and kill_calls == []  # kill switch NOT touched
+        and any("re-enabled" in m for m in ch.msgs)
+    )
+    check("resume_gp_clears_only_the_dd_halt", ok, f"halted={guard.is_halted()} kill={kill_calls}")
 
 
 if __name__ == "__main__":
@@ -270,7 +301,8 @@ if __name__ == "__main__":
     test_gp_rebalance_gated_when_rolling_dd_halted()
     test_daily_path_not_gated_by_rolling_dd_halt()
     test_gp_rebalance_proceeds_when_not_halted()
-    test_resume_clears_rolling_dd_halt()
+    test_global_resume_does_not_clear_gp_halt()
+    test_resume_gp_clears_only_the_dd_halt()
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
     print(f"RESULT: {passed}/{len(results)} gp-rebalance-now checks passed")

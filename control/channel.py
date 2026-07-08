@@ -46,6 +46,7 @@ class ControlChannel(Protocol):
     async def health(self) -> None: ...
     async def halt(self, reason: str = "") -> None: ...
     async def resume(self) -> None: ...
+    async def resume_gp(self) -> None: ...
     async def approve_position(self, thread_id: str, ticker: str) -> None: ...
     async def reject_position(self, thread_id: str, ticker: str) -> None: ...
     async def execute_selected(self, thread_id: str) -> None: ...
@@ -136,11 +137,23 @@ class BaseControlChannel(ABC):
 
     async def resume(self) -> None:
         from control.switch import resume as _resume
-        from risk.rolling_drawdown import get_rolling_dd_guard
 
         _resume()
-        get_rolling_dd_guard().resume()  # also clear a rolling-drawdown halt (GP rebalances)
-        await self.notify("✅ Bot re-activated. Rolling-drawdown halt cleared (if any).")
+        await self.notify("✅ Bot re-activated.")
+
+    async def resume_gp(self) -> None:
+        """Clear ONLY the rolling-drawdown halt on the GP book -- a DELIBERATE, separate
+        action from the global /resume, so a kill-switch resume never silently re-enables
+        a drawdown-halted book. The operator must review the drawdown, then run this."""
+        from risk.rolling_drawdown import get_rolling_dd_guard
+
+        guard = get_rolling_dd_guard()
+        was_halted = guard.is_halted()
+        guard.resume()
+        if was_halted:
+            await self.notify("✅ Rolling-drawdown halt CLEARED — GP rebalances re-enabled.")
+        else:
+            await self.notify("ℹ️ No rolling-drawdown halt was active — nothing to clear.")
 
     # ── inbound: per-position approval ──
     async def approve_position(self, thread_id: str, ticker: str) -> None:

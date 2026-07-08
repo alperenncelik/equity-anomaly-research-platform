@@ -169,7 +169,7 @@ async def _handle_rolling_drawdown_breach(
         f"Book down {drawdown:.2%} from high-water-mark ${hwm:,.0f} (equity ${equity:,.0f}) "
         f"≥ {limits.rolling_drawdown_limit:.0%}\n"
         f"Cancelled {cancelled} open order(s). GP rebalances HALTED — manual review; "
-        f"/resume to re-enable."
+        f"/resume_gp to re-enable (a global /resume will NOT clear this)."
     )
     if limits.rolling_dd_liquidate:
         closed = broker.liquidate_all()

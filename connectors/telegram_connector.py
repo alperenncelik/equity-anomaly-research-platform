@@ -409,6 +409,20 @@ async def handle_resume_command(update: Update, context: ContextTypes.DEFAULT_TY
         )
 
 
+async def handle_resume_gp_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """/resume_gp — clear ONLY the rolling-drawdown halt on the GP book (separate from
+    the global /resume, which never touches this). Authorized chat only."""
+    if not _authorized(update):
+        return  # silently ignore non-owner chats
+    try:
+        await get_control_channel().resume_gp()
+    except Exception as e:
+        log.error("[telegram] /resume_gp failed: %s", e, exc_info=True)
+        await _safe_fallback(
+            update, "⚠️ /resume_gp FAILED — state UNCHANGED; the GP book stays halted."
+        )
+
+
 async def handle_health_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     /health — structured system health (broker, Redis, market data, live-loop liveness,
@@ -480,6 +494,7 @@ def build_bot_app() -> Application:
     app.add_handler(CommandHandler("status", handle_status_command))
     app.add_handler(CommandHandler("halt", handle_halt_command))
     app.add_handler(CommandHandler("resume", handle_resume_command))
+    app.add_handler(CommandHandler("resume_gp", handle_resume_gp_command))
     app.add_handler(CommandHandler("health", handle_health_command))
     app.add_handler(CallbackQueryHandler(handle_approval_callback))
     app.add_error_handler(_on_bot_error)

@@ -134,9 +134,11 @@ async def job_morning_pipeline(force_run_kind: str | None = None):
     # A rolling-drawdown breach halts GP rebalances (scheduled AND on-demand, which routes
     # through here) until an operator /resume. The daily pead/pairs path is not gated.
     if run_kind == "gp_rebalance" and get_rolling_dd_guard().is_halted():
-        log.warning("=== GP rebalance HALTED by rolling-drawdown breach — /resume to re-enable ===")
+        log.warning(
+            "=== GP rebalance HALTED by rolling-drawdown breach — /resume_gp to re-enable ==="
+        )
         await get_control_channel().notify(
-            "⚠️ GP rebalance skipped — HALTED by a rolling-drawdown breach. Review, then /resume."
+            "⚠️ GP rebalance skipped — HALTED by a rolling-drawdown breach. Review, then /resume_gp."
         )
         return
     set_correlation_id(_thread_id())  # tag this run's logs
