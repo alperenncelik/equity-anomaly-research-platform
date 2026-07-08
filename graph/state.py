@@ -91,6 +91,12 @@ class HedgeFundState(TypedDict):
     pairs_signals: list[PairsSignal]
     pead_signals: list[PEADSignal]
     macro_regime: MacroRegime
+    # GP quality basket (live shadow-test) — populated only on a gp_rebalance run;
+    # a list of PortfolioSignal dicts already sized (strategy="gp"). ABSENT otherwise.
+    gp_signals: NotRequired[list[PortfolioSignal]]
+    # Run kind: "daily" (default; pead/pairs) or "gp_rebalance" (monthly GP book).
+    # Set by the scheduler job; ABSENT/None → treated as "daily".
+    run_kind: NotRequired[str]
 
     # ── portfolio_node output ──
     portfolio_signals: list[PortfolioSignal]

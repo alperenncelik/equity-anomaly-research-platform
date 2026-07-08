@@ -16,9 +16,15 @@ from __future__ import annotations
 
 import logging
 
+from config.settings import get_settings
 from graph.state import HedgeFundState
 
 log = logging.getLogger(__name__)
+
+
+def _is_gp_rebalance(state: HedgeFundState) -> bool:
+    """True when this run is the monthly GP rebalance AND gp is a selected strategy."""
+    return state.get("run_kind") == "gp_rebalance" and "gp" in set(get_settings().live_strategies)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -53,41 +59,58 @@ def research_node(state: HedgeFundState) -> dict:
 
 def strategies_node(state: HedgeFundState) -> dict:
     """
-    Runs all three strategy modules in sequence:
-      - Pairs Trading  → pairs_signals
-      - PEAD           → pead_signals
-      - Macro Regime   → macro_regime (overlay, not a signal list)
+    Runs the SELECTED strategy set (config.live_strategies), all pure Python:
+      - "daily" run  → pairs_signals / pead_signals (whichever are selected)
+      - "gp_rebalance" run → gp_signals (the frozen GP quality book, monthly)
+    Macro regime is always computed as an overlay.
 
-    All pure Python — zero LLM calls here.
+    Which set runs is config-gated (live_strategies) AND cadence-gated (run_kind),
+    so the GP monthly book and the pead/pairs daily book never trade on the same
+    run. PEAD/pairs are preserved, just gated off when GP is active.
 
-    Output keys: pairs_signals, pead_signals, macro_regime
+    Output keys: macro_regime, pairs_signals, pead_signals, gp_signals
     """
     from connectors.market_data import get_market_data_service
     from strategies.macro_regime import run_macro_regime
-    from strategies.pairs_trading import run_pairs_strategy
-    from strategies.pead_strategy import run_pead_strategy
 
-    log.info("[strategies_node] Running strategy modules")
+    live = set(get_settings().live_strategies)
+    run_kind = state.get("run_kind") or "daily"
+    log.info("[strategies_node] run_kind=%s | live_strategies=%s", run_kind, sorted(live))
 
-    # Composition root: build one shared data service and inject it into every
-    # strategy so none of them reach for an API client directly.
+    # Composition root: one shared data service injected into every strategy.
     market_data = get_market_data_service()
-
     macro = run_macro_regime(market_data=market_data)
-    pairs = run_pairs_strategy(regime=macro["regime"], market_data=market_data)
-    pead = run_pead_strategy(regime=macro["regime"], market_data=market_data)
+
+    pairs: list = []
+    pead: list = []
+    gp: list = []
+    if run_kind == "gp_rebalance":
+        if "gp" in live:
+            from strategies.gp_live import build_gp_signals
+
+            gp = build_gp_signals(market_data, state["capital_usd"], state["run_date"])
+    else:  # daily
+        if "pairs" in live:
+            from strategies.pairs_trading import run_pairs_strategy
+
+            pairs = run_pairs_strategy(regime=macro["regime"], market_data=market_data)
+        if "pead" in live:
+            from strategies.pead_strategy import run_pead_strategy
+
+            pead = run_pead_strategy(regime=macro["regime"], market_data=market_data)
 
     log.info(
-        "[strategies_node] macro=%s | pairs=%d signals | pead=%d signals",
+        "[strategies_node] macro=%s | pairs=%d | pead=%d | gp=%d",
         macro["regime"],
         len(pairs),
         len(pead),
+        len(gp),
     )
-
     return {
         "macro_regime": macro,
         "pairs_signals": pairs,
         "pead_signals": pead,
+        "gp_signals": gp,
     }
 
 
@@ -105,6 +128,15 @@ def portfolio_node(state: HedgeFundState) -> dict:
 
     Output keys: portfolio_signals
     """
+    # ── GP rebalance: the basket is already sized (dollar-neutral quintiles),
+    #    so pass it through unchanged — the LLM sizer is for pead/pairs only. ──
+    if _is_gp_rebalance(state):
+        gp = list(state.get("gp_signals") or [])
+        log.info(
+            "[portfolio_node] GP rebalance — passing %d pre-sized GP signal(s) through", len(gp)
+        )
+        return {"portfolio_signals": gp}
+
     from agents.portfolio_agent import build_portfolio
 
     log.info("[portfolio_node] Calling Portfolio Agent (DeepSeek R1)")
@@ -270,16 +302,31 @@ def execute_node(state: HedgeFundState) -> dict:
             "execution_report": f"BLOCKED by compliance: {compliance_note}",
         }
 
-    from connectors.order_builder import drop_held_orders, signals_to_orders
-
-    orders = signals_to_orders(approved_signals)
-
-    # ── Anti-stacking: don't re-open names/pairs already held at the broker ────
     broker = get_broker()
-    orders = drop_held_orders(orders, broker)
 
-    # ── Submit via the configured broker (BROKER env; default alpaca) ─────────
-    fills = broker.submit_orders(orders)
+    # ── GP monthly rebalance: diff the target basket against current positions;
+    #    DRY-RUN (default) reports the intended basket + orders and places NOTHING. ─
+    if _is_gp_rebalance(state):
+        from connectors.order_builder import rebalance_orders
+
+        orders = rebalance_orders(approved_signals, broker)
+        dry_run = bool(get_settings().gp_dry_run)
+        report = _gp_basket_report(approved_signals, orders, dry_run)
+        if dry_run:
+            log.warning(
+                "[execute_node] GP DRY-RUN — %d intended order(s); placing NONE", len(orders)
+            )
+            send_report_sync(report)
+            return {"orders": [], "execution_report": report}
+        fills = broker.submit_orders(orders)
+    else:
+        from connectors.order_builder import drop_held_orders, signals_to_orders
+
+        orders = signals_to_orders(approved_signals)
+        # ── Anti-stacking: don't re-open names/pairs already held at the broker ──
+        orders = drop_held_orders(orders, broker)
+        # ── Submit via the configured broker (BROKER env; default alpaca) ───────
+        fills = broker.submit_orders(orders)
 
     # ── Trade journal (best-effort; a journal failure must NEVER block trading) ─
     # Idempotent on client_order_id, so re-running this node on a graph resume
@@ -314,8 +361,6 @@ def execute_node(state: HedgeFundState) -> dict:
         # sizing or the orders already submitted; it just records what the model
         # would have said, for later evaluation. Pure-numpy, no scikit-learn.
         try:
-            from config.settings import get_settings
-
             if get_settings().ml_shadow_enabled:
                 from ml.scorer import get_scorers
 
@@ -338,6 +383,34 @@ def execute_node(state: HedgeFundState) -> dict:
 
     log.info("[execute_node] Submitted %d orders | %s", len(orders), report[:120])
     return {"orders": orders, "execution_report": report}
+
+
+def _gp_basket_report(signals: list, orders: list, dry_run: bool) -> str:
+    """Human-readable GP basket + intended orders (for the dry-run Telegram review
+    and the live confirmation). Reports the sizing sanity checks the operator wants
+    to eyeball: leg counts, gross/net, and the target-vs-position order diff."""
+    longs = [s for s in signals if s.get("side") == "long"]
+    shorts = [s for s in signals if s.get("side") == "short"]
+    gross = sum(abs(float(s.get("size_usd", 0.0))) for s in signals)
+    net = sum(
+        float(s.get("size_usd", 0.0)) * (1 if s.get("side") == "long" else -1) for s in signals
+    )
+    head = "🧪 **GP DRY-RUN** (no orders placed)" if dry_run else "📊 **GP Rebalance**"
+    lines = [
+        head,
+        f"Basket: {len(longs)} long / {len(shorts)} short | "
+        f"gross ${gross:,.0f} | net ${net:,.0f} (dollar-neutral ~ 0)",
+        f"Intended orders (target vs current positions): {len(orders)}",
+        "",
+        "**Orders:**",
+    ]
+    for o in orders[:60]:
+        lines.append(f"  {o['side'].upper()} {o['qty']} {o['ticker']} [{o['strategy_tag']}]")
+    if len(orders) > 60:
+        lines.append(f"  … and {len(orders) - 60} more")
+    if dry_run:
+        lines += ["", "DRY-RUN: set GP_DRY_RUN=false to place these as paper orders."]
+    return "\n".join(lines)
 
 
 def _build_report(orders, fills, state: HedgeFundState) -> str:

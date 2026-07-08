@@ -138,6 +138,11 @@ def human_gate(state):
 
 
 def test_offline_pipeline():
+    # This test exercises the DAILY pead/pairs book; select it explicitly (the live
+    # default is now the GP quality shadow-test). run_kind is unset → "daily".
+    from config.settings import get_settings
+
+    get_settings().live_strategies = ["pead", "pairs"]
     pead._get_sentiment = lambda t, txt, md=None: 0.3  # no network (LLM/FinBERT) in offline run
     b = StateGraph(HedgeFundState)
     b.add_node("research_node", nodes.research_node)
