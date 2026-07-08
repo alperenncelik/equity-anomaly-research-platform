@@ -168,6 +168,15 @@ class Settings(BaseSettings):
     # the first run to avoid re-triggering on the next restart. The monthly cadence and
     # the daily pead/pairs path are unaffected.
     gp_rebalance_now: bool = False
+    # Human-gate approval UI. The per-position toggle keyboard suits the small
+    # PEAD/pairs books, but a ~50-name factor basket overflows Telegram's inline
+    # keyboard AND must be approved as ONE UNIT -- cherry-picking names would break the
+    # dollar/sector-neutrality a systematic factor rebalance is built on. So a book is
+    # approved WHOLE (single Approve-all / Reject-all keyboard) when it contains any of
+    # these strategies OR has at least this many positions; smaller pead/pairs books
+    # keep the per-position toggles unchanged.
+    approval_whole_basket_strategies: list[str] = ["gp"]
+    approval_whole_basket_min_positions: int = 20
     # $100k whole-share tradability: rank GP over the frozen tier1+2 universe but
     # trade only the top-K names by |GP| per leg, so per-name notional is meaningful
     # (a disclosed capacity cap; the GP formula / quintile / sector- & dollar-neutral
