@@ -10,7 +10,13 @@ import os
 import sys
 import tempfile
 
-from strategies.gp_live import _cap_legs, current_universe, run_gp_strategy
+from strategies.gp_live import (
+    _cap_legs,
+    current_universe,
+    current_universe_sectors,
+    load_live_sectors,
+    run_gp_strategy,
+)
 
 results: list[tuple[str, bool]] = []
 
@@ -234,6 +240,104 @@ def test_gp_orders_are_dollar_neutral_via_rebalance():
     )
 
 
+# ── Persistent sector cache (fixes the recurring rate-limit -> empty-book bug) ──
+class _SectorMD:
+    """Fake market-data service: returns {'sector': ...} from a mapping; records calls;
+    optionally raises on any live lookup (to prove none happen when cached)."""
+
+    def __init__(self, mapping=None, raise_on_call=False):
+        self.mapping = mapping or {}
+        self.calls = []
+        self.raise_on_call = raise_on_call
+
+    def get_fundamentals(self, ticker):
+        self.calls.append(ticker)
+        if self.raise_on_call:
+            raise AssertionError(f"unexpected LIVE sector fetch for {ticker}")
+        s = self.mapping.get(ticker)
+        return {"sector": s} if s else {}
+
+
+def _tmp():
+    return os.path.join(tempfile.mkdtemp(), "live_gp_sectors.json")
+
+
+def test_cached_sectors_need_no_live_fetch():
+    uni = [f"T{i:02d}" for i in range(20)]
+    path = _tmp()
+    with open(path, "w") as f:
+        json.dump({t: "Information Technology" for t in uni}, f)  # fresh cache covers all
+    md = _SectorMD(raise_on_call=True)  # any live call -> AssertionError
+    out = load_live_sectors(md, uni, path, max_age_days=90, seed={})
+    ok = all(out[t] == "Information Technology" for t in uni) and md.calls == []
+    check("cached_sectors_need_no_live_fetch", ok, f"calls={len(md.calls)}")
+
+
+def test_seed_from_universe_file_needs_no_fetch():
+    uni = [f"T{i:02d}" for i in range(20)]
+    seed = {t: "Energy" for t in uni}
+    md = _SectorMD(raise_on_call=True)
+    out = load_live_sectors(md, uni, _tmp(), max_age_days=90, seed=seed)
+    ok = all(out[t] == "Energy" for t in uni) and md.calls == []
+    check("seed_from_universe_file_needs_no_fetch", ok, f"calls={len(md.calls)}")
+
+
+def test_sector_cache_persists_across_restart():
+    uni = [f"T{i:02d}" for i in range(20)]
+    path = _tmp()
+    md1 = _SectorMD({t: "Tech" for t in uni})  # first run fetches all, writes cache
+    out1 = load_live_sectors(md1, uni, path, max_age_days=90)
+    ok = len(md1.calls) == len(uni) and all(out1[t] == "Tech" for t in uni)
+    # "restart": a fresh call with a provider that REFUSES to fetch must resolve from disk
+    md2 = _SectorMD(raise_on_call=True)
+    out2 = load_live_sectors(md2, uni, path, max_age_days=90)
+    ok &= md2.calls == [] and all(out2[t] == "Tech" for t in uni)
+    check("sector_cache_persists_across_restart", ok, f"c1={len(md1.calls)} c2={len(md2.calls)}")
+
+
+def test_missing_sector_names_dropped_not_whole_book():
+    # 10 names get a sector, 2 do not -> the 2 are dropped, the book is NON-empty.
+    funds, _ = _universe("Tech", 12)
+    uni = sorted(funds)
+    resolvable = uni[:10]
+    md = _SectorMD({t: "Information Technology" for t in resolvable})  # 2 names -> None
+    sectors = load_live_sectors(md, uni, _tmp(), max_age_days=90)
+    dropped = [t for t in uni if sectors[t] is None]
+    sigs = run_gp_strategy(funds, sectors, 100_000.0, max_names_per_leg=25, universe=uni)
+    traded = {s["ticker"] for s in sigs}
+    ok = (
+        len(dropped) == 2 and len(sigs) > 0 and not (traded & set(dropped))
+    )  # non-empty; drops excluded
+    check("missing_sector_names_dropped_not_whole_book", ok, f"dropped={dropped} n={len(sigs)}")
+
+
+def test_rate_limit_falls_back_to_stale_cache():
+    uni = ["T00", "T01"]
+    path = _tmp()
+    with open(path, "w") as f:
+        json.dump({"T00": "Tech"}, f)  # T00 previously cached
+    # T00's live lookup returns None (rate-limited); it must fall back to the cache, not drop.
+    md = _SectorMD({"T01": "Energy"})  # returns {} for T00 (no sector)
+    out = load_live_sectors(md, uni, path, max_age_days=0, seed={})  # age 0 -> cache "stale"
+    ok = out["T00"] == "Tech" and out["T01"] == "Energy"  # T00 kept from stale cache
+    check("rate_limit_falls_back_to_stale_cache", ok, f"out={out}")
+
+
+def test_current_universe_sectors_reads_embedded_map():
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, "u.json")
+    with open(p, "w") as f:
+        json.dump({"tickers": ["A", "B"], "sectors": {"A": "Tech", "B": "Energy"}}, f)
+    secs = current_universe_sectors(p)
+    ok = secs == {"A": "Tech", "B": "Energy"}
+    # a file with NO sectors map -> {} (backward-compatible)
+    p2 = os.path.join(d, "u2.json")
+    with open(p2, "w") as f:
+        json.dump({"tickers": ["A", "B"]}, f)
+    ok &= current_universe_sectors(p2) == {}
+    check("current_universe_sectors_reads_embedded_map", ok, f"secs={secs}")
+
+
 if __name__ == "__main__":
     test_ranking_quintiles_and_dollar_neutral()
     test_sector_neutral_when_cap_does_not_bind()
@@ -245,6 +349,12 @@ if __name__ == "__main__":
     test_current_universe_reads_given_path_no_data_dep()
     test_dry_run_build_produces_nonempty_basket()
     test_gp_orders_are_dollar_neutral_via_rebalance()
+    test_cached_sectors_need_no_live_fetch()
+    test_seed_from_universe_file_needs_no_fetch()
+    test_sector_cache_persists_across_restart()
+    test_missing_sector_names_dropped_not_whole_book()
+    test_rate_limit_falls_back_to_stale_cache()
+    test_current_universe_sectors_reads_embedded_map()
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
     print(f"RESULT: {passed}/{len(results)} gp-live checks passed")

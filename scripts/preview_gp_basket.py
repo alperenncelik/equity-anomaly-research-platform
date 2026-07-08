@@ -113,9 +113,10 @@ def main(argv=None) -> int:
     from connectors.market_data import get_market_data_service
     from qualfactor.signal import gross_profitability
     from strategies.gp_live import (
-        _load_sectors,
         current_universe,
+        current_universe_sectors,
         load_live_fundamentals,
+        load_live_sectors,
         run_gp_strategy,
     )
 
@@ -133,7 +134,13 @@ def main(argv=None) -> int:
         today,
         s.fundamentals_reporting_lag_days,
     )
-    sectors = _load_sectors(get_market_data_service(), universe)
+    sectors = load_live_sectors(
+        get_market_data_service(),
+        universe,
+        s.gp_sectors_cache_path,
+        s.gp_sectors_max_age_days,
+        seed=current_universe_sectors(),
+    )
     signals = run_gp_strategy(fundamentals, sectors, capital, s.gp_max_names_per_leg, universe)
 
     gp_scores: dict[str, float] = {}

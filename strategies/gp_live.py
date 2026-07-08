@@ -228,16 +228,89 @@ def load_live_fundamentals(client, universe, cache_path, max_age_days, today, la
     return {t: panel.as_of(t, today) for t in universe}
 
 
-def _load_sectors(market_data, universe) -> dict:
-    """{ticker: GICS sector or None} via the injected market-data service (its own
-    fundamentals cache backs this). Missing -> None (excluded downstream)."""
-    out: dict[str, str | None] = {}
-    for t in universe:
+def current_universe_sectors(path: str | None = None) -> dict[str, str]:
+    """Committed per-ticker GICS sectors embedded in the live universe file (the
+    authoritative, zero-fetch seed for the sector-neutral construction). Returns {} when
+    the file has no `sectors` map (backward-compatible) or is unreadable."""
+    p = path or get_settings().live_universe_path
+    try:
+        with open(p) as f:
+            payload = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    secs = payload.get("sectors") if isinstance(payload, dict) else None
+    return {str(t): str(s) for t, s in (secs or {}).items() if t and s}
+
+
+def load_live_sectors(market_data, universe, cache_path, max_age_days, seed=None) -> dict:
+    """{ticker: GICS sector or None} resolved committed-seed -> persistent disk cache ->
+    live fetch (only for names STILL missing), then persisted.
+
+    This replaces the old per-run ~1500 live sector lookups, which get rate-limited to
+    empty and collapse the sector-neutral book to zero. Robust: a rate-limited/None live
+    fetch falls back to the (even stale) cached value, so a fetch failure never DROPS a
+    previously-known sector; nothing is fabricated. Logs how many names remain without a
+    sector (dropped downstream by the frozen target_weights -- only those, never the
+    whole book)."""
+    seed = seed or {}
+    prev: dict[str, str] = {}
+    if os.path.exists(cache_path):
         try:
-            out[t] = (market_data.get_fundamentals(t) or {}).get("sector")
-        except Exception:
-            out[t] = None
-    return out
+            with open(cache_path) as f:
+                prev = json.load(f) or {}
+        except (OSError, ValueError) as e:
+            log.warning("[gp_live] sector cache unreadable (%s) -- refetching missing", e)
+            prev = {}
+    fresh = (
+        os.path.exists(cache_path)
+        and (time.time() - os.path.getmtime(cache_path)) < max_age_days * 86400
+    )
+
+    sectors: dict[str, str] = {}
+    for t in universe:
+        s = seed.get(t) or (prev.get(t) if fresh else None)
+        if s:
+            sectors[t] = s
+
+    missing = [t for t in universe if not sectors.get(t)]
+    n_fetched = 0
+    for t in missing:
+        s = None
+        try:
+            s = (market_data.get_fundamentals(t) or {}).get("sector")
+        except Exception as e:  # rate-limit / bad name must not sink the basket
+            log.debug("[gp_live] sector fetch failed for %s: %s", t, e)
+            s = None
+        if not s:
+            s = prev.get(t)  # fall back to a previously-cached sector (never fabricate)
+        if s:
+            sectors[t] = s
+            n_fetched += 1
+
+    merged = {**prev, **{t: sectors[t] for t in universe if sectors.get(t)}}
+    if merged != prev:
+        try:
+            os.makedirs(os.path.dirname(cache_path) or ".", exist_ok=True)
+            with open(cache_path, "w") as f:
+                json.dump(merged, f)
+        except OSError as e:
+            log.warning("[gp_live] could not write sector cache: %s", e)
+
+    resolved = sum(1 for t in universe if sectors.get(t))
+    dropped = len(universe) - resolved
+    if dropped:
+        log.warning(
+            "[gp_live] %d/%d names have no sector -- dropped from the book (no fabrication)",
+            dropped,
+            len(universe),
+        )
+    log.info(
+        "[gp_live] sectors resolved for %d/%d names (%d fetched live)",
+        resolved,
+        len(universe),
+        n_fetched,
+    )
+    return {t: sectors.get(t) for t in universe}
 
 
 def build_gp_signals(
@@ -260,7 +333,13 @@ def build_gp_signals(
             today,
             s.fundamentals_reporting_lag_days,
         )
-        sectors = _load_sectors(market_data, universe)
+        sectors = load_live_sectors(
+            market_data,
+            universe,
+            s.gp_sectors_cache_path,
+            s.gp_sectors_max_age_days,
+            seed=current_universe_sectors(),
+        )
         return run_gp_strategy(fundamentals, sectors, capital_usd, s.gp_max_names_per_leg, universe)
     except Exception as e:  # a data failure must not crash the pipeline
         log.error("[gp_live] build_gp_signals failed (%s) -- no basket", e, exc_info=True)
