@@ -49,6 +49,7 @@ class ControlChannel(Protocol):
     async def approve_position(self, thread_id: str, ticker: str) -> None: ...
     async def reject_position(self, thread_id: str, ticker: str) -> None: ...
     async def execute_selected(self, thread_id: str) -> None: ...
+    async def approve_all(self, thread_id: str) -> None: ...
     async def cancel(self, thread_id: str) -> None: ...
 
 
@@ -189,6 +190,36 @@ class BaseControlChannel(ABC):
             },
         )
         await self.notify(f"✅ Executing selected: {', '.join(sel_list) if sel_list else 'none'}")
+        await self._resume_and_execute(graph, config, thread_id)
+
+    async def approve_all(self, thread_id: str) -> None:
+        """Approve the ENTIRE basket as one unit (no per-position selection) and execute.
+
+        For a systematic factor rebalance (e.g. the dollar- + sector-neutral GP book),
+        cherry-picking names would break the neutrality it is built on, so it is approved
+        whole. Selects every proposed position and resumes the graph through execute_node
+        (which honors GP_DRY_RUN). A closed run (risk fail/abort) is not resumed."""
+        from graph.pipeline import get_graph
+
+        graph = get_graph()
+        config = {"configurable": {"thread_id": thread_id}}
+        snapshot = await graph.aget_state(config)
+        if not snapshot.next:
+            await self.notify(
+                "⚠️ This run is already closed (risk fail/abort) — nothing to execute."
+            )
+            return
+        state = (snapshot.values if snapshot else {}) or {}
+        valid = [s["ticker"] for s in (state.get("portfolio_signals") or [])]
+        await graph.aupdate_state(
+            config,
+            {
+                "approved": True,
+                "selected_tickers": valid,  # the WHOLE basket -- no cherry-picking
+                "approval_note": f"approved entire basket ({len(valid)} positions)",
+            },
+        )
+        await self.notify(f"✅ Approving entire basket: {len(valid)} position(s)")
         await self._resume_and_execute(graph, config, thread_id)
 
     async def cancel(self, thread_id: str) -> None:
