@@ -59,7 +59,6 @@ def _parse_chat_id(raw: str | None) -> int:
 BOT_TOKEN = (os.getenv("TELEGRAM_BOT_TOKEN", "") or "").strip()
 CHAT_ID = _parse_chat_id(os.getenv("TELEGRAM_CHAT_ID"))
 
-_bot = Bot(token=BOT_TOKEN) if BOT_TOKEN else None
 if not BOT_TOKEN:
     log.warning("[telegram] TELEGRAM_BOT_TOKEN not set — messages will be logged, not sent")
 elif not CHAT_ID:
@@ -74,11 +73,29 @@ _active_query: ContextVar[Optional[object]] = ContextVar("_active_query", defaul
 # ── Low-level send primitives ─────────────────────────────────────────────────
 
 
+def _new_bot() -> Optional[Bot]:
+    """A FRESH Bot for ONE outbound send. Callers MUST use it via `async with` so its
+    httpx client is created and shut down on the CURRENT running loop.
+
+    WHY (event-loop bug): a module-level Bot singleton binds its httpx.AsyncClient to
+    the first loop that drives it. Outbound sends reach here from BOTH the persistent
+    scheduler loop AND throwaway asyncio.run() loops (the _run_coro sync bridge used by
+    sync graph nodes). When such a throwaway loop closes, the singleton's client is left
+    bound to a dead loop, and the next send from the live risk loop raised
+    'Unknown error in HTTP implementation: RuntimeError(Event loop is closed)'. A fresh
+    Bot per send, opened/closed within the running loop, can never touch a closed loop.
+    Returns None when no token is configured (messages are logged, not sent). This
+    factory is the injection seam for tests."""
+    return Bot(token=BOT_TOKEN) if BOT_TOKEN else None
+
+
 async def _send_new(text: str) -> None:
-    if not _bot:
+    bot = _new_bot()
+    if bot is None:
         log.warning("[telegram] No bot token — would have sent: %s", text[:80])
         return
-    await _bot.send_message(chat_id=CHAT_ID, text=text, parse_mode=None)
+    async with bot:  # initialize()/shutdown(): the httpx client lives only on THIS loop
+        await bot.send_message(chat_id=CHAT_ID, text=text, parse_mode=None)
 
 
 async def send_message(text: str) -> None:
@@ -216,10 +233,12 @@ class TelegramControlChannel(BaseControlChannel):
             except Exception as e:  # e.g. "message is not modified" on a no-op re-tap
                 log.debug("[telegram] approval re-render skipped: %s", e)
             return
-        if _bot:
-            await _bot.send_message(
-                chat_id=CHAT_ID, text=text, reply_markup=keyboard, parse_mode=None
-            )
+        bot = _new_bot()
+        if bot is not None:
+            async with bot:  # fresh client on the current loop (never a stale loop)
+                await bot.send_message(
+                    chat_id=CHAT_ID, text=text, reply_markup=keyboard, parse_mode=None
+                )
         else:
             log.warning(
                 "[telegram] Would have sent approval request for thread %s",
