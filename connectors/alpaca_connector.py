@@ -212,6 +212,38 @@ def submit_orders(orders: list["Order"]) -> list[dict]:
     return reports
 
 
+def _map_asset_shortability(asset) -> dict:
+    """Map an alpaca-py Asset to the broker-neutral shortability flags dict.
+    Pure (takes any object with .shortable / .easy_to_borrow) -> unit-testable.
+    A missing/unparseable flag becomes False (fail-safe: never guess 'shortable')."""
+    return {
+        "shortable": bool(getattr(asset, "shortable", False)),
+        "easy_to_borrow": bool(getattr(asset, "easy_to_borrow", False)),
+    }
+
+
+def get_asset_shortability(symbols: list[str]) -> dict[str, dict]:
+    """Per-asset shortability flags from Alpaca's Trading API (GET /v2/assets/{symbol},
+    surfaced by alpaca-py's get_asset): {symbol: {"shortable": bool, "easy_to_borrow":
+    bool}}. Iterates the given short-candidate names (equities change slowly; the caller
+    caches on disk so a rebalance does not storm the API).
+
+    A symbol that cannot be resolved (unknown/inactive) or whose lookup raises is
+    OMITTED from the result -- the caller treats an absent symbol as NOT shortable
+    (fail-safe). Never raises into the caller; never fabricates a 'yes'."""
+    client = _trading()
+    out: dict[str, dict] = {}
+    for sym in symbols:
+        try:
+            asset = client.get_asset(sym)
+        except Exception as e:  # unknown/inactive symbol must not sink the batch
+            log.warning("[alpaca] get_asset(%s) failed: %s", sym, e)
+            continue
+        out[sym] = _map_asset_shortability(asset)
+    log.info("[alpaca] shortability resolved for %d/%d symbol(s)", len(out), len(symbols))
+    return out
+
+
 def cancel_all_orders() -> int:
     """Cancel every open order. Returns count cancelled."""
     try:

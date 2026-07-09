@@ -54,5 +54,10 @@ class IBKRBroker:
     def get_order_status(self, client_order_id: str) -> dict:
         raise NotImplementedError(_MSG)
 
+    def get_asset_shortability(self, symbols: list[str]) -> dict[str, dict]:
+        # IB exposes shortable-shares via reqMktData genericTick 236 / the SSD
+        # (short-sale) fields; map to {symbol: {"shortable", "easy_to_borrow"}}.
+        raise NotImplementedError(_MSG)
+
     def get_portfolio_history(self) -> Optional[list]:
         raise NotImplementedError(_MSG)

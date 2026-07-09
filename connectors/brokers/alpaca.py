@@ -42,6 +42,12 @@ class AlpacaBroker:
         # never canceled by an account-wide cleanup. Called BEFORE close_position.
         return _ac.cancel_orders_for(symbol)
 
+    def get_asset_shortability(self, symbols: list[str]) -> dict[str, dict]:
+        # {symbol: {"shortable": bool, "easy_to_borrow": bool}} for the given
+        # short-candidate names. Absent symbols mean NOT shortable (fail-safe).
+        # Used by the GP short leg to drop names the broker will not let us short.
+        return _ac.get_asset_shortability(symbols)
+
     def close_position(self, symbol: str) -> None:
         return _ac.close_position(symbol)
 

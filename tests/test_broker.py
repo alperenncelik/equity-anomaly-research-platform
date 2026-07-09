@@ -88,12 +88,71 @@ def test_ibkr_stub_raises_never_fabricates():
         ib.liquidate_all,
         ib.get_portfolio_history,
         lambda: ib.get_order_status("coid"),
+        lambda: ib.get_asset_shortability(["X"]),
     ):
         try:
             call()
         except NotImplementedError:
             raised += 1
-    check("ibkr_stub_raises_never_fabricates", conforms and raised == 9, f"raised={raised}/9")
+    check("ibkr_stub_raises_never_fabricates", conforms and raised == 10, f"raised={raised}/10")
+
+
+def test_alpaca_map_asset_shortability_fail_safe():
+    from types import SimpleNamespace
+
+    from connectors.alpaca_connector import _map_asset_shortability
+
+    m = _map_asset_shortability(SimpleNamespace(shortable=True, easy_to_borrow=False))
+    ok = m == {"shortable": True, "easy_to_borrow": False}
+    # missing attributes -> False (fail-safe: never guess 'shortable')
+    m2 = _map_asset_shortability(SimpleNamespace())
+    ok &= m2 == {"shortable": False, "easy_to_borrow": False}
+    # None flag -> False, not truthy
+    m3 = _map_asset_shortability(SimpleNamespace(shortable=None, easy_to_borrow=None))
+    ok &= m3 == {"shortable": False, "easy_to_borrow": False}
+    check("alpaca_map_asset_shortability_fail_safe", ok, f"m={m} m2={m2} m3={m3}")
+
+
+def test_alpaca_get_asset_shortability_omits_failures():
+    # A symbol whose lookup raises is OMITTED (caller treats absent as not-shortable).
+    from types import SimpleNamespace
+
+    import connectors.alpaca_connector as ac
+
+    class _FakeClient:
+        def get_asset(self, sym):
+            if sym == "BAD":
+                raise RuntimeError("asset not found")
+            return SimpleNamespace(shortable=True, easy_to_borrow=(sym == "AAA"))
+
+    orig = ac._trading
+    ac._trading = lambda: _FakeClient()
+    try:
+        out = ac.get_asset_shortability(["AAA", "BAD", "BBB"])
+    finally:
+        ac._trading = orig
+    ok = set(out) == {"AAA", "BBB"}  # BAD omitted
+    ok &= out["AAA"] == {"shortable": True, "easy_to_borrow": True}
+    ok &= out["BBB"] == {"shortable": True, "easy_to_borrow": False}
+    check("alpaca_get_asset_shortability_omits_failures", ok, f"out={out}")
+
+
+def test_alpaca_shortability_delegates_to_connector():
+    import connectors.alpaca_connector as ac
+
+    orig = ac.get_asset_shortability
+    ac.get_asset_shortability = lambda syms: {
+        s: {"shortable": True, "easy_to_borrow": False} for s in syms
+    }
+    try:
+        out = AlpacaBroker().get_asset_shortability(["X", "Y"])
+    finally:
+        ac.get_asset_shortability = orig
+    ok = out == {
+        "X": {"shortable": True, "easy_to_borrow": False},
+        "Y": {"shortable": True, "easy_to_borrow": False},
+    }
+    check("alpaca_shortability_delegates_to_connector", ok, f"out={out}")
 
 
 def test_unknown_broker_fails_fast():
@@ -133,6 +192,9 @@ def test_get_order_status_in_protocol_and_fake():
 
         def get_account_snapshot(self):
             return {"equity": 0.0, "last_equity": 0.0, "cash": 0.0}
+
+        def get_asset_shortability(self, symbols):
+            return {s: {"shortable": True, "easy_to_borrow": False} for s in symbols}
 
         def get_order_status(self, client_order_id):
             return {
@@ -214,6 +276,9 @@ if __name__ == "__main__":
     test_alpaca_delegates_to_connector()
     test_alpaca_map_portfolio_history_native_no_fabrication()
     test_ibkr_stub_raises_never_fabricates()
+    test_alpaca_map_asset_shortability_fail_safe()
+    test_alpaca_get_asset_shortability_omits_failures()
+    test_alpaca_shortability_delegates_to_connector()
     test_unknown_broker_fails_fast()
     test_get_order_status_in_protocol_and_fake()
     test_alpaca_map_account_native_floats()
