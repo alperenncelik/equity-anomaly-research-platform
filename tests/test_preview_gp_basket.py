@@ -72,10 +72,43 @@ def test_report_handles_empty_and_missing_gp():
     check("report_handles_empty_and_missing_gp", ok, "")
 
 
+def test_report_reflects_shortable_exclusions():
+    # The dry-run must surface which bottom-quintile names were dropped for
+    # non-shortability, WITH a count, so the preview shows the book that will trade.
+    signals = [_sig("HIQ", "long", 25000.0), _sig("LOQ", "short", 25000.0)]
+    gp = {"HIQ": 0.40, "LOQ": 0.02}
+    sectors = {"HIQ": "Tech", "LOQ": "Tech"}
+    rep = format_basket_report(
+        signals, gp, sectors, 100000.0, 500, 400, "2026-06-30", excluded=["LCID", "SPCE", "WOLF"]
+    )
+    ok = "3 non-shortable name(s) excluded" in rep
+    ok &= "LCID" in rep and "SPCE" in rep and "WOLF" in rep
+    ok &= "shortable only" in rep  # short-leg header reflects the filter
+    check("report_reflects_shortable_exclusions", ok, "")
+
+
+def test_report_excluded_none_vs_empty():
+    signals = [_sig("HIQ", "long", 25000.0), _sig("LOQ", "short", 25000.0)]
+    gp = {"HIQ": 0.40, "LOQ": 0.02}
+    sectors = {"HIQ": "Tech", "LOQ": "Tech"}
+    # excluded=None -> shortability NOT checked (no broker creds)
+    rep_none = format_basket_report(signals, gp, sectors, 100000.0, 5, 4, "x", excluded=None)
+    ok = "NOT checked" in rep_none
+    # excluded=[] -> checked, none excluded
+    rep_empty = format_basket_report(signals, gp, sectors, 100000.0, 5, 4, "x", excluded=[])
+    ok &= "0 non-shortable name(s) excluded" in rep_empty and "(none)" in rep_empty
+    # default (omitted) behaves like None -> backward-compatible with old callers
+    rep_default = format_basket_report(signals, gp, sectors, 100000.0, 5, 4, "x")
+    ok &= "NOT checked" in rep_default
+    check("report_excluded_none_vs_empty", ok, "")
+
+
 if __name__ == "__main__":
     test_report_has_legs_sectors_and_neutrality()
     test_net_signs_by_side_not_by_size_sign()
     test_report_handles_empty_and_missing_gp()
+    test_report_reflects_shortable_exclusions()
+    test_report_excluded_none_vs_empty()
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
     print(f"RESULT: {passed}/{len(results)} preview checks passed")

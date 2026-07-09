@@ -3,12 +3,15 @@
 Runs the SAME computation as strategies.gp_live.build_gp_signals (the FROZEN
 qualfactor definition + the committed universe + cached current EODHD fundamentals)
 and prints the intended dollar-neutral quality basket: long leg / short leg names
-with GP ranks, weights and sectors, per-sector counts, and gross/net
-(dollar-neutrality) checks.
+with GP ranks, weights and sectors, per-sector counts, gross/net (dollar-neutrality)
+checks, and the bottom-quintile names dropped from the SHORT leg for non-shortability
+(with a count), so the dry-run reflects the leg that will ACTUALLY trade.
 
-Places NOTHING: no broker import, no orders. Use it to eyeball the basket now,
-without waiting for the first-trading-day rebalance. Runnable locally (venv +
-EODHD_API_KEY) and on the server on-demand:
+Places NOTHING: the only broker call is a READ-ONLY shortability lookup (GET
+/v2/assets), gated on Alpaca creds being present -- no orders, ever. Without Alpaca
+creds the short leg is shown UNFILTERED (and labeled as not-checked). Use it to
+eyeball the basket now, without waiting for the first-trading-day rebalance. Runnable
+locally (venv + EODHD_API_KEY, optional ALPACA_API_KEY/SECRET) and on the server:
 
     python scripts/preview_gp_basket.py [--capital 100000] [--today 2026-07-08] [--json out.json]
 """
@@ -43,9 +46,16 @@ def format_basket_report(
     universe_n: int,
     ranked_n: int,
     as_of: str | None,
+    excluded: list[str] | None = None,
 ) -> str:
     """PURE: render the GP basket + sanity checks. No network. Long leg sorted by GP
-    descending, short leg ascending; per-sector counts and gross/net reported."""
+    descending, short leg ascending; per-sector counts and gross/net reported.
+
+    `excluded`: bottom-quintile names dropped from the SHORT leg because the broker will
+    not let us short them (non-shortable / hard-to-borrow). Shown with a count so the
+    dry-run reflects the book that will ACTUALLY trade (net-neutral, no rejected shorts).
+    None means shortability was not checked (e.g. no broker creds); [] means checked,
+    none excluded."""
     longs = sorted(
         (s for s in signals if s["side"] == "long"),
         key=lambda s: (-gp_scores.get(s["ticker"], float("-inf")), s["ticker"]),
@@ -83,7 +93,17 @@ def format_basket_report(
 
     lines += _leg("LONG leg (highest GP):", longs)
     lines.append("")
-    lines += _leg("SHORT leg (lowest GP):", shorts)
+    lines += _leg("SHORT leg (lowest GP, shortable only):", shorts)
+    lines.append("")
+    if excluded is None:
+        lines.append(
+            "Shortability: NOT checked (no broker creds) -- live short leg may drop names."
+        )
+    else:
+        lines.append(
+            f"Shortability: {len(excluded)} non-shortable name(s) excluded from the short leg"
+            + (": " + ", ".join(sorted(excluded)) if excluded else " (none)")
+        )
     lines.append("")
     lines.append("Per-sector counts (long / short):")
     for sec in sorted(set(sec_long) | set(sec_short)):
@@ -117,7 +137,9 @@ def main(argv=None) -> int:
         current_universe_sectors,
         load_live_fundamentals,
         load_live_sectors,
+        load_shortable_flags,
         run_gp_strategy,
+        short_candidates,
     )
 
     universe = current_universe()
@@ -141,7 +163,39 @@ def main(argv=None) -> int:
         s.gp_sectors_max_age_days,
         seed=current_universe_sectors(),
     )
-    signals = run_gp_strategy(fundamentals, sectors, capital, s.gp_max_names_per_leg, universe)
+    # SHORTABILITY: resolve broker shortable flags for the short-eligible names so the
+    # preview shows the leg that will ACTUALLY trade. Read-only (GET /v2/assets) -- places
+    # NOTHING. Without Alpaca creds we cannot check, so we show the UNFILTERED book and say
+    # so (excluded=None) rather than silently drop the whole short leg.
+    shortable = None
+    excluded: list[str] | None = None
+    if os.getenv("ALPACA_API_KEY") and os.getenv("ALPACA_SECRET_KEY"):
+        from connectors.brokers import get_broker
+
+        cands = short_candidates(fundamentals, sectors, universe)
+        shortable = load_shortable_flags(
+            get_broker(),
+            cands,
+            s.gp_shortable_cache_path,
+            s.gp_shortable_max_age_days,
+            s.gp_require_easy_to_borrow,
+        )
+        excluded = sorted(t for t in cands if not shortable.get(t, False))
+        print(
+            f"shortability: {len(excluded)} of {len(cands)} short candidates non-shortable"
+            + (f" -> excluded: {excluded}" if excluded else ""),
+            file=sys.stderr,
+        )
+    else:
+        print(
+            "ALPACA creds not set -- showing UNFILTERED short leg (live book excludes "
+            "non-shortable names).",
+            file=sys.stderr,
+        )
+
+    signals = run_gp_strategy(
+        fundamentals, sectors, capital, s.gp_max_names_per_leg, universe, shortable=shortable
+    )
 
     gp_scores: dict[str, float] = {}
     for t in universe:
@@ -157,7 +211,7 @@ def main(argv=None) -> int:
         pass
 
     report = format_basket_report(
-        signals, gp_scores, sectors, capital, len(universe), len(gp_scores), as_of
+        signals, gp_scores, sectors, capital, len(universe), len(gp_scores), as_of, excluded
     )
     print(report)
 
@@ -172,6 +226,8 @@ def main(argv=None) -> int:
             "signals": signals,
             "gp_scores": {t: gp_scores[t] for t in traded if t in gp_scores},
             "sectors": {t: sectors.get(t) for t in traded},
+            "non_shortable_excluded": excluded,
+            "n_non_shortable_excluded": (len(excluded) if excluded is not None else None),
             "dry_run": True,
         }
         os.makedirs(os.path.dirname(args.json) or ".", exist_ok=True)
