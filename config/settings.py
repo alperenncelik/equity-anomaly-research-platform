@@ -216,6 +216,23 @@ class Settings(BaseSettings):
     # fundamentals cache, so it survives restarts.
     gp_sectors_cache_path: str = "data/live_gp_sectors.json"
     gp_sectors_max_age_days: int = 90
+    # Broker shortability for the GP SHORT leg. The bottom-GP-quintile names the short
+    # leg targets are exactly the hard-to-borrow / non-shortable speculative tickers
+    # Alpaca rejects (code 42210000) -- placing 25 longs but <25 shorts leaves the book
+    # net-long. Query Alpaca's per-asset shortable / easy_to_borrow flags for the short
+    # candidates and cache them on the /app/data volume (short TTL: flags change slowly
+    # but a name that BECOMES non-shortable must be caught within the monthly cadence,
+    # so a stale cache is fully refetched). Only the short leg is affected; the GP
+    # ranking and the long leg are untouched.
+    gp_shortable_cache_path: str = "data/live_gp_shortable.json"
+    gp_shortable_max_age_days: int = 7
+    # Shortability policy: when False (default), a name counts as short-eligible if
+    # Alpaca reports shortable=True -- that alone means the broker will accept the short,
+    # which is exactly what fixes the observed rejects. When True, require
+    # easy_to_borrow=True as well (the stricter no-locate / low-borrow-fee subset); this
+    # is more conservative about borrow cost but shrinks the short universe and can tilt
+    # it, so it is off by default. Raw flags are cached so flipping this needs no refetch.
+    gp_require_easy_to_borrow: bool = False
     # COMMITTED current-universe list the LIVE GP book reads at runtime. It lives
     # OUTSIDE data/ on purpose: data/ is excluded from the image (.dockerignore) and
     # shadowed by the /app/data volume, so the live container cannot read the
