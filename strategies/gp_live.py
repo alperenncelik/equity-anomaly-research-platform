@@ -45,6 +45,7 @@ def _cap_legs(
     gp_scores: dict[str, float],
     sectors: dict[str, str | None],
     k: int,
+    shortable: dict[str, bool] | None = None,
 ) -> dict[str, float]:
     """SECTOR-BALANCED capacity cap: keep the strongest names per leg while holding the
     per-sector long/short counts EQUAL, so the capped $100k book stays market- AND
@@ -60,12 +61,24 @@ def _cap_legs(
 
     The frozen PER_NAME_CAP (a concentration guard for the ~300-name backtest book) is
     NOT re-applied: the top-K cap IS the concentration control, and at K=25 the equal
-    weight (0.5/25 = 0.02) equals that cap anyway."""
+    weight (0.5/25 = 0.02) equals that cap anyway.
+
+    SHORTABILITY (live-only): when `shortable` is given, a bottom-quintile name the
+    broker will not let us short (flag False, or absent/None -- fail-safe) is DROPPED
+    from the short pool before pairing. Only the short side is filtered; the long leg
+    and the GP ranking are untouched. Because the per-sector shorts are sorted by GP
+    ascending, the pairing then keeps the next-lowest-GP SHORTABLE name in each sector,
+    so the sector-balanced, dollar-neutral ~25/leg book is preserved (it backfills with
+    a shortable name rather than tilting net-long). shortable=None => no filtering."""
     longs_by_sec: dict[str, list[str]] = {}
     shorts_by_sec: dict[str, list[str]] = {}
     for t, w in weights.items():
         sec = sectors.get(t) or "Unknown"
-        (longs_by_sec if w > 0 else shorts_by_sec).setdefault(sec, []).append(t)
+        if w > 0:
+            longs_by_sec.setdefault(sec, []).append(t)
+        elif shortable is None or shortable.get(t, False):
+            shorts_by_sec.setdefault(sec, []).append(t)
+        # else: non-shortable bottom-quintile name -> excluded from the short pool.
     for sec, names in longs_by_sec.items():
         names.sort(key=lambda t: (-gp_scores[t], t))  # strongest longs first
     for sec, names in shorts_by_sec.items():
@@ -96,12 +109,49 @@ def _cap_legs(
     return out
 
 
+def _rank_and_weight(
+    fundamentals: dict[str, dict | None],
+    sectors: dict[str, str | None],
+    names: list[str],
+) -> tuple[dict[str, float], dict[str, float]]:
+    """PURE: (gp_scores, quintile weights) over `names` using the FROZEN qualfactor
+    definition + hygiene. Shared by run_gp_strategy and short_candidates so the ranking
+    is defined once (both callers get byte-identical quintiles for the same inputs)."""
+    gp_scores: dict[str, float] = {}
+    for t in names:
+        gp = gross_profitability(fundamentals.get(t))
+        if gp is not None and math.isfinite(gp):
+            gp_scores[t] = float(gp)
+    weights = target_weights(
+        gp_scores,
+        sectors,
+        N_BUCKETS,
+        gross_target=GROSS_TARGET,
+        per_name_cap=PER_NAME_CAP,
+        min_sector_names=MIN_SECTOR_NAMES,
+    )
+    return gp_scores, weights
+
+
+def short_candidates(
+    fundamentals: dict[str, dict | None],
+    sectors: dict[str, str | None],
+    universe: list[str],
+) -> list[str]:
+    """PURE: the bottom-quintile (short-eligible) names -- the ONLY names whose broker
+    shortability matters for the live book. Query shortability for just these to avoid
+    storming the broker with the full ~500-name universe. Sorted, deterministic."""
+    _, weights = _rank_and_weight(fundamentals, sectors, universe)
+    return sorted(t for t, w in weights.items() if w < 0)
+
+
 def run_gp_strategy(
     fundamentals: dict[str, dict | None],
     sectors: dict[str, str | None],
     capital_usd: float,
     max_names_per_leg: int,
     universe: list[str] | None = None,
+    shortable: dict[str, bool] | None = None,
 ) -> list[dict]:
     """PURE: build the GP target basket as PortfolioSignal dicts.
 
@@ -120,26 +170,29 @@ def run_gp_strategy(
     implausible GP (e.g. a mis-reported total_assets); such names are left in to match
     the backtest rather than silently deviate from it.
 
+    shortable (live-only): {ticker: broker will let us short it}. When given, bottom-
+    quintile names flagged False (or absent/None -- fail-safe) are excluded from the
+    SHORT leg and backfilled with the next-lowest-GP shortable name in the same sector
+    (see _cap_legs), so the book stays dollar- & sector-neutral instead of tilting
+    net-long when the broker rejects a hard-to-borrow name. None => no filtering (the
+    ranking + long leg are identical either way).
+
     CONVENTION: size_usd and weight are POSITIVE magnitudes; `side` carries the
     direction (matching pead/pairs and risk.rule_engine._signed). Returns signals
     sorted by ticker.
     """
     names = universe if universe is not None else list(fundamentals.keys())
-    gp_scores: dict[str, float] = {}
-    for t in names:
-        gp = gross_profitability(fundamentals.get(t))
-        if gp is not None and math.isfinite(gp):
-            gp_scores[t] = float(gp)
+    gp_scores, weights = _rank_and_weight(fundamentals, sectors, names)
 
-    weights = target_weights(
-        gp_scores,
-        sectors,
-        N_BUCKETS,
-        gross_target=GROSS_TARGET,
-        per_name_cap=PER_NAME_CAP,
-        min_sector_names=MIN_SECTOR_NAMES,
-    )
-    weights = _cap_legs(weights, gp_scores, sectors, int(max_names_per_leg))
+    if shortable is not None:
+        excluded = [t for t, w in weights.items() if w < 0 and not shortable.get(t, False)]
+        if excluded:
+            log.info(
+                "[gp_live] short leg: excluded %d non-shortable name(s): %s",
+                len(excluded),
+                ", ".join(sorted(excluded)),
+            )
+    weights = _cap_legs(weights, gp_scores, sectors, int(max_names_per_leg), shortable)
 
     signals: list[dict] = []
     for t in sorted(weights):
@@ -313,8 +366,68 @@ def load_live_sectors(market_data, universe, cache_path, max_age_days, seed=None
     return {t: sectors.get(t) for t in universe}
 
 
+def load_shortable_flags(
+    broker, symbols, cache_path, max_age_days, require_easy_to_borrow
+) -> dict[str, bool]:
+    """{ticker: broker will let us short it} for the short-candidate `symbols`, using a
+    persistent on-disk cache (short TTL). RAW per-asset flags ({shortable, easy_to_borrow})
+    are cached so flipping require_easy_to_borrow needs no refetch. A FRESH cache is
+    reused (only names missing from it are fetched); a STALE cache is fully refetched, so
+    a name that has BECOME non-shortable is caught within the monthly cadence.
+
+    Fail-safe: a symbol the broker omits (unknown/failed lookup) caches None and resolves
+    to NOT shortable -- never a guessed 'yes'. Never raises into the caller."""
+    raw: dict[str, dict | None] = {}
+    fresh = (
+        os.path.exists(cache_path)
+        and (time.time() - os.path.getmtime(cache_path)) < max_age_days * 86400
+    )
+    if fresh:
+        try:
+            with open(cache_path) as f:
+                raw = json.load(f) or {}
+        except (OSError, ValueError) as e:
+            log.warning("[gp_live] shortable cache unreadable (%s) -- refetching", e)
+            raw = {}
+
+    missing = [t for t in symbols if t not in raw]
+    if missing:
+        try:
+            fetched = broker.get_asset_shortability(missing) or {}
+        except Exception as e:  # a broker failure must not sink the basket
+            log.warning(
+                "[gp_live] shortability fetch failed (%s) -- names treated as not shortable", e
+            )
+            fetched = {}
+        for t in missing:
+            raw[t] = fetched.get(t)  # None when the broker could not resolve it (fail-safe)
+        try:
+            os.makedirs(os.path.dirname(cache_path) or ".", exist_ok=True)
+            with open(cache_path, "w") as f:
+                json.dump(raw, f)
+        except OSError as e:
+            log.warning("[gp_live] could not write shortable cache: %s", e)
+
+    def _ok(flags) -> bool:
+        if not isinstance(flags, dict):
+            return False  # None / malformed -> not shortable
+        if require_easy_to_borrow:
+            return bool(flags.get("shortable")) and bool(flags.get("easy_to_borrow"))
+        return bool(flags.get("shortable"))
+
+    out = {t: _ok(raw.get(t)) for t in symbols}
+    n_short = sum(1 for v in out.values() if v)
+    log.info(
+        "[gp_live] shortability: %d/%d short candidates are shortable (easy_to_borrow=%s)",
+        n_short,
+        len(symbols),
+        require_easy_to_borrow,
+    )
+    return out
+
+
 def build_gp_signals(
-    market_data, capital_usd: float, today: str | None = None, settings=None
+    market_data, capital_usd: float, today: str | None = None, settings=None, broker=None
 ) -> list[dict]:
     """LIVE composition: current universe + cached current fundamentals + sectors ->
     run_gp_strategy. Network-heavy (monthly job). Never raises into the caller: on any
@@ -340,7 +453,28 @@ def build_gp_signals(
             s.gp_sectors_max_age_days,
             seed=current_universe_sectors(),
         )
-        return run_gp_strategy(fundamentals, sectors, capital_usd, s.gp_max_names_per_leg, universe)
+        # SHORTABILITY: resolve broker shortable flags for ONLY the short-eligible
+        # (bottom-quintile) names, so the live short leg holds names the broker will
+        # actually let us short. The ranking + long leg are unchanged.
+        from connectors.brokers import get_broker
+
+        b = broker or get_broker()
+        cands = short_candidates(fundamentals, sectors, universe)
+        shortable = load_shortable_flags(
+            b,
+            cands,
+            s.gp_shortable_cache_path,
+            s.gp_shortable_max_age_days,
+            s.gp_require_easy_to_borrow,
+        )
+        return run_gp_strategy(
+            fundamentals,
+            sectors,
+            capital_usd,
+            s.gp_max_names_per_leg,
+            universe,
+            shortable=shortable,
+        )
     except Exception as e:  # a data failure must not crash the pipeline
         log.error("[gp_live] build_gp_signals failed (%s) -- no basket", e, exc_info=True)
         return []

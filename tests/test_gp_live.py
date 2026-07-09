@@ -15,7 +15,9 @@ from strategies.gp_live import (
     current_universe,
     current_universe_sectors,
     load_live_sectors,
+    load_shortable_flags,
     run_gp_strategy,
+    short_candidates,
 )
 
 results: list[tuple[str, bool]] = []
@@ -338,6 +340,165 @@ def test_current_universe_sectors_reads_embedded_map():
     check("current_universe_sectors_reads_embedded_map", ok, f"secs={secs}")
 
 
+# ── Shortability filter on the SHORT leg (fixes the net-long tilt from broker rejects) ──
+class _ShortBroker:
+    """Fake broker: returns per-asset shortability from a mapping; records queried names;
+    a name absent from the mapping is OMITTED (caller treats it as not shortable)."""
+
+    def __init__(self, mapping=None):
+        self.mapping = mapping or {}  # {ticker: {"shortable":.., "easy_to_borrow":..}}
+        self.queried = []
+
+    def get_asset_shortability(self, symbols):
+        self.queried.extend(symbols)
+        return {t: self.mapping[t] for t in symbols if t in self.mapping}
+
+
+def _flag(shortable, etb=False):
+    return {"shortable": shortable, "easy_to_borrow": etb}
+
+
+def test_short_candidates_are_bottom_quintile_only():
+    # 10 names, GP increasing with index -> bottom quintile (k=2) = T00,T01.
+    funds, secs = _universe("Tech", 10)
+    uni = sorted(funds)
+    cands = short_candidates(funds, secs, uni)
+    ok = cands == ["T00", "T01"]  # only the short-eligible names, not the whole universe
+    check("short_candidates_are_bottom_quintile_only", ok, f"cands={cands}")
+
+
+def test_non_shortable_excluded_book_stays_neutral():
+    # 30 names, one sector. Quintile long/short = 6 each; cap to 25/leg does not bind, so
+    # the raw short leg is the 6 lowest-GP names T00..T05, long leg the 6 highest.
+    funds, secs = _universe("Tech", 30)
+    uni = sorted(funds)
+    base = run_gp_strategy(funds, secs, 100_000.0, max_names_per_leg=25, universe=uni)
+    base_long = {s["ticker"] for s in base if s["side"] == "long"}
+    base_short = {s["ticker"] for s in base if s["side"] == "short"}
+
+    # T00 and T01 (the two LOWEST-GP shorts) are NOT shortable -> excluded. Backfill stays
+    # WITHIN the bottom quintile; here the quintile is exactly 6, so only 4 shortable shorts
+    # remain -> the sector-balanced pairing trims the LONG leg to 4 too, so the book stays
+    # dollar/sector-neutral rather than tilting net-long. `shortable` is {ticker: bool}.
+    flags = {t: True for t in uni}
+    flags["T00"] = False
+    flags["T01"] = False
+    sigs = run_gp_strategy(
+        funds, secs, 100_000.0, max_names_per_leg=25, universe=uni, shortable=flags
+    )
+    longs = {s["ticker"] for s in sigs if s["side"] == "long"}
+    shorts = {s["ticker"] for s in sigs if s["side"] == "short"}
+
+    ok = "T00" not in shorts and "T01" not in shorts  # non-shortable excluded
+    ok &= shorts == {"T02", "T03", "T04", "T05"}  # backfill stays within the bottom quintile
+    ok &= longs.issubset(base_long)  # long selection method unchanged (still highest-GP)
+    ok &= longs == {"T26", "T27", "T28", "T29"}  # trimmed to the strongest, to balance shorts
+    ok &= len(longs) == len(shorts)  # sector-balanced -> net-neutral, no net-long tilt
+    ok &= abs(_signed_net(sigs)) < 1e-6  # net ~ $0
+    ok &= not (shorts - base_short)  # no name entered from outside the frozen bottom quintile
+    check(
+        "non_shortable_excluded_book_stays_neutral",
+        ok,
+        f"long={sorted(longs)} short={sorted(shorts)}",
+    )
+
+
+def test_backfill_keeps_full_leg_and_long_leg_unchanged():
+    # 60 names -> bottom quintile = 12 shorts; cap to 5/leg. The 3 lowest-GP shorts are
+    # non-shortable; the cap must still fill 5 shorts from the next-lowest shortable ones,
+    # and BOTH the long leg AND the count stay identical to the unfiltered book (the
+    # realistic case: the quintile has plenty of shortable spares to backfill to K).
+    funds, secs = _universe("Tech", 60)
+    uni = sorted(funds)
+    base = run_gp_strategy(funds, secs, 100_000.0, max_names_per_leg=5, universe=uni)
+    base_long = {s["ticker"] for s in base if s["side"] == "long"}
+    flags = {t: True for t in uni}
+    for t in ("T00", "T01", "T02"):
+        flags[t] = False
+    sigs = run_gp_strategy(
+        funds, secs, 100_000.0, max_names_per_leg=5, universe=uni, shortable=flags
+    )
+    longs = {s["ticker"] for s in sigs if s["side"] == "long"}
+    shorts = {s["ticker"] for s in sigs if s["side"] == "short"}
+    ok = len(longs) == 5 and len(shorts) == 5  # full 5/leg preserved
+    ok &= longs == base_long  # LONG leg byte-identical to the unfiltered book
+    ok &= not ({"T00", "T01", "T02"} & shorts)  # excluded names absent
+    ok &= abs(_signed_net(sigs)) < 1e-6
+    # the kept shorts are the 5 lowest-GP SHORTABLE names: T03..T07 (backfilled past T00-T02)
+    ok &= shorts == {"T03", "T04", "T05", "T06", "T07"}
+    check("backfill_keeps_full_leg_and_long_leg_unchanged", ok, f"short={sorted(shorts)}")
+
+
+def test_missing_or_none_flag_is_not_shortable():
+    # A name with NO flag entry (None) must be treated as not shortable (fail-safe).
+    funds, secs = _universe("Tech", 30)
+    uni = sorted(funds)
+    flags = {t: True for t in uni}
+    del flags["T00"]  # T00 has no flag at all -> absent -> not shortable (get default False)
+    flags["T01"] = None  # explicit None -> falsy -> not shortable
+    sigs = run_gp_strategy(
+        funds, secs, 100_000.0, max_names_per_leg=25, universe=uni, shortable=flags
+    )
+    shorts = {s["ticker"] for s in sigs if s["side"] == "short"}
+    ok = "T00" not in shorts and "T01" not in shorts
+    check("missing_or_none_flag_is_not_shortable", ok, f"short={sorted(shorts)}")
+
+
+def test_require_easy_to_borrow_policy():
+    uni = ["A", "B", "C"]
+    raw = {"A": _flag(True, etb=True), "B": _flag(True, etb=False), "C": _flag(False, etb=False)}
+    path = _tmp()
+    # require_easy_to_borrow=False -> shortable=True alone qualifies (A, B)
+    br = _ShortBroker(raw)
+    out = load_shortable_flags(br, uni, path, max_age_days=7, require_easy_to_borrow=False)
+    ok = out == {"A": True, "B": True, "C": False}
+    # require_easy_to_borrow=True (stricter) -> only A qualifies; no refetch needed (raw cached)
+    br2 = _ShortBroker({})  # refuses to add anything new; must read cache
+    out2 = load_shortable_flags(br2, uni, path, max_age_days=7, require_easy_to_borrow=True)
+    ok &= out2 == {"A": True, "B": False, "C": False} and br2.queried == []
+    check("require_easy_to_borrow_policy", ok, f"out={out} out2={out2}")
+
+
+def test_shortable_cache_persists_across_restart():
+    uni = ["A", "B"]
+    path = _tmp()
+    br1 = _ShortBroker({"A": _flag(True), "B": _flag(False)})
+    out1 = load_shortable_flags(br1, uni, path, max_age_days=7, require_easy_to_borrow=False)
+    ok = out1 == {"A": True, "B": False} and set(br1.queried) == {"A", "B"}
+    # "restart": a fresh call with a broker that REFUSES to fetch must resolve from disk
+    br2 = _ShortBroker({})
+    out2 = load_shortable_flags(br2, uni, path, max_age_days=7, require_easy_to_borrow=False)
+    ok &= out2 == {"A": True, "B": False} and br2.queried == []
+    check("shortable_cache_persists_across_restart", ok, f"out1={out1} out2={out2}")
+
+
+def test_stale_shortable_cache_is_refetched():
+    # A name that BECAME non-shortable must be caught: a stale cache (age 0) refetches.
+    uni = ["A"]
+    path = _tmp()
+    with open(path, "w") as f:
+        json.dump({"A": _flag(True)}, f)  # previously shortable
+    br = _ShortBroker({"A": _flag(False)})  # now NOT shortable
+    out = load_shortable_flags(br, uni, path, max_age_days=0, require_easy_to_borrow=False)
+    ok = out == {"A": False} and br.queried == ["A"]  # refetched, caught the change
+    check("stale_shortable_cache_is_refetched", ok, f"out={out} q={br.queried}")
+
+
+def test_shortability_only_queries_short_candidates():
+    # build-time scoping: only bottom-quintile names are queried, not the whole universe.
+    funds, secs = _universe("Tech", 30)
+    uni = sorted(funds)
+    cands = short_candidates(funds, secs, uni)  # 6 names (bottom quintile of 30)
+    br = _ShortBroker({t: _flag(True) for t in uni})
+    load_shortable_flags(br, cands, _tmp(), max_age_days=7, require_easy_to_borrow=False)
+    ok = set(br.queried) == set(cands) and len(cands) < len(uni)
+    check(
+        "shortability_only_queries_short_candidates",
+        ok,
+        f"queried={len(br.queried)} uni={len(uni)}",
+    )
+
+
 if __name__ == "__main__":
     test_ranking_quintiles_and_dollar_neutral()
     test_sector_neutral_when_cap_does_not_bind()
@@ -355,6 +516,14 @@ if __name__ == "__main__":
     test_missing_sector_names_dropped_not_whole_book()
     test_rate_limit_falls_back_to_stale_cache()
     test_current_universe_sectors_reads_embedded_map()
+    test_short_candidates_are_bottom_quintile_only()
+    test_non_shortable_excluded_book_stays_neutral()
+    test_backfill_keeps_full_leg_and_long_leg_unchanged()
+    test_missing_or_none_flag_is_not_shortable()
+    test_require_easy_to_borrow_policy()
+    test_shortable_cache_persists_across_restart()
+    test_stale_shortable_cache_is_refetched()
+    test_shortability_only_queries_short_candidates()
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
     print(f"RESULT: {passed}/{len(results)} gp-live checks passed")
