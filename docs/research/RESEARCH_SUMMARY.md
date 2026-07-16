@@ -63,6 +63,22 @@ names included; dollar-volume tiers -- [`pit-universe.md`](pit-universe.md)) wit
 **Deflated Sharpe Ratio anti-p-hacking rule in force** (every verdict reports DSR vs the
 trial ledger; a GO requires DSR >= 0.95 -- [`dsr-rule.md`](dsr-rule.md)).
 
+**Exploratory update (2026-07-16, OFF-LEDGER -- ledger and verdict table unchanged, N stays
+12).** A cheap pre-Sharadar pass tested Cash-Based Operating Profitability (CbOP; Ball et al.
+2016, a Kimi-suggested "subsumes profitability + accruals" hypothesis) via a new additive
+`cashprof/` harness. Two findings, both off-ledger: (1) **CbOP failed on EODHD** -- three
+current working-capital components are structurally absent, and the reduced 3-component version
+took raw operating profitability from net Sharpe +0.52 down to **-0.09** (the accrual
+adjustment injected noise, the reverse of Ball et al.). (2) More important, a pre-declared
+robustness gate on the daily OOS rows shows the whole **profitability cross-section has DECAYED
+post-2020** in our universe: sub-period Sharpe (<=2020 -> >=2021) falls raw OP +1.58 -> +0.04,
+GP +1.28 -> -0.33, core CbOP +0.76 -> -0.46. This **reinforces the data-capability conclusion**
+-- and adds the caveat that the recent-period daily profitability edge appears **gone** at our
+scale, so we are **not** funding a powered OP/profitability test. Evidence:
+`results/cashprof_{coverage_preflight_full_clean,exploratory_2015plus,op_robustness_2015plus}.json`
+(all `exploratory:true, registered:false`); details in the 2026-07-16 addendum of the research
+log.
+
 **First PIT result (family test #9, log section 12).** The survivorship-delta experiment
 re-ran PEAD-short on the survivorship-free PIT universe vs a survivor-only control: the
 primary-window survivorship delta is **IMMATERIAL** (dS = -0.068, both NO-GO), and its sign

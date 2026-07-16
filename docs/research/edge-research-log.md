@@ -1281,3 +1281,95 @@ penalty, not a market-beta leak.
 > **Source:** `results/qualfactor_gp_result.json` | **Registration:** `qualfactor/params.py`,
 > `results/test_ledger.json` (family test #12, N=12) |
 > **Reproduce:** `python scripts/run_qualfactor.py --json results/qualfactor_gp_result.json`
+
+## Exploratory addendum 2026-07-16: Cash-Based Operating Profitability (CbOP) + raw-OP robustness -> **CbOP dead on EODHD; profitability cross-section DECAYED post-2020** (OFF-LEDGER)
+
+> **NOT a registered trial.** This is an EXPLORATORY, off-ledger study. It created no frozen
+> `params.py`, did **not** touch `results/test_ledger.json`, and did **not** increment the
+> trial count (still **12 completed family tests**; the next registration slot is N=13). No
+> DSR gate, no GO/NO-GO decision. `qualfactor/` stayed byte-identical throughout. The purpose
+> was to decide -- cheaply, before spending on Sharadar -- whether a new profitability angle
+> was worth a powered, registered test. It is not.
+
+**Motivation.** With gross profitability (Q1, section 15) the closest prior near-miss (5/5 headline
+bars pass, DSR **0.028** fails at **N=12**), we asked a 1T-parameter model (Kimi) for
+mechanistically-distinct hypotheses. Its top pick was **Cash-Based Operating Profitability**
+(CbOP; Ball, Gerakos, Linnainmaa & Nikolaev 2016) -- operating profitability stripped of
+working-capital accruals, claimed to *subsume* both the profitability and the accruals
+anomalies. We built a new additive exploratory harness `cashprof/` (preflight -> signal ->
+portfolio/engine/folds -> run -> robustness gate), reusing `fundpanel`/`pituniverse`/
+`backtest`/`statarb`/`analytics` and a **read-only import** of the frozen
+`qualfactor.gross_profitability` for the GP comparator.
+
+**Preflight-first coverage gate.** EODHD's fundamentals entitlement is fine (163 quarters back
+to 1985, delisted included). Over **108,505** name-quarters (2015+), CbOP is computable on
+**81.8%**. Core current working-capital items are well covered -- net receivables **93.1%**,
+inventory **81.0%**, accounts payable **95.9%** -- but three current components are
+**structurally absent in EODHD (always null): prepaid_expenses, deferred_revenue_current,
+accrued_expenses**; deferred-revenue-long-term is only ~50% covered. So we could only test a
+**3-component "core CbOP"** (a documented deviation from Ball et al.'s full current-WC
+definition), zero-filling the changes of the absent components.
+`results/cashprof_coverage_preflight_full_clean.json` -- reproduce:
+`python scripts/cashprof_coverage_preflight.py --json results/cashprof_coverage_preflight.json`.
+
+**FINDING 1 -- CbOP-on-EODHD = NO (the accrual adjustment DESTROYED the signal).** Phase-2
+study over 2015+ (`results/cashprof_exploratory_2015plus.json`): dollar- + sector-neutral
+quintile long/short, quarterly, PIT-lagged, aligned beta on identical rows, 34 walk-forward
+quarters. Core CbOP net Sharpe **-0.09** (aligned |beta| 0.03); **raw OP net Sharpe +0.52**
+(|beta| 0.01); GP +0.19. CbOP-vs-OP daily-return corr **0.62**, CbOP-vs-GP **0.66** (distinct,
+but dead). Stripping accruals took the strongest thing in the study (raw OP 0.52) DOWN to -0.09
+-- the **reverse** of Ball et al. -- most likely because the reduced 3-component EODHD version
+injects noise rather than cleaning it. Reproduce:
+`python scripts/run_cashprof.py --json results/cashprof_exploratory_2015plus.json`.
+
+**FINDING 2 (decisive) -- the profitability cross-section has DECAYED post-2020.** Raw
+operating profitability (OP = Revenue - COGS - SGA + R&D, deflated by average assets) was the
+strongest thing in the study, so we ran a **pre-declared, off-ledger robustness gate**
+(`results/cashprof_op_robustness_2015plus.json`) that partitions the phase-2 **daily** OOS
+long-short return rows by fold `test_end` into sub-period A (test_end <= 2020-12-31),
+sub-period B (test_end >= 2021-01-01), and the 2022 bear (subset of B) -- a reconciliation
+guard proves the full-sample recap equals the phase-2 numbers within 1e-10. Raw OP's entire
+edge is in **2015-2020** and **decays to zero in 2021-2026**, and the same decay is **systemic
+across every profitability variant**:
+
+| variant | full 2015+ Sharpe | sub-A (<=2020) Sharpe | sub-B (>=2021) Sharpe | 2022 net return | \|2022 maxDD\| |
+|---|---|---|---|---|---|
+| raw OP | +0.52 | **+1.58** | **+0.04** | +2.3% | 3.2% |
+| GP | +0.19 | +1.28 | -0.33 | +4.3% | 2.4% |
+| core CbOP | -0.09 | +0.76 | -0.46 | +5.0% | 2.1% |
+
+(Daily obs: A n=784 / 12 folds, B n=1433 / 22 folds, 2022 n=260. Raw-OP aligned |beta| A 0.03,
+B 0.003 -- clean market-neutral in both.) The mechanical ">0 in both halves" criterion
+technically passed for raw OP (0.04 > 0), but read honestly, **sub-period B is economically
+nil** and every profitability book flips or fades post-2020 (crowding / post-publication
+decay). Reproduce: `python scripts/run_op_robustness.py --phase2
+results/cashprof_exploratory_2015plus.json --json results/cashprof_op_robustness_2015plus.json`.
+
+**Decisions.**
+1. **CbOP-on-EODHD = NO** -- distinct from OP/GP but dead; the 3-component EODHD reduction
+   cannot reproduce Ball et al.'s cleaning.
+2. **Raw OP is NOT a live lead** -- its full-sample 0.52 was carried entirely by 2015-2020 and
+   is dead in the most recent, most decision-relevant OOS (2021-2026).
+3. **Do NOT spend on Sharadar for OP / profitability** -- a longer historical test would likely
+   confirm a premium that is already dead live, the worst kind of false positive.
+4. This **corroborates the standing conclusion** that the daily US-equity profitability
+   cross-section is harvested at our scale; the honest next step is a different data
+   class/structure, not another profitability angle.
+5. A DRAFT unregistered pre-registration doc for a powered OP test exists
+   (`docs/research/op-powered-test-DRAFT-prereg.md`) but we are **NOT pursuing it** given the
+   decay.
+6. The **live GP paper forward-test runs in exactly this decayed regime** -- temper
+   expectations; this month's small gain is noise.
+
+**Lesson recorded.** The pre-declared robustness floor was too lenient (">0" rather than a
+meaningful net-Sharpe floor, e.g. > 0.3): a 0.04 sub-period Sharpe "passed" a criterion that
+should have flagged it. Future off-ledger gates should pre-commit an economically meaningful
+floor, not a sign test. Separately, the **preflight-first + robustness-gate discipline again
+prevented wasted spend** -- it caught that CbOP was infeasible-to-distinct on EODHD and that
+raw OP's headline number was a single-sub-period artifact, before any Sharadar budget.
+
+> **Sources:** `results/cashprof_coverage_preflight_full_clean.json`,
+> `results/cashprof_exploratory_2015plus.json`, `results/cashprof_op_robustness_2015plus.json`
+> (all marked `"exploratory": true, "registered": false`). **Harness:** `cashprof/` +
+> `scripts/{cashprof_coverage_preflight,run_cashprof,run_op_robustness}.py`. **Ledger:**
+> untouched (N stays 12). This addendum edits no prior section.
