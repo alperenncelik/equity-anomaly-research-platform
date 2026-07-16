@@ -293,7 +293,7 @@ def main() -> int:
     sectors = _load_sectors(client, names)
     fund_rows = _load_fundamentals(client, names)
     fund_panel = FundamentalsPanel(fund_rows, lag_days=settings.fundamentals_reporting_lag_days)
-    md = wrap_if_enabled(EODHDPriceProvider(adjustment=PRICE_ADJUSTMENT_PRIMARY), settings=settings)
+    md = wrap_if_enabled(EODHDPriceProvider(adjustment=PRICE_ADJUSTMENT_PRIMARY))
     panel = build_panel(md, tickers, args.start, args.end, lookback_days=LOOKBACK_DAYS)
 
     payload, conclusion = run_study(
