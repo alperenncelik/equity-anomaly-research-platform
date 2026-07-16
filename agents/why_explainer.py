@@ -120,7 +120,10 @@ def build_why_report(
             figures = _pead_figures(pead_by_ticker[ticker])
             label = "pead"
         else:
-            figures = ""
+            # gp (and any future systematic-factor book) carries its own code-rendered
+            # rationale on the signal itself -- there is no separate per-name source list
+            # to join back to, as pairs/pead have. Empty for anything that set nothing.
+            figures = str(sig.get("figures") or "")
             label = str(sig.get("strategy", "?"))
 
         # unique id (a ticker repeats only in pathological books)

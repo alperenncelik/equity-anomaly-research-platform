@@ -89,6 +89,37 @@ def test_report_maps_and_renders_numbers():
     check("report_maps_and_renders_numbers", ok, rep.replace("\n", " ⏎ ")[:200])
 
 
+def test_gp_signal_renders_its_own_figures():
+    # A gp factor signal carries its rationale ON the signal (no pead/pairs source list
+    # to join). /why must render that line + let the LLM narrate it -- NOT an empty
+    # "no figures" fallback.
+    gp_port = [
+        {
+            "ticker": "TARS",
+            "side": "long",
+            "strategy": "gp",
+            "size_usd": 2000.0,
+            "figures": "top-quintile gross profitability (GP 0.42, Health Care)",
+        },
+        {
+            "ticker": "RIOT",
+            "side": "short",
+            "strategy": "gp",
+            "size_usd": 2000.0,
+            "figures": "bottom-quintile gross profitability (GP -0.05, Financials)",
+        },
+    ]
+    rep = build_why_report(gp_port, [], [], MACRO, _fake_explain, run_label="run-gp")
+    ok = (
+        "⬆ TARS long $2,000 [gp]" in rep
+        and "top-quintile gross profitability (GP 0.42, Health Care)" in rep
+        and "⬇ RIOT short $2,000 [gp]" in rep
+        and "bottom-quintile gross profitability (GP -0.05, Financials)" in rep
+        and "→ Rationale for TARS." in rep  # LLM narrates the now-nonempty figures
+    )
+    check("gp_signal_renders_its_own_figures", ok, rep.replace("\n", " ⏎ ")[:220])
+
+
 def test_llm_error_falls_back_to_numbers_only():
     def boom(items):
         raise RuntimeError("LLM down")
@@ -172,6 +203,7 @@ def test_chunk_preserves_and_bounds():
 
 if __name__ == "__main__":
     test_report_maps_and_renders_numbers()
+    test_gp_signal_renders_its_own_figures()
     test_llm_error_falls_back_to_numbers_only()
     test_partial_sentences_render_available_only()
     test_pead_unavailable_shows_na_not_zero()
