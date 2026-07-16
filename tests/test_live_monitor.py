@@ -66,16 +66,30 @@ class FakeChannel:
         self.msgs.append(msg)
 
 
-def _install(broker, channel):
+class FakeJournal:
+    """Journal stub for symbol -> strategy resolution. `tags` maps ticker -> strategy_tag
+    (e.g. {"TARS": "gp:2026-07", "NKE": "pead:e1"}); default empty = every name unresolved
+    (so the per-name stop stays active, matching pre-exemption behaviour)."""
+
+    def __init__(self, tags=None):
+        self._rows = [{"ticker": tk, "strategy_tag": tag} for tk, tag in (tags or {}).items()]
+
+    def all_trades(self):
+        return list(self._rows)
+
+
+def _install(broker, channel, journal=None):
     """Point live_monitor's singletons at fakes; return a restore callable."""
-    o_broker, o_chan = lm.get_broker, lm.get_control_channel
+    o_broker, o_chan, o_journal = lm.get_broker, lm.get_control_channel, lm.get_journal
+    j = journal if journal is not None else FakeJournal()
     lm.get_broker = lambda: broker
     lm.get_control_channel = lambda: channel
+    lm.get_journal = lambda: j
     lm.reset_session()
     close_guard.reset_close_guard()
 
     def restore():
-        lm.get_broker, lm.get_control_channel = o_broker, o_chan
+        lm.get_broker, lm.get_control_channel, lm.get_journal = o_broker, o_chan, o_journal
         lm.reset_session()
         close_guard.reset_close_guard()
 
@@ -108,6 +122,50 @@ def test_normal_stop_still_closes():
         restore()
     ok = broker.closed == ["NKE"] and any("STOP-LOSS" in m for m in chan.msgs)
     check("normal_stop_still_closes", ok, f"closed={broker.closed}")
+
+
+def test_gp_name_not_stopped_by_per_name_stop():
+    # A gp factor name past the -8% per-name stop (e.g. TARS -8.01%) must NOT be closed:
+    # the monthly cross-sectional factor book is exempt (governed by the rolling HWM DD
+    # monitor + monthly rebalance), unlike the small pead/pairs books.
+    broker = FakeBroker([_pos("TARS", -0.0801)])  # just past the 8% stop
+    chan = FakeChannel()
+    restore = _install(broker, chan, journal=FakeJournal({"TARS": "gp:2026-07"}))
+    try:
+        asyncio.run(lm.run_live_risk_check())
+        asyncio.run(lm.run_live_risk_check())  # second cycle: still no close, logged once
+    finally:
+        restore()
+    ok = broker.closed == [] and not any("STOP-LOSS" in m for m in chan.msgs)
+    check("gp_name_not_stopped_by_per_name_stop", ok, f"closed={broker.closed}")
+
+
+def test_pead_name_still_stopped_with_exemption_wired():
+    # The exemption is gp-specific: a pead name past the stop is STILL closed (its
+    # strategy is in the governed set).
+    broker = FakeBroker([_pos("NKE", -0.12)])
+    chan = FakeChannel()
+    restore = _install(broker, chan, journal=FakeJournal({"NKE": "pead:e1"}))
+    try:
+        asyncio.run(lm.run_live_risk_check())
+    finally:
+        restore()
+    ok = broker.closed == ["NKE"] and any("STOP-LOSS" in m for m in chan.msgs)
+    check("pead_name_still_stopped_with_exemption_wired", ok, f"closed={broker.closed}")
+
+
+def test_unresolved_name_keeps_stop_failsafe():
+    # A name the journal cannot resolve keeps the per-name stop (fail-safe: only a
+    # POSITIVELY non-governed strategy is exempted).
+    broker = FakeBroker([_pos("ZZZ", -0.12)])  # empty journal -> unresolved
+    chan = FakeChannel()
+    restore = _install(broker, chan)  # default FakeJournal() is empty
+    try:
+        asyncio.run(lm.run_live_risk_check())
+    finally:
+        restore()
+    ok = broker.closed == ["ZZZ"] and any("STOP-LOSS" in m for m in chan.msgs)
+    check("unresolved_name_keeps_stop_failsafe", ok, f"closed={broker.closed}")
 
 
 def test_repeated_uncleared_close_trips_breaker():
@@ -381,9 +439,36 @@ def test_rolling_dd_no_breach_below_limit():
     check("rolling_dd_no_breach_below_limit", ok, "")
 
 
+def test_rolling_dd_still_governs_gp():
+    # The per-name stop is exempted for gp, but the PORTFOLIO-level rolling HWM drawdown
+    # monitor still governs a gp book: with a gp name held and equity -20% vs the HWM,
+    # the rolling monitor halts + cancels; the gp name is NOT per-name stopped.
+    guard, path = _seed_guard(hwm=125_000.0)
+    broker = LiqBroker([_pos("TARS", -0.09)], equity=100_000.0)  # -20% vs HWM; gp name held
+    chan = FakeChannel()
+    restore = _install(broker, chan, journal=FakeJournal({"TARS": "gp:2026-07"}))
+    restore_g = _install_guard(guard)
+    try:
+        asyncio.run(lm.run_live_risk_check())
+    finally:
+        restore_g()
+        restore()
+    ok = (
+        guard.is_halted()  # rolling monitor governs gp: HALTED
+        and _json.load(open(path))["halted"] is True  # persisted
+        and broker.cancelled == 1  # orders cancelled
+        and broker.closed == []  # gp name NOT per-name stopped
+        and any("ROLLING DRAWDOWN" in m for m in chan.msgs)
+    )
+    check("rolling_dd_still_governs_gp", ok, f"halted={guard.is_halted()} closed={broker.closed}")
+
+
 if __name__ == "__main__":
     test_implausible_loss_not_closed()
     test_normal_stop_still_closes()
+    test_gp_name_not_stopped_by_per_name_stop()
+    test_pead_name_still_stopped_with_exemption_wired()
+    test_unresolved_name_keeps_stop_failsafe()
     test_repeated_uncleared_close_trips_breaker()
     test_open_order_blocks_resubmit()
     test_flatten_survives_cleanup_and_cancel_before_close()
@@ -394,6 +479,7 @@ if __name__ == "__main__":
     test_rolling_dd_breach_halts_cancels_no_liquidate()
     test_rolling_dd_breach_liquidates_when_configured()
     test_rolling_dd_no_breach_below_limit()
+    test_rolling_dd_still_governs_gp()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)

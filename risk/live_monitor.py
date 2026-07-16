@@ -17,6 +17,7 @@ from __future__ import annotations
 import logging
 import math
 
+from analytics.trade_journal import get_journal
 from connectors.brokers import get_broker
 from control.channel import get_control_channel
 from risk.close_guard import get_close_guard, reset_close_guard
@@ -35,6 +36,10 @@ _session_start_equity: float | None = None
 # 60s cycle). Cleared by reset_session() at the open.
 _bad_data_alerted: set[str] = set()
 
+# Symbols we have already noted as stop-exempt this session (log once, not every
+# 60s cycle a gp name sits past the per-name stop). Cleared by reset_session().
+_stop_exempt_noted: set[str] = set()
+
 
 def _plausible_unrealized_pct(value, limits) -> bool:
     """True when a position's unrealised P&L fraction looks like real market data.
@@ -45,6 +50,46 @@ def _plausible_unrealized_pct(value, limits) -> bool:
     if value is None or not math.isfinite(value):
         return False
     return value > -limits.live_max_plausible_loss_pct
+
+
+def _strategy_by_symbol(symbols) -> dict[str, str]:
+    """Map held symbols -> owning strategy ("gp"/"pead"/"pairs"/...) via the trade
+    journal's strategy_tag (the same source of truth position_manager uses for exits).
+
+    Best-effort: on ANY journal error return {} so the per-name stop stays fully active
+    -- an unresolved name keeps its stop; only a POSITIVELY non-governed name (gp) is
+    exempted. Called only when at least one position has breached the stop."""
+    wanted = {s for s in symbols if s}
+    if not wanted:
+        return {}
+    try:
+        tag_by_ticker: dict[str, str] = {}
+        for t in get_journal().all_trades():
+            tk, tag = t.get("ticker"), t.get("strategy_tag")
+            if tk in wanted and tag:
+                tag_by_ticker[tk] = tag  # rows are id-ordered -> latest wins
+        return {tk: tag.partition(":")[0] for tk, tag in tag_by_ticker.items()}
+    except Exception as e:  # noqa: BLE001 -- resolution must never crash the risk loop
+        log.warning("[live_risk] strategy resolution failed (per-name stops stay ON): %s", e)
+        return {}
+
+
+def _note_stop_exempt(symbol: str, strategy: str, unrealized_pct: float) -> None:
+    """A held name breached the per-name stop but its strategy is EXEMPT from it (gp --
+    a ~50-name dollar/sector-neutral monthly factor book, governed by the rolling HWM
+    drawdown monitor + monthly rebalance, not per-name stops). Leave it OPEN; log ONCE
+    per session (no per-cycle spam, no operator alert -- this is by design, not an
+    incident)."""
+    if symbol in _stop_exempt_noted:
+        return
+    _stop_exempt_noted.add(symbol)
+    log.info(
+        "[live_risk] %s unrealised %.2f%% past the per-name stop, but strategy '%s' is "
+        "EXEMPT (rolling HWM drawdown monitor + monthly rebalance govern it) -- left OPEN.",
+        symbol,
+        unrealized_pct * 100.0,
+        strategy,
+    )
 
 
 async def run_live_risk_check() -> None:
@@ -79,6 +124,7 @@ async def run_live_risk_check() -> None:
     positions = broker.get_positions()
     # Reset the close-attempt budget for any name that has cleared since last cycle.
     get_close_guard().note_positions({getattr(p, "symbol", None) for p in positions})
+    breaching: list[tuple[object, float]] = []
     for p in positions:
         try:
             unrealized_pct = float(p.unrealized_plpc)  # Alpaca gives this as a fraction
@@ -91,7 +137,20 @@ async def run_live_risk_check() -> None:
             continue
 
         if unrealized_pct <= -limits.single_position_stop:
-            await _handle_position_stop(p, unrealized_pct)
+            breaching.append((p, unrealized_pct))
+
+    # Resolve the owning strategy ONLY for names that actually breached (no journal
+    # I/O on the common no-breach cycle). A name POSITIVELY tagged with a strategy the
+    # per-name stop does NOT govern (the monthly-rotating gp factor book) is EXEMPT --
+    # left open, governed instead by the rolling HWM drawdown monitor + monthly
+    # rebalance. An unresolved name keeps the stop (fail-safe).
+    strat_by_symbol = _strategy_by_symbol([getattr(p, "symbol", None) for p, _ in breaching])
+    for p, unrealized_pct in breaching:
+        strat = strat_by_symbol.get(getattr(p, "symbol", None))
+        if strat is not None and strat not in limits.single_position_stop_strategies:
+            _note_stop_exempt(getattr(p, "symbol", "?"), strat, unrealized_pct)
+            continue
+        await _handle_position_stop(p, unrealized_pct)
 
 
 # ── Breach handlers ───────────────────────────────────────────────────────────
@@ -256,5 +315,6 @@ def reset_session() -> None:
     global _session_start_equity
     _session_start_equity = None
     _bad_data_alerted.clear()
+    _stop_exempt_noted.clear()
     reset_close_guard()
     log.info("[live_risk] Session baseline reset")
