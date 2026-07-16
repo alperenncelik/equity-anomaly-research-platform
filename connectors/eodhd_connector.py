@@ -376,6 +376,25 @@ class EODHDClient:
         )
         return out
 
+    def get_fundamentals_raw(self, ticker: str) -> dict:
+        """The FULL raw /fundamentals payload for a ticker (OFFLINE-only -- used by the
+        CbOP coverage preflight to enumerate the ACTUAL Income_Statement / Balance_Sheet
+        quarterly keys EODHD returns, so the candidate-key mapping can be confirmed
+        against live data). Returns {} on any error or when the API key is unset
+        (graceful-degrade, never fabricated)."""
+        if not self.api_key:
+            log.warning("[eodhd] EODHD_API_KEY not set -- returning empty raw fundamentals")
+            return {}
+        sym = ticker if "." in ticker else f"{ticker}.US"
+        url = f"{self.base_url}/fundamentals/{sym}?api_token={self.api_key}&fmt=json"
+        try:
+            resp = self._session.get(url, timeout=self.timeout)
+            resp.raise_for_status()
+            return resp.json() or {}
+        except (requests.exceptions.RequestException, ValueError) as e:
+            log.error("[eodhd] raw fundamentals fetch failed for %s: %s", sym, e)
+            return {}
+
 
 class EODHDPriceProvider:
     """EODHD EOD daily-price provider with an explicit ADJUSTMENT MODE.

@@ -413,6 +413,35 @@ def test_eodhd_fundamentals_history_extracts_cbop_fields():
     check("eodhd_fundamentals_history_extracts_cbop_fields", ok, f"row={r}")
 
 
+def test_eodhd_fundamentals_raw_returns_payload_and_degrades():
+    """get_fundamentals_raw returns the full payload for key enumeration, and degrades
+    to {} on error (never fabricated)."""
+    from connectors.eodhd_connector import EODHDClient
+
+    payload = {"Financials": {"Balance_Sheet": {"quarterly": {"2023-06-30": {"netReceivables": "1"}}}}}
+
+    class FakeResp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return payload
+
+    class OkSession:
+        def get(self, url, timeout=None):
+            return FakeResp()
+
+    class BoomSession:
+        def get(self, url, timeout=None):
+            raise ValueError("bad json")
+
+    got = EODHDClient(api_key="x", session=OkSession()).get_fundamentals_raw("ZZZ")
+    ok = got == payload
+    ok &= EODHDClient(api_key="x", session=BoomSession()).get_fundamentals_raw("ZZZ") == {}
+    ok &= EODHDClient(api_key="", session=OkSession()).get_fundamentals_raw("ZZZ") == {}  # no key
+    check("eodhd_fundamentals_raw_returns_payload_and_degrades", ok, f"got={got}")
+
+
 def test_eodhd_fundamentals_history_missing_sections_returns_empty():
     """No quarterly Financials sections (endpoint not in plan) → [] (no fabrication)."""
     from connectors.eodhd_connector import EODHDClient
@@ -558,6 +587,7 @@ if __name__ == "__main__":
     test_eodhd_fundamentals_sector()
     test_eodhd_fundamentals_history_normalizes_and_joins()
     test_eodhd_fundamentals_history_extracts_cbop_fields()
+    test_eodhd_fundamentals_raw_returns_payload_and_degrades()
     test_eodhd_fundamentals_history_missing_sections_returns_empty()
     test_eodhd_fundamentals_history_http_error_returns_empty()
     test_polygon_retry_recovers_after_transient_timeouts()
