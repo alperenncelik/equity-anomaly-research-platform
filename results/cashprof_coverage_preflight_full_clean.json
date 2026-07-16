@@ -1,0 +1,195 @@
+{
+ "exploratory": true,
+ "registered": false,
+ "window": {
+  "start": "2015-01-01",
+  "end": "2026-06-30"
+ },
+ "universe": {
+  "snapshot_dir": "data/universes",
+  "tiers": [
+   1,
+   2
+  ],
+  "n_names": 3341
+ },
+ "candidate_field_mapping_note": "EODHD candidate-key mapping is confirmed by raw_keys_seen below; absent line items are counted missing (never fabricated). CbOP inputs: total_revenue, cost_of_revenue, sga, research_development, total_assets, net_receivables, inventory, prepaid_expenses, accounts_payable, deferred_revenue_current, deferred_revenue_long_term, accrued_expenses",
+ "coverage": {
+  "n_tickers": 3141,
+  "field_coverage": {
+   "total_revenue": {
+    "present": 107495,
+    "total": 108505,
+    "fraction": 0.9906916731947837
+   },
+   "cost_of_revenue": {
+    "present": 105739,
+    "total": 108505,
+    "fraction": 0.9745080871849223
+   },
+   "sga": {
+    "present": 104540,
+    "total": 108505,
+    "fraction": 0.9634579051656605
+   },
+   "research_development": {
+    "present": 65992,
+    "total": 108505,
+    "fraction": 0.6081931708216212
+   },
+   "total_assets": {
+    "present": 106350,
+    "total": 108505,
+    "fraction": 0.9801391640938205
+   },
+   "net_receivables": {
+    "present": 100968,
+    "total": 108505,
+    "fraction": 0.9305377632367172
+   },
+   "inventory": {
+    "present": 87934,
+    "total": 108505,
+    "fraction": 0.8104142666236579
+   },
+   "prepaid_expenses": {
+    "present": 0,
+    "total": 108505,
+    "fraction": 0.0
+   },
+   "accounts_payable": {
+    "present": 104070,
+    "total": 108505,
+    "fraction": 0.9591263075434312
+   },
+   "deferred_revenue_current": {
+    "present": 0,
+    "total": 108505,
+    "fraction": 0.0
+   },
+   "deferred_revenue_long_term": {
+    "present": 54380,
+    "total": 108505,
+    "fraction": 0.5011750610570942
+   },
+   "accrued_expenses": {
+    "present": 0,
+    "total": 108505,
+    "fraction": 0.0
+   }
+  },
+  "computable": {
+   "name_quarters": 108505,
+   "with_prior_year_row": 95793,
+   "cbop_computable": 88803,
+   "fraction_computable": 0.8184231141422055
+  }
+ },
+ "raw_keys_seen": {
+  "sampled_names_with_data": 95,
+  "income_statement_keys": {
+   "costOfRevenue": 8546,
+   "currency_symbol": 8546,
+   "date": 8546,
+   "depreciationAndAmortization": 8546,
+   "discontinuedOperations": 8546,
+   "ebit": 8546,
+   "ebitda": 8546,
+   "effectOfAccountingCharges": 8546,
+   "extraordinaryItems": 8546,
+   "filing_date": 8546,
+   "grossProfit": 8546,
+   "incomeBeforeTax": 8546,
+   "incomeTaxExpense": 8546,
+   "interestExpense": 8546,
+   "interestIncome": 8546,
+   "minorityInterest": 8546,
+   "netIncome": 8546,
+   "netIncomeApplicableToCommonShares": 8546,
+   "netIncomeFromContinuingOps": 8546,
+   "netInterestIncome": 8546,
+   "nonOperatingIncomeNetOther": 8546,
+   "nonRecurring": 8546,
+   "operatingIncome": 8546,
+   "otherItems": 8546,
+   "otherOperatingExpenses": 8546,
+   "preferredStockAndOtherAdjustments": 8546,
+   "reconciledDepreciation": 8546,
+   "researchDevelopment": 8546,
+   "sellingAndMarketingExpenses": 8546,
+   "sellingGeneralAdministrative": 8546,
+   "taxProvision": 8546,
+   "totalOperatingExpenses": 8546,
+   "totalOtherIncomeExpenseNet": 8546,
+   "totalRevenue": 8546
+  },
+  "balance_sheet_keys": {
+   "accountsPayable": 8507,
+   "accumulatedAmortization": 8507,
+   "accumulatedDepreciation": 8507,
+   "accumulatedOtherComprehensiveIncome": 8507,
+   "additionalPaidInCapital": 8507,
+   "capitalLeaseObligations": 8507,
+   "capitalStock": 8507,
+   "capitalSurpluse": 8507,
+   "cash": 8507,
+   "cashAndEquivalents": 8507,
+   "cashAndShortTermInvestments": 8507,
+   "commonStock": 8507,
+   "commonStockSharesOutstanding": 8507,
+   "commonStockTotalEquity": 8507,
+   "currency_symbol": 8507,
+   "currentDeferredRevenue": 8507,
+   "date": 8507,
+   "deferredLongTermAssetCharges": 8507,
+   "deferredLongTermLiab": 8507,
+   "earningAssets": 8507,
+   "filing_date": 8507,
+   "goodWill": 8507,
+   "intangibleAssets": 8507,
+   "inventory": 8507,
+   "liabilitiesAndStockholdersEquity": 8507,
+   "longTermDebt": 8507,
+   "longTermDebtTotal": 8507,
+   "longTermInvestments": 8507,
+   "negativeGoodwill": 8507,
+   "netDebt": 8507,
+   "netInvestedCapital": 8507,
+   "netReceivables": 8507,
+   "netTangibleAssets": 8507,
+   "netWorkingCapital": 8507,
+   "nonCurrentAssetsTotal": 8507,
+   "nonCurrentLiabilitiesOther": 8507,
+   "nonCurrentLiabilitiesTotal": 8507,
+   "nonCurrrentAssetsOther": 8507,
+   "noncontrollingInterestInConsolidatedEntity": 8507,
+   "otherAssets": 8507,
+   "otherCurrentAssets": 8507,
+   "otherCurrentLiab": 8507,
+   "otherLiab": 8507,
+   "otherStockholderEquity": 8507,
+   "preferredStockRedeemable": 8507,
+   "preferredStockTotalEquity": 8507,
+   "propertyPlantAndEquipmentGross": 8507,
+   "propertyPlantAndEquipmentNet": 8507,
+   "propertyPlantEquipment": 8507,
+   "retainedEarnings": 8507,
+   "retainedEarningsTotalEquity": 8507,
+   "shortLongTermDebt": 8507,
+   "shortLongTermDebtTotal": 8507,
+   "shortTermDebt": 8507,
+   "shortTermInvestments": 8507,
+   "temporaryEquityRedeemableNoncontrollingInterests": 8507,
+   "totalAssets": 8507,
+   "totalCurrentAssets": 8507,
+   "totalCurrentLiabilities": 8507,
+   "totalLiab": 8507,
+   "totalPermanentEquity": 8507,
+   "totalStockholderEquity": 8507,
+   "treasuryStock": 8507,
+   "warrants": 8507
+  }
+ },
+ "verdict": "CbOP appears IMPLEMENTABLE on EODHD: 82% of name-quarters are CbOP-computable and the core accrual stocks (receivables/inventory/payables) cover >= 81%. Proceed to the powered signal run.",
+ "reproduce": "python scripts/cashprof_coverage_preflight.py --json results/cashprof_coverage_preflight.json"
+}
