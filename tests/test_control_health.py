@@ -18,6 +18,7 @@ import asyncio
 import json
 from datetime import datetime, timedelta, timezone
 
+from config.settings import get_settings
 from control.health import format_health_report, health_check
 from control.store import ControlStore
 from control.switch import KillSwitch
@@ -158,6 +159,39 @@ def test_health_detects_stalled_live_loop():
     )
     assert rep["components"]["live_loop"]["status"] == "stale"
     assert rep["components"]["live_loop"]["age_sec"] == 999.0
+    assert rep["overall"] == "degraded"
+
+
+# ── health: cadence-aware pipeline staleness ──────────────────────────────────
+
+
+def test_health_pipeline_monthly_gp_not_stale_between_rebalances(monkeypatch):
+    # GP rebalances MONTHLY (first trading day of month): a pipeline heartbeat 7 days
+    # old is fresh for that cadence -> pipeline ok, overall ok (no false "stale").
+    import control.health as health_mod
+
+    s = get_settings().model_copy(update={"live_strategies": ["gp"]})
+    monkeypatch.setattr(health_mod, "get_settings", lambda: s)
+    store = FakeStore({"live_risk_loop": _hb(30), "pipeline": _hb(7 * 86400)})
+    rep = health_check(
+        broker=FakeBroker(), market_data=FakeMD(), store=store, switch=_active_switch(), now=NOW
+    )
+    assert rep["components"]["pipeline"]["status"] == "ok"
+    assert rep["overall"] == "ok"
+
+
+def test_health_pipeline_daily_book_still_stale_after_7_days(monkeypatch):
+    # A DAILY pead/pairs book keeps the tight threshold: a 7-day-old pipeline heartbeat
+    # is genuinely stale -> degraded (the cadence-aware change must not mask this).
+    import control.health as health_mod
+
+    s = get_settings().model_copy(update={"live_strategies": ["pead", "pairs"]})
+    monkeypatch.setattr(health_mod, "get_settings", lambda: s)
+    store = FakeStore({"live_risk_loop": _hb(30), "pipeline": _hb(7 * 86400)})
+    rep = health_check(
+        broker=FakeBroker(), market_data=FakeMD(), store=store, switch=_active_switch(), now=NOW
+    )
+    assert rep["components"]["pipeline"]["status"] == "stale"
     assert rep["overall"] == "degraded"
 
 

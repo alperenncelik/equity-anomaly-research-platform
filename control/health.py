@@ -77,6 +77,22 @@ def _heartbeat_status(store, name: str, now: datetime, max_age_sec: float) -> di
     }
 
 
+def _pipeline_max_age_sec(settings) -> float:
+    """Cadence-aware pipeline-staleness threshold. The GP quality book rebalances
+    MONTHLY (first trading day of the month), so between rebalances the last pipeline
+    run is legitimately days/weeks old -- the daily threshold would false-positive as
+    "stale". A pead/pairs book runs DAILY and keeps the tight threshold; a MIXED book
+    runs daily (pead/pairs drive the cadence) so it uses the daily threshold too. The
+    cadence rule mirrors scheduler.todays_run_kind (gp = monthly, pead/pairs = daily);
+    an empty/unknown book falls back to the daily threshold (surface staleness sooner)."""
+    live = set(settings.live_strategies or [])
+    if live & {"pead", "pairs"}:
+        return float(settings.health_pipeline_max_age_sec)
+    if "gp" in live:
+        return float(settings.health_pipeline_max_age_sec_monthly)
+    return float(settings.health_pipeline_max_age_sec)
+
+
 def _probe_switch(switch) -> dict:
     st = switch.get_state()
     if not st.get("available", True):
@@ -126,7 +142,7 @@ def health_check(
         "live_loop": _heartbeat_status(
             store, "live_risk_loop", now, s.health_live_loop_max_age_sec
         ),
-        "pipeline": _heartbeat_status(store, "pipeline", now, s.health_pipeline_max_age_sec),
+        "pipeline": _heartbeat_status(store, "pipeline", now, _pipeline_max_age_sec(s)),
         "control_switch": _probe_switch(switch),
     }
     overall = "degraded" if any(c["status"] in _BAD for c in components.values()) else "ok"
