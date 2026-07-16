@@ -116,6 +116,38 @@ def _conclude(head: dict, corr_op: float | None, corr_gp: float | None) -> str:
     )
 
 
+def run_engines(
+    panel,
+    sectors: dict,
+    fund_panel,
+    membership,
+    *,
+    cost_model: CostModel | None = None,
+    window_start: str = WINDOW_START,
+    min_train_quarters: int = MIN_TRAIN_QUARTERS,
+) -> dict:
+    """Run every registered strategy through the identical engine/folds and return
+    {name: CbOPResult}. The CbOPResult already exposes the DAILY OOS rows (dates,
+    daily_net_return, market_return) and per-fold metadata -- this is the read-only
+    accessor the robustness study reuses, so the daily rows are never recomputed
+    differently. No network."""
+    cost = cost_model or CostModel(slippage_bps=SLIPPAGE_BPS)
+    results = {}
+    for name, score_fn in SCORERS.items():
+        engine = CbOPBacktester(
+            panel,
+            sectors,
+            fund_panel,
+            score_fn,
+            cost_model=cost,
+            membership=membership,
+            window_start=window_start,
+            min_train_quarters=min_train_quarters,
+        )
+        results[name] = engine.run()
+    return results
+
+
 def run_study(
     panel,
     sectors: dict,
@@ -136,19 +168,15 @@ def run_study(
     _, fold_skeleton = build_quarterly_folds(panel.dates, window_start, min_train_quarters)
     rebalance_dates = [panel.dates[f["rebalance_idx"]].isoformat() for f in fold_skeleton]
 
-    results = {}
-    for name, score_fn in SCORERS.items():
-        engine = CbOPBacktester(
-            panel,
-            sectors,
-            fund_panel,
-            score_fn,
-            cost_model=cost,
-            membership=membership,
-            window_start=window_start,
-            min_train_quarters=min_train_quarters,
-        )
-        results[name] = engine.run()
+    results = run_engines(
+        panel,
+        sectors,
+        fund_panel,
+        membership,
+        cost_model=cost,
+        window_start=window_start,
+        min_train_quarters=min_train_quarters,
+    )
 
     # Identical folds across strategies (they share the panel geometry) -- verify.
     fold_starts = {n: [f["test_start"] for f in r.folds] for n, r in results.items()}
@@ -261,21 +289,36 @@ def _load_fundamentals(client, tickers: list) -> dict:
     return cached
 
 
-def main() -> int:
-    from dotenv import load_dotenv
-
-    load_dotenv()
+def load_study_inputs(snapshot_dir: str, start: str, end: str):
+    """Build (panel, sectors, fund_panel, membership) exactly as the phase-2 study does, so
+    any downstream analysis (e.g. the robustness study) reuses the IDENTICAL engine data.
+    NETWORK (EODHD; warm price cache + keyed fundamentals cache)."""
     from backtest.cache import wrap_if_enabled
-    from cashprof.params import (
-        PRICE_ADJUSTMENT_PRIMARY,
-        UNIVERSE_SNAPSHOT_DIR,
-        UNIVERSE_TIERS,
-    )
+    from cashprof.params import PRICE_ADJUSTMENT_PRIMARY, UNIVERSE_TIERS
     from config.settings import get_settings
     from connectors.eodhd_connector import EODHDClient, EODHDPriceProvider
     from fundpanel.panel import FundamentalsPanel
     from pituniverse.membership import load_tiers
     from statarb.data_panel import build_panel
+
+    settings = get_settings()
+    membership = load_tiers(snapshot_dir, UNIVERSE_TIERS)  # survivorship-free
+    names = sorted(membership.all_names())
+    tickers = [*names, MARKET_TICKER]
+    client = EODHDClient()
+    sectors = _load_sectors(client, names)
+    fund_rows = _load_fundamentals(client, names)
+    fund_panel = FundamentalsPanel(fund_rows, lag_days=settings.fundamentals_reporting_lag_days)
+    md = wrap_if_enabled(EODHDPriceProvider(adjustment=PRICE_ADJUSTMENT_PRIMARY))
+    panel = build_panel(md, tickers, start, end, lookback_days=LOOKBACK_DAYS)
+    return panel, sectors, fund_panel, membership
+
+
+def main() -> int:
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    from cashprof.params import UNIVERSE_SNAPSHOT_DIR
 
     ap = argparse.ArgumentParser(description="Exploratory CbOP phase-2 study (2015+)")
     ap.add_argument("--snapshot-dir", default=UNIVERSE_SNAPSHOT_DIR)
@@ -284,17 +327,7 @@ def main() -> int:
     ap.add_argument("--json", default=DEFAULT_JSON)
     args = ap.parse_args()
 
-    settings = get_settings()
-    membership = load_tiers(args.snapshot_dir, UNIVERSE_TIERS)  # survivorship-free
-    names = sorted(membership.all_names())
-    tickers = [*names, MARKET_TICKER]
-    client = EODHDClient()
-
-    sectors = _load_sectors(client, names)
-    fund_rows = _load_fundamentals(client, names)
-    fund_panel = FundamentalsPanel(fund_rows, lag_days=settings.fundamentals_reporting_lag_days)
-    md = wrap_if_enabled(EODHDPriceProvider(adjustment=PRICE_ADJUSTMENT_PRIMARY))
-    panel = build_panel(md, tickers, args.start, args.end, lookback_days=LOOKBACK_DAYS)
+    panel, sectors, fund_panel, membership = load_study_inputs(args.snapshot_dir, args.start, args.end)
 
     payload, conclusion = run_study(
         panel,
