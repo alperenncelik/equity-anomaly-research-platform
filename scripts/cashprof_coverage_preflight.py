@@ -62,7 +62,14 @@ def _load_cache(path: str) -> dict:
 
 def _fetch_fundamentals(client: EODHDClient, tickers: list[str], cache_path: str) -> dict:
     """{ticker: [get_fundamentals_history rows]} with a warm on-disk cache. A name whose
-    fetch fails or has no quarterly data caches [] (reported, never fabricated)."""
+    fetch fails or has no quarterly data caches [] (reported, never fabricated).
+
+    CACHE-POISONING GUARD: a KEYLESS run (no EODHD_API_KEY) gets [] for every symbol from
+    get_fundamentals_history -- persisting that would overwrite a valid cache with empties
+    and permanently mask real data behind the warm-cache short-circuit. So when the API
+    key is absent we DO NOT write the cache at all: any existing valid cache survives
+    untouched, and no empty rows are persisted. A genuine EMPTY response under a real key
+    is still a valid observation and IS cached."""
     cached = _load_cache(cache_path)
     missing = [tk for tk in tickers if tk not in cached]
     for i, tk in enumerate(missing):
@@ -73,7 +80,13 @@ def _fetch_fundamentals(client: EODHDClient, tickers: list[str], cache_path: str
             cached[tk] = []
         if (i + 1) % 100 == 0:
             print(f"  fundamentals: fetched {i + 1}/{len(missing)} missing", file=sys.stderr)
-    if missing:
+    if missing and not client.api_key:
+        print(
+            "  WARNING: EODHD_API_KEY unset -- NOT persisting cache (would poison it with "
+            "empty rows); existing cache left untouched.",
+            file=sys.stderr,
+        )
+    elif missing:
         os.makedirs(os.path.dirname(cache_path) or ".", exist_ok=True)
         with open(cache_path, "w") as f:
             json.dump(cached, f)

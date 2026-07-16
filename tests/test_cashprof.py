@@ -178,6 +178,44 @@ def test_computable_fraction_and_report():
     check("computable_fraction_and_report", ok, f"comp={comp}")
 
 
+def test_preflight_cache_not_poisoned_by_keyless_run():
+    # A keyless preflight run must NOT persist [] for every symbol, must NOT overwrite a
+    # valid existing cache, and a genuine keyed empty response is still representable.
+    import json as _json
+    import os as _os
+    import tempfile as _tf
+
+    from scripts.cashprof_coverage_preflight import _fetch_fundamentals
+
+    class FakeClient:
+        def __init__(self, api_key, rows=None):
+            self.api_key = api_key
+            self._rows = rows or {}
+
+        def get_fundamentals_history(self, tk):
+            return self._rows.get(tk, [])  # keyless real client returns [] too
+
+    d = _tf.mkdtemp()
+    path = _os.path.join(d, "cache.json")
+
+    # (1) no-key run does NOT persist empty rows (file never written)
+    out = _fetch_fundamentals(FakeClient(api_key=""), ["A", "B"], path)
+    ok = (not _os.path.exists(path)) and out == {"A": [], "B": []}
+
+    # (2) a valid existing cache SURVIVES a no-key run (unchanged; B/C not persisted)
+    with open(path, "w") as f:
+        _json.dump({"A": [{"period_end_date": "2020-03-31", "total_revenue": 1.0}]}, f)
+    before = open(path).read()
+    _fetch_fundamentals(FakeClient(api_key=""), ["A", "B", "C"], path)
+    ok &= open(path).read() == before
+
+    # (3) a genuine EMPTY response under a real key IS cached (a valid observation)
+    path2 = _os.path.join(d, "cache2.json")
+    _fetch_fundamentals(FakeClient(api_key="x", rows={"D": []}), ["D"], path2)
+    ok &= _os.path.exists(path2) and _json.load(open(path2)) == {"D": []}
+    check("preflight_cache_not_poisoned_by_keyless_run", ok, f"keyless_wrote={_os.path.exists(path)}")
+
+
 if __name__ == "__main__":
     test_operating_profitability()
     test_core_cbop_headline_and_required_components()
@@ -188,6 +226,7 @@ if __name__ == "__main__":
     test_prior_year_row_match()
     test_field_presence_counts_missing()
     test_computable_fraction_and_report()
+    test_preflight_cache_not_poisoned_by_keyless_run()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
