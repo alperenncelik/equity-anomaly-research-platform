@@ -200,3 +200,45 @@ Key files:
   `scheduler.py` (monthly cadence + on-demand trigger).
 - Canonical research: `docs/research/edge-research-log.md` (§15 = GP),
   `RESEARCH_SUMMARY.md`, `docs/research/dsr-rule.md`.
+
+---
+
+## 7) SERVER ACCESS & OPS
+
+**Host:** Hetzner VPS, Ubuntu, `root@128.140.47.75` (4GB, ~37GB disk). Also saved in
+Remote Desktop Manager as the "Hetzner Sunucu" SSH connection.
+**Auth:** SSH key `~/.ssh/id_ed25519` (passphrase-protected; stored in the SSH agent
+/ RDM). The key and passphrase are NEVER committed or written into any doc.
+**Project dir:** `/root/hedge_fund` (NOT a git repo — code arrives by `rsync` from the
+Mac; see §6). The `.env` lives here (secrets, not in git).
+
+Connect:
+```
+ssh -o ServerAliveInterval=30 root@128.140.47.75          # or RDM "Hetzner Sunucu"
+```
+
+Containers (`docker compose`, run from `/root/hedge_fund`):
+- `app`  = `python scheduler.py` — the live bot (pipeline + live risk loop + Telegram).
+- `redis` = redis-stack (LangGraph checkpointer). `restart: unless-stopped`.
+- Named volume `appdata` -> `/app/data` (persists `trades.db`, the GP fundamentals /
+  sector caches, `rolling_dd_state.json`). Survives rebuilds.
+
+Common ops (from `/root/hedge_fund`):
+```
+docker compose ps                          # container status
+docker compose logs -f app                 # follow logs (Ctrl+C = detach, not stop)
+docker compose logs app --tail 30          # recent logs
+docker compose up -d --force-recreate app  # restart + re-read .env (no rebuild)
+docker compose up -d --build app           # rebuild after a code change (post-rsync)
+docker compose stop app                    # stop the bot (stays down until `up`)
+docker system prune -af                    # reclaim disk (keeps named volumes)
+nano .env                                  # edit env, then --force-recreate
+```
+
+Telegram operator controls: `/health` (broker/redis/market_data/live_loop/pipeline/
+control_switch), `/resume` (clears the global kill switch), `/resume_gp` (clears only
+the GP rolling-drawdown halt).
+
+Server `.env` (NOT in git) holds: `ALPACA_*` (paper), `POLYGON/EODHD/FRED/DEEPSEEK`
+keys, `TELEGRAM_BOT_TOKEN`, and the GP flags (`live_strategies`, `GP_DRY_RUN`,
+`GP_REBALANCE_NOW`). Rotate the API keys periodically; never paste them into chat/docs.
