@@ -348,6 +348,71 @@ def test_eodhd_fundamentals_history_normalizes_and_joins():
     check("eodhd_fundamentals_history_normalizes_and_joins", ok, f"rows={rows}")
 
 
+def test_eodhd_fundamentals_history_extracts_cbop_fields():
+    """ADDITIVE: get_fundamentals_history also extracts the CbOP inputs (SG&A, R&D +
+    working-capital flow items) when EODHD provides them, as native floats -- and marks
+    ABSENT line items (prepaid, accrued, current deferred revenue here) as None, never
+    fabricated. The original 5 fields are unchanged."""
+    from connectors.eodhd_connector import EODHDClient
+
+    payload = {
+        "Financials": {
+            "Income_Statement": {
+                "quarterly": {
+                    "2023-06-30": {
+                        "date": "2023-06-30",
+                        "filing_date": "2023-08-04",
+                        "totalRevenue": "1000",
+                        "costOfRevenue": "600",
+                        "grossProfit": "400",
+                        "sellingGeneralAdministrative": "150",
+                        "researchDevelopment": "50",
+                    }
+                }
+            },
+            "Balance_Sheet": {
+                "quarterly": {
+                    "2023-06-30": {
+                        "date": "2023-06-30",
+                        "filing_date": "2023-08-04",
+                        "totalAssets": "5000",
+                        "commonStockSharesOutstanding": "2000",
+                        "netReceivables": "300",
+                        "inventory": "200",
+                        "accountsPayable": "180",
+                        "deferredLongTermLiab": "40",
+                        # prepaidExpenses / accruedExpenses / deferredRevenue ABSENT
+                    }
+                }
+            },
+        }
+    }
+
+    class FakeResp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return payload
+
+    class FakeSession:
+        def get(self, url, timeout=None):
+            return FakeResp()
+
+    rows = EODHDClient(api_key="x", session=FakeSession()).get_fundamentals_history("ZZZ")
+    r = rows[0]
+    ok = r["total_revenue"] == 1000.0 and r["cost_of_revenue"] == 600.0  # originals intact
+    # present CbOP inputs -> native floats
+    ok &= r["sga"] == 150.0 and r["research_development"] == 50.0
+    ok &= r["net_receivables"] == 300.0 and r["inventory"] == 200.0
+    ok &= r["accounts_payable"] == 180.0 and r["deferred_revenue_long_term"] == 40.0
+    ok &= type(r["sga"]) is float
+    # absent CbOP inputs -> None (missing, never fabricated)
+    ok &= r["prepaid_expenses"] is None and r["accrued_expenses"] is None
+    ok &= r["deferred_revenue_current"] is None
+    check("eodhd_fundamentals_history_extracts_cbop_fields", ok, f"row={r}")
+
+
 def test_eodhd_fundamentals_history_missing_sections_returns_empty():
     """No quarterly Financials sections (endpoint not in plan) → [] (no fabrication)."""
     from connectors.eodhd_connector import EODHDClient
@@ -492,6 +557,7 @@ if __name__ == "__main__":
     test_ttl()
     test_eodhd_fundamentals_sector()
     test_eodhd_fundamentals_history_normalizes_and_joins()
+    test_eodhd_fundamentals_history_extracts_cbop_fields()
     test_eodhd_fundamentals_history_missing_sections_returns_empty()
     test_eodhd_fundamentals_history_http_error_returns_empty()
     test_polygon_retry_recovers_after_transient_timeouts()

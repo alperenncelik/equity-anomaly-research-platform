@@ -74,6 +74,47 @@ PRICE_ADJ_TOTAL_RETURN = "total_return"
 PRICE_ADJUSTMENTS = (PRICE_ADJ_SPLIT_ONLY, PRICE_ADJ_TOTAL_RETURN)
 
 
+# ADDITIVE CbOP (cash-based operating profitability) quarterly line items -- the
+# operating-profitability inputs (SG&A, R&D) plus the working-capital-accrual flow items
+# whose YoY change the CbOP signal needs. EODHD's Yahoo-normalized Financials use these
+# standardized keys; candidates are tried in priority order and ONLY a key actually
+# present with a numeric value is read (absent -> None, NEVER fabricated). The coverage
+# preflight (scripts/cashprof_coverage_preflight.py) reports real per-field availability
+# and the raw keys actually seen over the live universe -- these candidate names are
+# "confirm against live EODHD".
+#
+# CAVEAT: several working-capital items (prepaid expenses, accrued expenses, current
+# deferred revenue) are frequently ABSENT from EODHD's normalized schema (folded into
+# otherCurrentLiab). Per Ball, Gerakos, Linnainmaa & Nikolaev (2016) the CHANGE of an
+# absent component is zero-filled downstream and COUNTED in the coverage diagnostic --
+# so thin coverage here is itself the finding, not an error.
+_CBOP_INCOME_FIELDS: dict[str, tuple[str, ...]] = {
+    "sga": ("sellingGeneralAdministrative",),
+    "research_development": ("researchDevelopment",),
+}
+_CBOP_BALANCE_FIELDS: dict[str, tuple[str, ...]] = {
+    "net_receivables": ("netReceivables",),
+    "inventory": ("inventory",),
+    "prepaid_expenses": ("prepaidExpenses",),
+    "accounts_payable": ("accountsPayable",),
+    "deferred_revenue_current": ("deferredRevenue",),
+    "deferred_revenue_long_term": ("deferredLongTermLiab",),
+    "accrued_expenses": ("accruedExpenses", "accountsPayableAndAccruedExpense"),
+}
+
+
+def _first_present(d: dict, candidates: tuple[str, ...]) -> float | None:
+    """First candidate key present in `d` with a numeric (safe-float) value, else None.
+    A present-but-null or non-numeric key falls through to the next candidate; an absent
+    line item returns None (recorded missing, never fabricated)."""
+    for k in candidates:
+        if k in d:
+            v = _safe_float(d.get(k))
+            if v is not None:
+                return v
+    return None
+
+
 class EODHDClient:
     """Low-level EODHD REST client. Dependency-injectable; reads EODHD_API_KEY
     from the environment unless an explicit key is provided."""
@@ -253,7 +294,12 @@ class EODHDClient:
 
             {period_end_date, filing_date, filing_date_missing,
              total_revenue, cost_of_revenue, gross_profit, total_assets,
-             shares_outstanding}
+             shares_outstanding,
+             # ADDITIVE CbOP inputs (SG&A, R&D + working-capital flow items); each is a
+             # native float or None when EODHD omits the line item (never fabricated):
+             sga, research_development, net_receivables, inventory, prepaid_expenses,
+             accounts_payable, deferred_revenue_current, deferred_revenue_long_term,
+             accrued_expenses}
 
         `filing_date` is the POINT-IN-TIME anchor (the date the quarter was first
         knowable), preferred from the income statement and falling back to the
@@ -303,18 +349,22 @@ class EODHDClient:
                 log.debug("[eodhd] %s: skipping quarter with invalid period end %r", sym, key)
                 continue
             filing_date = _clean_iso_date(inc.get("filing_date") or bal.get("filing_date"))
-            out.append(
-                {
-                    "period_end_date": period_end,
-                    "filing_date": filing_date,
-                    "filing_date_missing": filing_date is None,
-                    "total_revenue": _safe_float(inc.get("totalRevenue")),
-                    "cost_of_revenue": _safe_float(inc.get("costOfRevenue")),
-                    "gross_profit": _safe_float(inc.get("grossProfit")),
-                    "total_assets": _safe_float(bal.get("totalAssets")),
-                    "shares_outstanding": _safe_float(bal.get("commonStockSharesOutstanding")),
-                }
-            )
+            row = {
+                "period_end_date": period_end,
+                "filing_date": filing_date,
+                "filing_date_missing": filing_date is None,
+                "total_revenue": _safe_float(inc.get("totalRevenue")),
+                "cost_of_revenue": _safe_float(inc.get("costOfRevenue")),
+                "gross_profit": _safe_float(inc.get("grossProfit")),
+                "total_assets": _safe_float(bal.get("totalAssets")),
+                "shares_outstanding": _safe_float(bal.get("commonStockSharesOutstanding")),
+            }
+            # ADDITIVE CbOP inputs (absent line item -> None, never fabricated).
+            for field, candidates in _CBOP_INCOME_FIELDS.items():
+                row[field] = _first_present(inc, candidates)
+            for field, candidates in _CBOP_BALANCE_FIELDS.items():
+                row[field] = _first_present(bal, candidates)
+            out.append(row)
 
         out.sort(key=lambda r: r["period_end_date"])
         n_proxy = sum(1 for r in out if r["filing_date_missing"])
