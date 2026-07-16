@@ -194,16 +194,28 @@ def run_gp_strategy(
             )
     weights = _cap_legs(weights, gp_scores, sectors, int(max_names_per_leg), shortable)
 
+    def _figures(side: str, t: str) -> str:
+        """Display-only /why rationale (code-rendered, never LLM). GP is a systematic
+        factor, so the rationale is uniform per leg: long = top-quintile gross
+        profitability, short = bottom-quintile. Carries the per-name GP value + sector
+        so /why shows a meaningful line instead of empty 'no figures'."""
+        gp = gp_scores.get(t)
+        gp_str = f"{gp:.2f}" if isinstance(gp, (int, float)) and not isinstance(gp, bool) else "n/a"
+        quintile = "top" if side == "long" else "bottom"
+        return f"{quintile}-quintile gross profitability (GP {gp_str}, {sectors.get(t) or 'Unknown'})"
+
     signals: list[dict] = []
     for t in sorted(weights):
         w = float(weights[t])  # signed leg weight (long > 0, short < 0)
+        side = "long" if w > 0 else "short"
         signals.append(
             {
                 "ticker": t,
                 "weight": round(abs(w), 6),  # POSITIVE magnitude; side carries direction
-                "side": "long" if w > 0 else "short",
+                "side": side,
                 "strategy": "gp",
                 "size_usd": round(abs(w) * float(capital_usd), 2),  # POSITIVE notional
+                "figures": _figures(side, t),  # display-only /why rationale
             }
         )
     log.info(

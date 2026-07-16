@@ -57,6 +57,14 @@ class PortfolioSignal(TypedDict):
     leg: NotRequired[Literal["a", "b"]]
     hedge_ratio: NotRequired[float]
 
+    # ── /why rationale ──
+    # Display-only, code-rendered rationale for the /why explainer (never LLM-produced).
+    # PEAD/pairs reconstruct their figures at render time by joining back to the
+    # pead_signals/pairs_signals state lists; the systematic gp factor book has no such
+    # per-name source list, so each gp signal carries its own compact rationale here
+    # (top/bottom-quintile gross profitability + GP value + sector). Absent on pead/pairs.
+    figures: NotRequired[str]
+
 
 class RiskCheck(TypedDict):
     passed: bool

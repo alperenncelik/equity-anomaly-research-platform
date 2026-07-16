@@ -264,6 +264,25 @@ def _tmp():
     return os.path.join(tempfile.mkdtemp(), "live_gp_sectors.json")
 
 
+def test_gp_signals_carry_why_figures():
+    # Each gp signal carries a code-rendered /why rationale: quintile side + GP value +
+    # sector. Long = top-quintile, short = bottom-quintile (systematic-factor rationale,
+    # uniform per leg) -- so /why renders a meaningful line, not empty "no figures".
+    funds, secs = _universe("Tech", 10)
+    sigs = run_gp_strategy(funds, secs, capital_usd=100_000.0, max_names_per_leg=99)
+    by_ticker = {s["ticker"]: s for s in sigs}
+    long_fig = by_ticker["T09"]["figures"]  # highest GP -> long / top-quintile
+    short_fig = by_ticker["T00"]["figures"]  # lowest GP -> short / bottom-quintile
+    ok = (
+        all(s.get("figures") for s in sigs)  # every signal has a non-empty rationale
+        and "top-quintile gross profitability" in long_fig
+        and "bottom-quintile gross profitability" in short_fig
+        and "(GP 0.40, Tech)" in long_fig  # GP value + sector present
+        and "(GP 0.00, Tech)" in short_fig
+    )
+    check("gp_signals_carry_why_figures", ok, f"long={long_fig!r} short={short_fig!r}")
+
+
 def test_cached_sectors_need_no_live_fetch():
     uni = [f"T{i:02d}" for i in range(20)]
     path = _tmp()
@@ -510,6 +529,7 @@ if __name__ == "__main__":
     test_current_universe_reads_given_path_no_data_dep()
     test_dry_run_build_produces_nonempty_basket()
     test_gp_orders_are_dollar_neutral_via_rebalance()
+    test_gp_signals_carry_why_figures()
     test_cached_sectors_need_no_live_fetch()
     test_seed_from_universe_file_needs_no_fetch()
     test_sector_cache_persists_across_restart()
