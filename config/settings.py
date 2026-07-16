@@ -81,6 +81,21 @@ class Settings(BaseSettings):
     risk_correlation_check_strategies: list[str] = ["pead", "pairs"]
     risk_intraday_loss_limit: float = 0.03
     risk_single_position_stop: float = 0.08
+    # The per-name -8% stop suits the small, idiosyncratic pead/pairs books, where one
+    # name is a large slice and a sharp adverse move is real single-name risk. It MIS-FITS
+    # a ~50-name dollar/sector-neutral monthly-rotating quintile factor book
+    # (strategy="gp"): each name is only ~2% of a diversified book (a single -8% dip is
+    # within normal cross-sectional noise), and the FROZEN qualfactor backtest (Sharpe
+    # 0.46) had NO per-name stops -- it holds the quintile book through the month and
+    # rebalances monthly. Stopping a mean-reverting factor name at a local dip (and not
+    # re-establishing until the next rebalance) makes the LIVE book a DIFFERENT strategy
+    # than the registered one and is a drag, not protection. So the per-name stop governs
+    # ONLY the strategies listed here; a gp name is exempt -- its live risk is the rolling
+    # high-water-mark drawdown monitor (20% HWM) + kill switch + bad-data guard + monthly
+    # rebalance. A held name is resolved to its strategy via the trade journal's
+    # strategy_tag; an UNRESOLVED name keeps the stop (fail-safe). Add "gp" to re-enable
+    # the per-name stop for the GP book.
+    risk_single_position_stop_strategies: list[str] = ["pead", "pairs"]
     risk_liquidate_on_breach: bool = False
     # Live-monitor data-sanity + anti-runaway guards (see risk/close_guard.py).
     # A per-position unrealised loss worse than this is treated as corrupt/stale

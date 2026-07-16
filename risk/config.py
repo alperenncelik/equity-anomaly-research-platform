@@ -69,6 +69,11 @@ class RiskLimits:
     # ── Live (intraday) monitor ──
     intraday_loss_limit: float  # session drawdown → flatten/alert
     single_position_stop: float  # per-name adverse move → close
+    # Strategies the per-name stop governs; others (the ~50-name monthly-rotating gp
+    # factor book) are exempt -- a single name is ~2% of a diversified dollar/sector-
+    # neutral book and the frozen backtest held names through the month with no per-name
+    # stops (see settings). GP live risk = rolling HWM DD monitor + monthly rebalance.
+    single_position_stop_strategies: frozenset
     liquidate_on_breach: bool
     live_max_plausible_loss_pct: float  # worse unrealised loss ⇒ treat as bad data
     live_close_max_attempts: int  # consecutive close attempts before circuit-breaker
@@ -99,6 +104,7 @@ class RiskLimits:
             correlation_check_strategies=frozenset(s.risk_correlation_check_strategies),
             intraday_loss_limit=s.risk_intraday_loss_limit,
             single_position_stop=s.risk_single_position_stop,
+            single_position_stop_strategies=frozenset(s.risk_single_position_stop_strategies),
             liquidate_on_breach=s.risk_liquidate_on_breach,
             live_max_plausible_loss_pct=s.risk_live_max_plausible_loss_pct,
             live_close_max_attempts=s.risk_live_close_max_attempts,
