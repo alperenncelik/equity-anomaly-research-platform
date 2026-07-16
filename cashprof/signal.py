@@ -47,15 +47,18 @@ def _num(x) -> Optional[float]:
 
 
 def operating_profitability(row: dict) -> Optional[float]:
-    """OP = Revenue - COGS - (SG&A - R&D) [Ball et al.: SG&A net of R&D].
+    """OP = Revenue - COGS - (SG&A - R&D) = Revenue - COGS - SG&A + R&D
+    [Ball et al. 2016: SG&A net of R&D].
 
-    Requires revenue, COGS and SG&A present; a missing R&D is treated as 0 (a firm with
-    no reported R&D line). None when a required input is missing -- never fabricated."""
+    Phase-2 rule: a MISSING quarterly SG&A is set to 0 and a MISSING R&D is set to 0
+    (many firms report neither line); Revenue and COGS are NOT zero-filled -- OP is None
+    when either is missing (never fabricated). How often SG&A / R&D were zero-filled is
+    tracked separately by the coverage diagnostic (cashprof/diagnostics.py)."""
     rev = _num(row.get("total_revenue"))
     cogs = _num(row.get("cost_of_revenue"))
-    sga = _num(row.get("sga"))
-    if rev is None or cogs is None or sga is None:
+    if rev is None or cogs is None:
         return None
+    sga = _num(row.get("sga")) or 0.0
     rnd = _num(row.get("research_development")) or 0.0
     return float(rev - cogs - (sga - rnd))
 
@@ -107,9 +110,85 @@ def cbop_scaled(row_t: dict, row_t4: dict) -> Optional[float]:
 def op_scaled(row_t: dict, row_t4: dict) -> Optional[float]:
     """Raw earnings-based OP (NO accrual adjustment) deflated by AVERAGE total assets --
     control (b): whether CbOP adds anything over plain operating profitability. None when
-    uncomputable. Deflated the SAME way as cbop_scaled so the two are comparable."""
+    uncomputable. Deflated the SAME way as cbop_scaled so the two are comparable. This is
+    the phase-2 Raw OP comparator."""
     op = operating_profitability(row_t)
     denom = average_total_assets(row_t, row_t4)
     if op is None or denom is None:
         return None
     return float(op / denom)
+
+
+# ── PHASE-2 HEADLINE: core CbOP over the three WELL-COVERED current WC items only ──
+# The preflight showed EODHD covers net receivables (93%), inventory (81%), and accounts
+# payable (96%) but ALWAYS omits prepaid_expenses / deferred_revenue_current /
+# accrued_expenses (their change is fixed at 0), and deferred_revenue_long_term is
+# non-current + only ~50% covered (EXCLUDED from the headline; see secondary variant).
+
+_CORE_CURRENT_COMPONENTS: tuple[tuple[str, float], ...] = (
+    ("net_receivables", -1.0),
+    ("inventory", -1.0),
+    ("accounts_payable", +1.0),
+)
+
+
+def required_yoy_change(row_t: dict, row_t4: dict, field: str) -> Optional[float]:
+    """YoY change that MUST be observed: X_t - X_{t-4}, or None when EITHER endpoint is
+    missing. Used for the three CORE current items -- a row is NOT CbOP-computable unless
+    all three are present at t AND t-4 (they are never zero-filled just because a
+    company-quarter lacks the field)."""
+    a = _num(row_t.get(field))
+    b = _num(row_t4.get(field))
+    if a is None or b is None:
+        return None
+    return float(a - b)
+
+
+def core_cbop_numerator(row_t: dict, row_t4: dict) -> Optional[float]:
+    """CoreCbOPNumerator = OP - dNetReceivables - dInventory + dAccountsPayable (all YoY).
+    None when OP is uncomputable OR any of the three core current items lacks an endpoint.
+    Structurally-absent components (prepaid, current deferred revenue, accrued expenses)
+    have their change fixed at 0 and so drop out."""
+    op = operating_profitability(row_t)
+    if op is None:
+        return None
+    total = op
+    for field, sign in _CORE_CURRENT_COMPONENTS:
+        d = required_yoy_change(row_t, row_t4, field)
+        if d is None:
+            return None
+        total += sign * d
+    return float(total)
+
+
+def core_cbop(row_t: dict, row_t4: dict) -> Optional[float]:
+    """HEADLINE phase-2 signal: core CbOP numerator deflated by AVERAGE total assets.
+    None when the numerator is uncomputable or average assets are missing/non-positive."""
+    num = core_cbop_numerator(row_t, row_t4)
+    denom = average_total_assets(row_t, row_t4)
+    if num is None or denom is None:
+        return None
+    return float(num / denom)
+
+
+def secondary_cbop_numerator(row_t: dict, row_t4: dict) -> Optional[float]:
+    """SECONDARY variant: core numerator + dDeferredRevenueLongTerm, where the deferred-
+    revenue-long-term change is the actual YoY when both quarters are available and
+    ZERO-FILLED otherwise (it is only ~50% covered; its zero-fill rate is reported).
+    None only when the core numerator is uncomputable -- this variant never replaces or
+    contaminates the headline."""
+    num = core_cbop_numerator(row_t, row_t4)
+    if num is None:
+        return None
+    # yoy_change zero-fills when an endpoint is missing (exactly the secondary rule).
+    return float(num + yoy_change(row_t, row_t4, "deferred_revenue_long_term"))
+
+
+def secondary_cbop(row_t: dict, row_t4: dict) -> Optional[float]:
+    """SECONDARY variant deflated by AVERAGE total assets (reported separately, NOT the
+    headline)."""
+    num = secondary_cbop_numerator(row_t, row_t4)
+    denom = average_total_assets(row_t, row_t4)
+    if num is None or denom is None:
+        return None
+    return float(num / denom)

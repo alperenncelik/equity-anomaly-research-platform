@@ -59,12 +59,49 @@ def test_operating_profitability():
     # OP = Rev - COGS - (SG&A - R&D) = 1000 - 600 - (150 - 50) = 300
     op = operating_profitability(_T)
     ok = op == 300.0 and type(op) is float
-    # missing R&D -> treated as 0: 1000 - 600 - 150 = 250
+    # phase-2 rule: missing SG&A -> 0: 1000 - 600 - (0 - 50) = 450
+    ok &= operating_profitability({**_T, "sga": None}) == 450.0
+    # missing R&D -> 0: 1000 - 600 - (150 - 0) = 250
     ok &= operating_profitability({**_T, "research_development": None}) == 250.0
-    # missing a REQUIRED input -> None (never fabricated)
-    ok &= operating_profitability({**_T, "sga": None}) is None
+    # both SG&A and R&D missing -> 0/0: 1000 - 600 = 400
+    ok &= operating_profitability({**_T, "sga": None, "research_development": None}) == 400.0
+    # Revenue/COGS are NOT zero-filled -> None (never fabricated)
     ok &= operating_profitability({**_T, "total_revenue": None}) is None
+    ok &= operating_profitability({**_T, "cost_of_revenue": None}) is None
     check("operating_profitability", ok, f"op={op}")
+
+
+def test_core_cbop_headline_and_required_components():
+    from cashprof.signal import core_cbop, core_cbop_numerator
+
+    # numerator = OP - dAR - dInv + dAP = 300 - 50 - (-20) + 20 = 290; /5000 = 0.058
+    num = core_cbop_numerator(_T, _T4)
+    ok = num == 290.0 and abs(core_cbop(_T, _T4) - 0.058) < 1e-12
+    # a MISSING core current item is NOT zero-filled -> row not CbOP-computable (None)
+    ok &= core_cbop_numerator({**_T, "inventory": None}, _T4) is None
+    ok &= core_cbop_numerator(_T, {**_T4, "accounts_payable": None}) is None
+    ok &= core_cbop({**_T, "net_receivables": None}, _T4) is None
+    # structurally-absent components do NOT affect the headline (change fixed at 0)
+    ok &= core_cbop_numerator({**_T, "prepaid_expenses": None, "accrued_expenses": None}, _T4) == 290.0
+    # OP uncomputable -> None
+    ok &= core_cbop_numerator({**_T, "total_revenue": None}, _T4) is None
+    # average assets non-positive -> rejected
+    ok &= core_cbop({**_T, "total_assets": -1.0}, {**_T4, "total_assets": -1.0}) is None
+    check("core_cbop_headline_and_required_components", ok, f"num={num}")
+
+
+def test_secondary_cbop_deferred_rev_long():
+    from cashprof.signal import core_cbop_numerator, secondary_cbop, secondary_cbop_numerator
+
+    # dDeferredRevLong = 50 - 40 = 10 -> secondary numerator = 290 + 10 = 300; /5000 = 0.06
+    sec = secondary_cbop_numerator(_T, _T4)
+    ok = sec == 300.0 and abs(secondary_cbop(_T, _T4) - 0.06) < 1e-12
+    # deferred-rev-long ABSENT -> its change ZERO-FILLED, so secondary == core numerator
+    core = core_cbop_numerator(_T, _T4)
+    ok &= secondary_cbop_numerator({**_T, "deferred_revenue_long_term": None}, _T4) == core
+    # secondary never masks an uncomputable core (missing core item -> None)
+    ok &= secondary_cbop_numerator({**_T, "inventory": None}, _T4) is None
+    check("secondary_cbop_deferred_rev_long", ok, f"sec={sec} core={core}")
 
 
 def test_cash_based_op_arithmetic():
@@ -75,9 +112,9 @@ def test_cash_based_op_arithmetic():
     # deflate by avg assets = (5200+4800)/2 = 5000 -> 315/5000 = 0.063
     ok &= abs(cbop_scaled(_T, _T4) - 0.063) < 1e-12
     ok &= average_total_assets(_T, _T4) == 5000.0
-    # None when OP uncomputable
-    ok &= cash_based_op({**_T, "sga": None}, _T4) is None
-    ok &= cbop_scaled({**_T, "sga": None}, _T4) is None
+    # None when OP uncomputable (Revenue/COGS are NOT zero-filled)
+    ok &= cash_based_op({**_T, "total_revenue": None}, _T4) is None
+    ok &= cbop_scaled({**_T, "total_revenue": None}, _T4) is None
     check("cash_based_op_arithmetic", ok, f"cb={cb} scaled={cbop_scaled(_T, _T4)}")
 
 
@@ -143,6 +180,8 @@ def test_computable_fraction_and_report():
 
 if __name__ == "__main__":
     test_operating_profitability()
+    test_core_cbop_headline_and_required_components()
+    test_secondary_cbop_deferred_rev_long()
     test_cash_based_op_arithmetic()
     test_yoy_change_zero_fill()
     test_op_scaled_control_and_missing_deflator()
