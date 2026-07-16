@@ -117,9 +117,14 @@ class Settings(BaseSettings):
     # Prefix for control-store heartbeat keys (liveness of loops/pipeline).
     control_heartbeat_prefix: str = "hedge_fund:control:heartbeat:"
     # Health: a heartbeat older than this is "stale". The live loop ticks every ~60s
-    # (3 missed ticks → stale); the pipeline runs daily (26h → a missed daily run).
+    # (3 missed ticks -> stale). Pipeline staleness is CADENCE-AWARE (chosen in
+    # control/health._pipeline_max_age_sec by the active live_strategies): a DAILY book
+    # (pead/pairs) uses the tight 26h threshold (a missed daily run); a MONTHLY book (gp
+    # rebalances on the first trading day of the month) uses the ~35-day threshold, so a
+    # legitimately idle pipeline between monthly rebalances is not flagged stale.
     health_live_loop_max_age_sec: float = 180.0
-    health_pipeline_max_age_sec: float = 93600.0
+    health_pipeline_max_age_sec: float = 93600.0  # 26h -- daily pead/pairs cadence
+    health_pipeline_max_age_sec_monthly: float = 3024000.0  # 35 days -- gp monthly cadence
 
     # ── status command ──────────────────────────────────────────────────────────
     # Baseline equity for the /status total-return figure. Set to the paper
