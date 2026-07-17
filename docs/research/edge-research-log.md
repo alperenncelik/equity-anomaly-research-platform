@@ -1373,3 +1373,81 @@ raw OP's headline number was a single-sub-period artifact, before any Sharadar b
 > (all marked `"exploratory": true, "registered": false`). **Harness:** `cashprof/` +
 > `scripts/{cashprof_coverage_preflight,run_cashprof,run_op_robustness}.py`. **Ledger:**
 > untouched (N stays 12). This addendum edits no prior section.
+
+## Exploratory addendum 2026-07-17: investment (asset-growth/CMA) factor -> **NO standalone; profitability and investment are COUNTER-CYCLICAL regime bets, not all-weather edges** (OFF-LEDGER)
+
+> **NOT a registered trial.** EXPLORATORY, off-ledger. No frozen `params.py`, no
+> `results/test_ledger.json` change, trial count unchanged (**12 completed family tests**;
+> next slot N=13). No DSR gate, no GO/NO-GO. `qualfactor/` byte-identical. This addendum
+> edits no prior section.
+
+**Motivation.** The 2026-07-16 study found the profitability cross-section (OP/GP/CbOP) strong
+2015-2020 and decayed post-2020. Investment / asset growth (Cooper-Gulen-Schill 2008 / FF5 CMA
+/ Hou-Xue-Zhang) is a **different, value-adjacent dimension**; we asked (a) does it have a
+standalone edge on 2015+, and (b) since it is distinct from profitability, does it survive the
+same 2015-20 vs 2021-26 decay -- reusing the exact `cashprof` engine/folds/costs/neutralization
+and robustness machinery (additive; existing scorers/engine untouched).
+
+**FINDING A -- investment standalone = NO.** Signal: `Investment = (TA_t - TA_{t-4}) / TA_{t-4}`
+(YoY asset growth), winsorized 1/99; **pre-declared direction LONG low-growth (conservative) /
+SHORT high-growth (aggressive) = FF5 CMA** (fixed in code so the sign cannot be flipped).
+`total_assets` YoY coverage **99.2%** (49,420 name-quarters). Full-sample net Sharpe **-0.35**,
+aligned |beta| 0.074, maxDD 0.28 -- not alive standalone. It **IS a genuinely distinct
+dimension** from profitability: corr(investment, raw OP) = **-0.29**, corr(investment, GP) =
+**+0.04** (low, and negative vs OP). Descriptive robustness criteria **NOT met on two counts**:
+sub-period A Sharpe -1.80 (fails ">0 in both halves") **and** sub-period B aligned |beta| 0.136
+> 0.10 (fails "|beta| < 0.10 in both"). `results/cashprof_investment_2015plus.json` +
+`results/cashprof_investment_robustness_2015plus.json`; reproduce:
+`python scripts/run_cashprof_investment.py --json results/cashprof_investment_2015plus.json
+--robustness-json results/cashprof_investment_robustness_2015plus.json`.
+
+**FINDING B (decisive) -- profitability and investment are COUNTER-CYCLICAL.** The two families
+move in opposite regimes (corr -0.29), and the sub-period cut makes it explicit:
+
+| factor | full 2015+ Sharpe | sub-A (<=2020) Sharpe | sub-B (>=2021) Sharpe | note |
+|---|---|---|---|---|
+| profitability: raw OP | +0.52 | +1.58 | +0.04 | strong -> dead |
+| profitability: GP | +0.19 | +1.28 | -0.33 | strong -> negative |
+| profitability: core CbOP | -0.09 | +0.76 | -0.46 | strong -> negative |
+| investment/CMA (conservative) | -0.35 | **-1.80** | **+0.05** (2022 +11.2%) | weak -> recovered |
+
+(Investment daily obs: A n=784 / 12 folds, B n=1433 / 22 folds, 2022 n=260 / 4 folds, |2022
+maxDD| 5.2%.) 2015-2020 was a **growth/quality** regime (profitability paid, conservative-
+investment lost); 2021-2026 -- especially the 2022 rate shock -- was a **value** regime
+(profitability faded, conservative/low-growth recovered, investment +11.2% in 2022). **Neither
+profitability nor investment/value is a persistent all-weather STANDALONE edge in our universe
+-- each is a regime-conditional bet.**
+
+**FINDING C -- decisions / meta-conclusion.**
+1. **Investment standalone = NO.**
+2. **Value (B/P) is NOT worth a further 2015+ test** -- CMA is value-adjacent and would likely
+   replicate this regime pattern.
+3. **STOP standalone fundamental-factor fishing on the 2015+ single-bear sample.** Every
+   additional factor now comes back either decayed or regime-conditional, and regime-conditional
+   strategies cannot be validated on one bear (cf. the section-7 PEAD regime-filter salvage,
+   rejected for exactly this reason). Two direct counter-cyclical data points (profitability vs
+   investment) now **empirically reinforce** the standing conclusion that the daily fundamental
+   cross-section is harvested at our scale; the honest next step is a **data-capability
+   decision, not another closes-only factor.**
+
+**FINDING D -- data-capability audit (2026-07-17): the honest map of what is testable now.**
+- **Only daily equity + fundamentals** on the existing PIT infra is immediately research-testable.
+- **Intraday microstructure (Polygon/Massive) is NOT ready:** volume is discarded, no minute
+  OHLCV panel, no quotes/NBBO, no spread / Kyle-lambda / VPIN / OFI. Requires plan-entitlement
+  confirmation + retaining minute/trade/quote data -- an **infrastructure project**, not a quick
+  test.
+- **FRED macro is NOT PIT research-grade:** the connector returns only the latest observation --
+  no ALFRED vintages / release-date logic / validated histories. A macro-conditioned test
+  requires rebuilding it around historical vintages -- an **infrastructure project**.
+- So future "different data class" pivots (microstructure, macro) are **infra projects gated on
+  effort/budget, not immediate options.**
+
+**Faithful-reuse checks.** The OP/GP/CbOP recap inside the (winsorized) investment run
+reproduces the phase-2 numbers **exactly** (0.52 / 0.19 / -0.09), empirically confirming that
+the 1/99 winsorization is **order-preserving** (immaterial to the rank-based quintile book) and
+that the engine reuse is faithful.
+
+> **Sources:** `results/cashprof_investment_2015plus.json`,
+> `results/cashprof_investment_robustness_2015plus.json` (both `"exploratory": true,
+> "registered": false`). **Harness:** `cashprof/` + `scripts/run_cashprof_investment.py`.
+> **Ledger:** untouched (N stays 12). This addendum edits no prior section.

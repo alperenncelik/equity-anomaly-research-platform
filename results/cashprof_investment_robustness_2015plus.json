@@ -1,0 +1,240 @@
+{
+ "exploratory": true,
+ "registered": false,
+ "study": "investment (asset-growth/CMA) sub-period + 2022-regime robustness, 2015+",
+ "partition_definitions": {
+  "sub_period_A": "folds with test_end <= 2020-12-31",
+  "sub_period_B": "folds with test_end >= 2021-01-01",
+  "regime_2022": "folds with test_end in calendar 2022 (strict subset of B)"
+ },
+ "pre_declared_criteria": {
+  "net_sharpe_positive_both_subperiods": "net Sharpe > 0 in BOTH A and B",
+  "aligned_abs_beta_below_0_10_both": "aligned |beta| < 0.10 in BOTH A and B",
+  "y2022_net_return_above_neg_0_15": "2022 net return > -0.15",
+  "y2022_maxdd_within_1_5x_full": "|2022 maxDD| <= 1.5 x |full-sample maxDD|",
+  "note": "Descriptive exploratory bands only; not registration gates."
+ },
+ "investment_criteria_result": {
+  "robust": false,
+  "checks": {
+   "net_sharpe_positive_both_subperiods": false,
+   "aligned_abs_beta_below_0_10_both": false,
+   "y2022_net_return_above_neg_0_15": true,
+   "y2022_maxdd_within_1_5x_full": true
+  }
+ },
+ "strategies": {
+  "investment": {
+   "sub_period_A": {
+    "net_sharpe": -1.8029873980963453,
+    "aligned_beta": -0.007693668810947012,
+    "aligned_abs_beta": 0.007693668810947012,
+    "max_drawdown": 0.209831355604974,
+    "net_return": -0.209831355604974,
+    "pct_positive_windows": 16.666666666666668,
+    "n_days": 784,
+    "n_folds": 12
+   },
+   "sub_period_B": {
+    "net_sharpe": 0.045144365642018534,
+    "aligned_beta": -0.13572218341114722,
+    "aligned_abs_beta": 0.13572218341114722,
+    "max_drawdown": 0.21110625829422447,
+    "net_return": 0.0023508960917182353,
+    "pct_positive_windows": 50.0,
+    "n_days": 1433,
+    "n_folds": 22
+   },
+   "regime_2022": {
+    "net_sharpe": 1.3301013502892556,
+    "aligned_beta": -0.13375184873361046,
+    "aligned_abs_beta": 0.13375184873361046,
+    "max_drawdown": 0.05207680708671025,
+    "net_return": 0.11204766233656449,
+    "pct_positive_windows": 75.0,
+    "n_days": 260,
+    "n_folds": 4
+   },
+   "full_sample": {
+    "net_sharpe": -0.34924518476186744,
+    "aligned_beta": -0.07350721876659196,
+    "aligned_abs_beta": 0.07350721876659196,
+    "max_drawdown": 0.2802703382633711,
+    "net_return": -0.20764127223535855,
+    "pct_positive_windows": 38.23529411764706,
+    "n_days": 2217,
+    "n_folds": 34
+   },
+   "partition_invariants": {
+    "A_union_B_covers_all": true,
+    "A_intersect_B_empty": true,
+    "y2022_subset_of_B": true,
+    "n_folds_A": 12,
+    "n_folds_B": 22,
+    "n_folds_2022": 4,
+    "n_folds_full": 34
+   }
+  },
+  "raw_op": {
+   "sub_period_A": {
+    "net_sharpe": 1.5802391354929644,
+    "aligned_beta": 0.03199911365630002,
+    "aligned_abs_beta": 0.03199911365630002,
+    "max_drawdown": 0.04639434800657194,
+    "net_return": 0.22627945346577727,
+    "pct_positive_windows": 83.33333333333333,
+    "n_days": 784,
+    "n_folds": 12
+   },
+   "sub_period_B": {
+    "net_sharpe": 0.03689597561327185,
+    "aligned_beta": -0.0029001287323565557,
+    "aligned_abs_beta": 0.0029001287323565557,
+    "max_drawdown": 0.13106617300784584,
+    "net_return": 0.003318703047161309,
+    "pct_positive_windows": 59.09090909090909,
+    "n_days": 1433,
+    "n_folds": 22
+   },
+   "regime_2022": {
+    "net_sharpe": 0.7005926115373082,
+    "aligned_beta": 0.03280971525039371,
+    "aligned_abs_beta": 0.03280971525039371,
+    "max_drawdown": 0.03185210901860758,
+    "net_return": 0.022637258186455567,
+    "pct_positive_windows": 75.0,
+    "n_days": 260,
+    "n_folds": 4
+   },
+   "full_sample": {
+    "net_sharpe": 0.5180106713064521,
+    "aligned_beta": 0.014047810051120466,
+    "aligned_abs_beta": 0.014047810051120466,
+    "max_drawdown": 0.13106617300784584,
+    "net_return": 0.23088900632411136,
+    "pct_positive_windows": 67.6470588235294,
+    "n_days": 2217,
+    "n_folds": 34
+   },
+   "partition_invariants": {
+    "A_union_B_covers_all": true,
+    "A_intersect_B_empty": true,
+    "y2022_subset_of_B": true,
+    "n_folds_A": 12,
+    "n_folds_B": 22,
+    "n_folds_2022": 4,
+    "n_folds_full": 34
+   }
+  },
+  "gp": {
+   "sub_period_A": {
+    "net_sharpe": 1.2811165004834075,
+    "aligned_beta": -0.018611095360360066,
+    "aligned_abs_beta": 0.018611095360360066,
+    "max_drawdown": 0.05730156900231487,
+    "net_return": 0.18623666226701707,
+    "pct_positive_windows": 83.33333333333333,
+    "n_days": 784,
+    "n_folds": 12
+   },
+   "sub_period_B": {
+    "net_sharpe": -0.3329195620259944,
+    "aligned_beta": -0.06002868518090641,
+    "aligned_abs_beta": 0.06002868518090641,
+    "max_drawdown": 0.1523856930802,
+    "net_return": -0.09717235761868837,
+    "pct_positive_windows": 59.09090909090909,
+    "n_days": 1433,
+    "n_folds": 22
+   },
+   "regime_2022": {
+    "net_sharpe": 1.1275396840366256,
+    "aligned_beta": -6.154979014597884e-05,
+    "aligned_abs_beta": 6.154979014597884e-05,
+    "max_drawdown": 0.023606997828693133,
+    "net_return": 0.04259209673819031,
+    "pct_positive_windows": 75.0,
+    "n_days": 260,
+    "n_folds": 4
+   },
+   "full_sample": {
+    "net_sharpe": 0.186354194376089,
+    "aligned_beta": -0.03991470424812615,
+    "aligned_abs_beta": 0.03991470424812615,
+    "max_drawdown": 0.1523856930802001,
+    "net_return": 0.07143149263279369,
+    "pct_positive_windows": 67.6470588235294,
+    "n_days": 2217,
+    "n_folds": 34
+   },
+   "partition_invariants": {
+    "A_union_B_covers_all": true,
+    "A_intersect_B_empty": true,
+    "y2022_subset_of_B": true,
+    "n_folds_A": 12,
+    "n_folds_B": 22,
+    "n_folds_2022": 4,
+    "n_folds_full": 34
+   }
+  },
+  "core_cbop": {
+   "sub_period_A": {
+    "net_sharpe": 0.7589115904542599,
+    "aligned_beta": 0.007252972397128181,
+    "aligned_abs_beta": 0.007252972397128181,
+    "max_drawdown": 0.03624851857148759,
+    "net_return": 0.08210808427673166,
+    "pct_positive_windows": 75.0,
+    "n_days": 784,
+    "n_folds": 12
+   },
+   "sub_period_B": {
+    "net_sharpe": -0.45600490695337453,
+    "aligned_beta": -0.07030761665546341,
+    "aligned_abs_beta": 0.07030761665546341,
+    "max_drawdown": 0.17683370875993276,
+    "net_return": -0.11342409071579884,
+    "pct_positive_windows": 50.0,
+    "n_days": 1433,
+    "n_folds": 22
+   },
+   "regime_2022": {
+    "net_sharpe": 1.501649640224588,
+    "aligned_beta": -0.041479121725411607,
+    "aligned_abs_beta": 0.041479121725411607,
+    "max_drawdown": 0.02121834602073669,
+    "net_return": 0.05033188988558979,
+    "pct_positive_windows": 75.0,
+    "n_days": 260,
+    "n_folds": 4
+   },
+   "full_sample": {
+    "net_sharpe": -0.09442738436962674,
+    "aligned_beta": -0.032629545907516606,
+    "aligned_abs_beta": 0.032629545907516606,
+    "max_drawdown": 0.17683370875993332,
+    "net_return": -0.04020345857613916,
+    "pct_positive_windows": 58.8235294117647,
+    "n_days": 2217,
+    "n_folds": 34
+   },
+   "partition_invariants": {
+    "A_union_B_covers_all": true,
+    "A_intersect_B_empty": true,
+    "y2022_subset_of_B": true,
+    "n_folds_A": 12,
+    "n_folds_B": 22,
+    "n_folds_2022": 4,
+    "n_folds_full": 34
+   }
+  }
+ },
+ "correlations": {
+  "investment_vs_raw_op": -0.2925264651619614,
+  "investment_vs_gp": 0.042206961071431986,
+  "note": "Pearson on identical overlapping daily long-short net-return rows."
+ },
+ "reproduce": "python scripts/run_cashprof_investment.py --json results/cashprof_investment_2015plus.json --robustness-json results/cashprof_investment_robustness_2015plus.json",
+ "git_commit": "0a62c9ffffa406b3c7d5a31efb84d82902854d61",
+ "conclusion": "Investment (asset-growth/CMA) factor on 2015+: full-sample net Sharpe -0.35, aligned |beta| 0.074 -> NOT clearly alive on the descriptive bands. Distinctness vs raw OP: clearly distinct (|corr| 0.29 < 0.80); vs GP: clearly distinct (|corr| 0.04 < 0.80). Sub-period A (<=2020) Sharpe -1.80 -> sub-period B (>=2021) Sharpe 0.05; 2022 net return 0.1120, |2022 maxDD| 0.052. Sub-period behaviour: see the A/B blocks. All four descriptive robustness criteria hold: False. Exploratory descriptive summary only; not a registration or deployment verdict."
+}

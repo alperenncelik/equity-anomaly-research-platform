@@ -79,6 +79,23 @@ scale, so we are **not** funding a powered OP/profitability test. Evidence:
 (all `exploratory:true, registered:false`); details in the 2026-07-16 addendum of the research
 log.
 
+**Exploratory update (2026-07-17, OFF-LEDGER -- ledger and verdict table unchanged, N stays
+12).** A follow-up tested a pure investment / asset-growth factor (FF5 CMA / Cooper-Gulen-Schill;
+LONG low-growth, SHORT high-growth) on 2015+ via the same `cashprof` harness. Standalone = **NO**
+(full-sample net Sharpe **-0.35**), but it is a genuinely distinct dimension from profitability
+(corr vs raw OP **-0.29**, vs GP +0.04). The decisive cross-finding: profitability and investment
+are **COUNTER-CYCLICAL** -- profitability was strong 2015-2020 and dead post-2020, while
+conservative-investment was weak 2015-2020 (sub-A Sharpe -1.80) and recovered post-2020 (sub-B
+~0; 2022 +11.2%). 2015-2020 was a growth/quality regime, 2021-2026 (esp. the 2022 rate shock) a
+value regime -- so **neither is a persistent all-weather standalone edge in our universe; each is
+a regime-conditional bet** that a single-bear sample cannot validate. Decision: **stop standalone
+fundamental-factor fishing on the 2015+ sample**; the honest next step is a data-capability
+decision (a 2026-07-17 audit found only daily equity+fundamentals immediately testable --
+intraday microstructure and PIT-vintage macro are infrastructure projects, not quick tests).
+Evidence: `results/cashprof_investment_2015plus.json`,
+`results/cashprof_investment_robustness_2015plus.json` (`exploratory:true, registered:false`);
+details in the 2026-07-17 addendum of the research log.
+
 **First PIT result (family test #9, log section 12).** The survivorship-delta experiment
 re-ran PEAD-short on the survivorship-free PIT universe vs a survivor-only control: the
 primary-window survivorship delta is **IMMATERIAL** (dS = -0.068, both NO-GO), and its sign

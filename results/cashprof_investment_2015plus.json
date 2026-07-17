@@ -1,0 +1,1066 @@
+{
+ "exploratory": true,
+ "registered": false,
+ "study": "investment / asset-growth (CMA) factor, EODHD, 2015+",
+ "window": {
+  "start": "2015-01-01",
+  "end": "2026-06-30"
+ },
+ "signal": "Investment_t = (TotalAssets_t - TotalAssets_{t-4}) / TotalAssets_{t-4}",
+ "pre_declared_direction": "score = -Investment: LOW growth (conservative) = LONG, HIGH growth (aggressive) = SHORT (FF5 CMA / Cooper-Gulen-Schill 2008)",
+ "winsorization": "1%/99% cross-sectional (order-preserving; does not alter the rank-based quintile book)",
+ "total_assets_yoy_coverage": {
+  "n_rows": 49420,
+  "total_assets_at_t_and_t4": 49039,
+  "fraction_total_assets_yoy": 0.9922905706191825
+ },
+ "strategies": {
+  "investment": {
+   "n_days": 2217,
+   "n_folds": 34,
+   "n_rebalances": 34,
+   "net_sharpe": -0.34924518476186744,
+   "gross_sharpe": -0.28574347996655014,
+   "total_return_net": -0.20764127223535855,
+   "total_return_gross": -0.17254256953189095,
+   "max_drawdown": 0.2802703382633711,
+   "profit_factor": 0.9239648476034436,
+   "aligned_beta": -0.07350721876659196,
+   "aligned_abs_beta": 0.07350721876659196,
+   "pct_positive_windows": 38.23529411764706,
+   "avg_turnover_per_rebalance": 0.7943153986196985,
+   "annualized_turnover": 3.177261594478794,
+   "n_observations": 2217,
+   "skewness": 0.735079927538291,
+   "kurtosis": 11.326769562088122,
+   "folds": [
+    {
+     "fold": 1,
+     "n_eligible": 1409,
+     "n_long": 274,
+     "n_short": 274,
+     "net_return": -0.012002015896334206
+    },
+    {
+     "fold": 2,
+     "n_eligible": 1423,
+     "n_long": 279,
+     "n_short": 279,
+     "net_return": -0.02970931275011013
+    },
+    {
+     "fold": 3,
+     "n_eligible": 1430,
+     "n_long": 281,
+     "n_short": 281,
+     "net_return": -0.035403800394121054
+    },
+    {
+     "fold": 4,
+     "n_eligible": 1415,
+     "n_long": 278,
+     "n_short": 278,
+     "net_return": -0.014659719526488701
+    },
+    {
+     "fold": 5,
+     "n_eligible": 1417,
+     "n_long": 276,
+     "n_short": 276,
+     "net_return": 0.008018363399963091
+    },
+    {
+     "fold": 6,
+     "n_eligible": 1438,
+     "n_long": 282,
+     "n_short": 282,
+     "net_return": -0.037643292892319935
+    },
+    {
+     "fold": 7,
+     "n_eligible": 1437,
+     "n_long": 282,
+     "n_short": 282,
+     "net_return": -0.003567938279373073
+    },
+    {
+     "fold": 8,
+     "n_eligible": 1426,
+     "n_long": 281,
+     "n_short": 281,
+     "net_return": 0.014928749853529322
+    },
+    {
+     "fold": 9,
+     "n_eligible": 1429,
+     "n_long": 280,
+     "n_short": 280,
+     "net_return": -0.015456608714484177
+    },
+    {
+     "fold": 10,
+     "n_eligible": 1441,
+     "n_long": 284,
+     "n_short": 284,
+     "net_return": -0.03763522879603398
+    },
+    {
+     "fold": 11,
+     "n_eligible": 1439,
+     "n_long": 283,
+     "n_short": 283,
+     "net_return": -0.04712856685208944
+    },
+    {
+     "fold": 12,
+     "n_eligible": 1406,
+     "n_long": 275,
+     "n_short": 275,
+     "net_return": -0.020885612363478856
+    },
+    {
+     "fold": 13,
+     "n_eligible": 1395,
+     "n_long": 274,
+     "n_short": 274,
+     "net_return": -0.03285360535956294
+    },
+    {
+     "fold": 14,
+     "n_eligible": 1384,
+     "n_long": 272,
+     "n_short": 272,
+     "net_return": 0.04629858558158606
+    },
+    {
+     "fold": 15,
+     "n_eligible": 1400,
+     "n_long": 275,
+     "n_short": 275,
+     "net_return": 0.004511285465315318
+    },
+    {
+     "fold": 16,
+     "n_eligible": 1392,
+     "n_long": 272,
+     "n_short": 272,
+     "net_return": -0.013999136556593683
+    },
+    {
+     "fold": 17,
+     "n_eligible": 1412,
+     "n_long": 276,
+     "n_short": 276,
+     "net_return": 0.10542758526953677
+    },
+    {
+     "fold": 18,
+     "n_eligible": 1456,
+     "n_long": 286,
+     "n_short": 286,
+     "net_return": 0.01626899994847575
+    },
+    {
+     "fold": 19,
+     "n_eligible": 1448,
+     "n_long": 286,
+     "n_short": 286,
+     "net_return": -0.016930641460976226
+    },
+    {
+     "fold": 20,
+     "n_eligible": 1458,
+     "n_long": 285,
+     "n_short": 285,
+     "net_return": 0.006932284877249284
+    },
+    {
+     "fold": 21,
+     "n_eligible": 1462,
+     "n_long": 289,
+     "n_short": 289,
+     "net_return": 0.0094461357064759
+    },
+    {
+     "fold": 22,
+     "n_eligible": 1470,
+     "n_long": 289,
+     "n_short": 289,
+     "net_return": -0.012166715129039551
+    },
+    {
+     "fold": 23,
+     "n_eligible": 1472,
+     "n_long": 288,
+     "n_short": 288,
+     "net_return": 0.006359496932370146
+    },
+    {
+     "fold": 24,
+     "n_eligible": 1465,
+     "n_long": 288,
+     "n_short": 288,
+     "net_return": -0.017938419754893853
+    },
+    {
+     "fold": 25,
+     "n_eligible": 1468,
+     "n_long": 290,
+     "n_short": 290,
+     "net_return": -0.02293383803833149
+    },
+    {
+     "fold": 26,
+     "n_eligible": 1474,
+     "n_long": 290,
+     "n_short": 290,
+     "net_return": -0.009335964472738545
+    },
+    {
+     "fold": 27,
+     "n_eligible": 1472,
+     "n_long": 291,
+     "n_short": 291,
+     "net_return": -0.01935210987144309
+    },
+    {
+     "fold": 28,
+     "n_eligible": 1477,
+     "n_long": 290,
+     "n_short": 290,
+     "net_return": -0.06518439667679476
+    },
+    {
+     "fold": 29,
+     "n_eligible": 1472,
+     "n_long": 288,
+     "n_short": 288,
+     "net_return": 0.009894328290834808
+    },
+    {
+     "fold": 30,
+     "n_eligible": 1479,
+     "n_long": 290,
+     "n_short": 290,
+     "net_return": -0.06355904244407362
+    },
+    {
+     "fold": 31,
+     "n_eligible": 1471,
+     "n_long": 289,
+     "n_short": 289,
+     "net_return": 0.01885230181905717
+    },
+    {
+     "fold": 32,
+     "n_eligible": 1467,
+     "n_long": 289,
+     "n_short": 289,
+     "net_return": 0.03365782731259492
+    },
+    {
+     "fold": 33,
+     "n_eligible": 1463,
+     "n_long": 288,
+     "n_short": 288,
+     "net_return": 0.05899826268644337
+    },
+    {
+     "fold": 34,
+     "n_eligible": 1472,
+     "n_long": 290,
+     "n_short": 290,
+     "net_return": -0.02494591975655458
+    }
+   ]
+  },
+  "raw_op": {
+   "n_days": 2217,
+   "n_folds": 34,
+   "n_rebalances": 34,
+   "net_sharpe": 0.5180106713064521,
+   "gross_sharpe": 0.5913079732843692,
+   "total_return_net": 0.23088900632411136,
+   "total_return_gross": 0.26492255787415897,
+   "max_drawdown": 0.13106617300784584,
+   "profit_factor": 1.0978884917648555,
+   "aligned_beta": 0.014047810051120466,
+   "aligned_abs_beta": 0.014047810051120466,
+   "pct_positive_windows": 67.6470588235294,
+   "avg_turnover_per_rebalance": 0.7468474613937803,
+   "annualized_turnover": 2.9873898455751213,
+   "n_observations": 2217,
+   "skewness": -1.9531205722536993,
+   "kurtosis": 39.3031996913763,
+   "folds": [
+    {
+     "fold": 1,
+     "n_eligible": 1404,
+     "n_long": 274,
+     "n_short": 274,
+     "net_return": 0.008699203769534147
+    },
+    {
+     "fold": 2,
+     "n_eligible": 1419,
+     "n_long": 278,
+     "n_short": 278,
+     "net_return": 0.0226518789561323
+    },
+    {
+     "fold": 3,
+     "n_eligible": 1426,
+     "n_long": 280,
+     "n_short": 280,
+     "net_return": 0.0275351920155138
+    },
+    {
+     "fold": 4,
+     "n_eligible": 1412,
+     "n_long": 277,
+     "n_short": 277,
+     "net_return": 0.027752728031712914
+    },
+    {
+     "fold": 5,
+     "n_eligible": 1413,
+     "n_long": 275,
+     "n_short": 275,
+     "net_return": -0.006954130917642631
+    },
+    {
+     "fold": 6,
+     "n_eligible": 1436,
+     "n_long": 280,
+     "n_short": 280,
+     "net_return": 0.01919575762654735
+    },
+    {
+     "fold": 7,
+     "n_eligible": 1417,
+     "n_long": 279,
+     "n_short": 279,
+     "net_return": 0.006111227573917244
+    },
+    {
+     "fold": 8,
+     "n_eligible": 1406,
+     "n_long": 277,
+     "n_short": 277,
+     "net_return": -0.0054609358088819615
+    },
+    {
+     "fold": 9,
+     "n_eligible": 1404,
+     "n_long": 275,
+     "n_short": 275,
+     "net_return": 0.005590434819733092
+    },
+    {
+     "fold": 10,
+     "n_eligible": 1414,
+     "n_long": 278,
+     "n_short": 278,
+     "net_return": 0.024864661389362608
+    },
+    {
+     "fold": 11,
+     "n_eligible": 1404,
+     "n_long": 276,
+     "n_short": 276,
+     "net_return": 0.0687984996245048
+    },
+    {
+     "fold": 12,
+     "n_eligible": 1372,
+     "n_long": 268,
+     "n_short": 268,
+     "net_return": 0.009105014016157043
+    },
+    {
+     "fold": 13,
+     "n_eligible": 1359,
+     "n_long": 267,
+     "n_short": 267,
+     "net_return": -0.08567316366653821
+    },
+    {
+     "fold": 14,
+     "n_eligible": 1346,
+     "n_long": 265,
+     "n_short": 265,
+     "net_return": -0.005972914976373311
+    },
+    {
+     "fold": 15,
+     "n_eligible": 1366,
+     "n_long": 268,
+     "n_short": 268,
+     "net_return": 0.024389166794022143
+    },
+    {
+     "fold": 16,
+     "n_eligible": 1356,
+     "n_long": 266,
+     "n_short": 266,
+     "net_return": 0.010153312890921695
+    },
+    {
+     "fold": 17,
+     "n_eligible": 1382,
+     "n_long": 271,
+     "n_short": 271,
+     "net_return": -0.011034293600314493
+    },
+    {
+     "fold": 18,
+     "n_eligible": 1434,
+     "n_long": 283,
+     "n_short": 283,
+     "net_return": 0.011466273241483638
+    },
+    {
+     "fold": 19,
+     "n_eligible": 1432,
+     "n_long": 283,
+     "n_short": 283,
+     "net_return": 0.0036893380299893863
+    },
+    {
+     "fold": 20,
+     "n_eligible": 1443,
+     "n_long": 283,
+     "n_short": 283,
+     "net_return": 0.018567142943040293
+    },
+    {
+     "fold": 21,
+     "n_eligible": 1446,
+     "n_long": 286,
+     "n_short": 286,
+     "net_return": 0.016990948520483107
+    },
+    {
+     "fold": 22,
+     "n_eligible": 1458,
+     "n_long": 286,
+     "n_short": 286,
+     "net_return": 0.01643718635948277
+    },
+    {
+     "fold": 23,
+     "n_eligible": 1464,
+     "n_long": 287,
+     "n_short": 287,
+     "net_return": -0.007882598574891486
+    },
+    {
+     "fold": 24,
+     "n_eligible": 1462,
+     "n_long": 288,
+     "n_short": 288,
+     "net_return": 0.024793831771343422
+    },
+    {
+     "fold": 25,
+     "n_eligible": 1464,
+     "n_long": 290,
+     "n_short": 290,
+     "net_return": 0.014687388682967928
+    },
+    {
+     "fold": 26,
+     "n_eligible": 1468,
+     "n_long": 290,
+     "n_short": 290,
+     "net_return": 0.003577402363099891
+    },
+    {
+     "fold": 27,
+     "n_eligible": 1468,
+     "n_long": 288,
+     "n_short": 288,
+     "net_return": 0.011280570341379192
+    },
+    {
+     "fold": 28,
+     "n_eligible": 1473,
+     "n_long": 290,
+     "n_short": 290,
+     "net_return": 0.01123244635822429
+    },
+    {
+     "fold": 29,
+     "n_eligible": 1464,
+     "n_long": 287,
+     "n_short": 287,
+     "net_return": -0.004493617296206676
+    },
+    {
+     "fold": 30,
+     "n_eligible": 1471,
+     "n_long": 288,
+     "n_short": 288,
+     "net_return": 0.0098929306649711
+    },
+    {
+     "fold": 31,
+     "n_eligible": 1461,
+     "n_long": 288,
+     "n_short": 288,
+     "net_return": -0.022012687824680133
+    },
+    {
+     "fold": 32,
+     "n_eligible": 1463,
+     "n_long": 288,
+     "n_short": 288,
+     "net_return": -0.010735870333618447
+    },
+    {
+     "fold": 33,
+     "n_eligible": 1450,
+     "n_long": 285,
+     "n_short": 285,
+     "net_return": -0.019434279732181037
+    },
+    {
+     "fold": 34,
+     "n_eligible": 1462,
+     "n_long": 288,
+     "n_short": 288,
+     "net_return": -0.0006427359167040514
+    }
+   ]
+  },
+  "gp": {
+   "n_days": 2217,
+   "n_folds": 34,
+   "n_rebalances": 34,
+   "net_sharpe": 0.186354194376089,
+   "gross_sharpe": 0.2616399127805069,
+   "total_return_net": 0.07143149263279369,
+   "total_return_gross": 0.10392963464995009,
+   "max_drawdown": 0.1523856930802001,
+   "profit_factor": 1.0274791810595132,
+   "aligned_beta": -0.03991470424812615,
+   "aligned_abs_beta": 0.03991470424812615,
+   "pct_positive_windows": 67.6470588235294,
+   "avg_turnover_per_rebalance": 0.6439573480922814,
+   "annualized_turnover": 2.575829392369126,
+   "n_observations": 2217,
+   "skewness": -0.7377803164006672,
+   "kurtosis": 12.016074440561848,
+   "folds": [
+    {
+     "fold": 1,
+     "n_eligible": 1402,
+     "n_long": 274,
+     "n_short": 274,
+     "net_return": 0.003221038595014214
+    },
+    {
+     "fold": 2,
+     "n_eligible": 1405,
+     "n_long": 273,
+     "n_short": 273,
+     "net_return": 0.012733502203265079
+    },
+    {
+     "fold": 3,
+     "n_eligible": 1421,
+     "n_long": 278,
+     "n_short": 278,
+     "net_return": 0.03838623554186671
+    },
+    {
+     "fold": 4,
+     "n_eligible": 1414,
+     "n_long": 278,
+     "n_short": 278,
+     "net_return": 0.03369504029406212
+    },
+    {
+     "fold": 5,
+     "n_eligible": 1417,
+     "n_long": 278,
+     "n_short": 278,
+     "net_return": -0.009751145411445505
+    },
+    {
+     "fold": 6,
+     "n_eligible": 1414,
+     "n_long": 276,
+     "n_short": 276,
+     "net_return": 0.0061055717821933975
+    },
+    {
+     "fold": 7,
+     "n_eligible": 1415,
+     "n_long": 278,
+     "n_short": 278,
+     "net_return": 0.0026190087788897642
+    },
+    {
+     "fold": 8,
+     "n_eligible": 1417,
+     "n_long": 279,
+     "n_short": 279,
+     "net_return": -0.002307759098115203
+    },
+    {
+     "fold": 9,
+     "n_eligible": 1413,
+     "n_long": 278,
+     "n_short": 278,
+     "net_return": 0.005992103838423191
+    },
+    {
+     "fold": 10,
+     "n_eligible": 1408,
+     "n_long": 278,
+     "n_short": 278,
+     "net_return": 0.03896244809768712
+    },
+    {
+     "fold": 11,
+     "n_eligible": 1404,
+     "n_long": 276,
+     "n_short": 276,
+     "net_return": 0.028670325505325778
+    },
+    {
+     "fold": 12,
+     "n_eligible": 1379,
+     "n_long": 271,
+     "n_short": 271,
+     "net_return": 0.015166113980962015
+    },
+    {
+     "fold": 13,
+     "n_eligible": 1382,
+     "n_long": 271,
+     "n_short": 271,
+     "net_return": -0.1070840220011956
+    },
+    {
+     "fold": 14,
+     "n_eligible": 1340,
+     "n_long": 263,
+     "n_short": 263,
+     "net_return": 0.019411457822146705
+    },
+    {
+     "fold": 15,
+     "n_eligible": 1370,
+     "n_long": 268,
+     "n_short": 268,
+     "net_return": 0.020689733970654878
+    },
+    {
+     "fold": 16,
+     "n_eligible": 1367,
+     "n_long": 268,
+     "n_short": 268,
+     "net_return": 0.01453666939759124
+    },
+    {
+     "fold": 17,
+     "n_eligible": 1402,
+     "n_long": 276,
+     "n_short": 276,
+     "net_return": 0.022400948619725414
+    },
+    {
+     "fold": 18,
+     "n_eligible": 1417,
+     "n_long": 278,
+     "n_short": 278,
+     "net_return": 0.011282051563438644
+    },
+    {
+     "fold": 19,
+     "n_eligible": 1435,
+     "n_long": 283,
+     "n_short": 283,
+     "net_return": -0.007567609102259509
+    },
+    {
+     "fold": 20,
+     "n_eligible": 1440,
+     "n_long": 284,
+     "n_short": 284,
+     "net_return": 0.016061405045802113
+    },
+    {
+     "fold": 21,
+     "n_eligible": 1444,
+     "n_long": 285,
+     "n_short": 285,
+     "net_return": 0.008106326320168389
+    },
+    {
+     "fold": 22,
+     "n_eligible": 1453,
+     "n_long": 285,
+     "n_short": 285,
+     "net_return": 0.0014925155628660036
+    },
+    {
+     "fold": 23,
+     "n_eligible": 1459,
+     "n_long": 286,
+     "n_short": 286,
+     "net_return": -0.005106477704700851
+    },
+    {
+     "fold": 24,
+     "n_eligible": 1465,
+     "n_long": 288,
+     "n_short": 288,
+     "net_return": 0.01444658043000957
+    },
+    {
+     "fold": 25,
+     "n_eligible": 1470,
+     "n_long": 290,
+     "n_short": 290,
+     "net_return": 0.004792149820793901
+    },
+    {
+     "fold": 26,
+     "n_eligible": 1464,
+     "n_long": 288,
+     "n_short": 288,
+     "net_return": -0.004323651830056785
+    },
+    {
+     "fold": 27,
+     "n_eligible": 1469,
+     "n_long": 288,
+     "n_short": 288,
+     "net_return": 0.008291831108016456
+    },
+    {
+     "fold": 28,
+     "n_eligible": 1478,
+     "n_long": 292,
+     "n_short": 292,
+     "net_return": -0.01481917816215439
+    },
+    {
+     "fold": 29,
+     "n_eligible": 1464,
+     "n_long": 288,
+     "n_short": 288,
+     "net_return": 0.00379660041103258
+    },
+    {
+     "fold": 30,
+     "n_eligible": 1467,
+     "n_long": 287,
+     "n_short": 287,
+     "net_return": 0.0027751723874660517
+    },
+    {
+     "fold": 31,
+     "n_eligible": 1471,
+     "n_long": 288,
+     "n_short": 288,
+     "net_return": -0.027051995434333564
+    },
+    {
+     "fold": 32,
+     "n_eligible": 1470,
+     "n_long": 289,
+     "n_short": 289,
+     "net_return": -0.024130523444711338
+    },
+    {
+     "fold": 33,
+     "n_eligible": 1461,
+     "n_long": 286,
+     "n_short": 286,
+     "net_return": -0.03480952176939889
+    },
+    {
+     "fold": 34,
+     "n_eligible": 1450,
+     "n_long": 286,
+     "n_short": 286,
+     "net_return": -0.01651288406719842
+    }
+   ]
+  },
+  "core_cbop": {
+   "n_days": 2217,
+   "n_folds": 34,
+   "n_rebalances": 34,
+   "net_sharpe": -0.09442738436962674,
+   "gross_sharpe": 0.01495432098580689,
+   "total_return_net": -0.04020345857613916,
+   "total_return_gross": -0.001794616575211072,
+   "max_drawdown": 0.17683370875993332,
+   "profit_factor": 0.9799612703049323,
+   "aligned_beta": -0.032629545907516606,
+   "aligned_abs_beta": 0.032629545907516606,
+   "pct_positive_windows": 58.8235294117647,
+   "avg_turnover_per_rebalance": 0.9766981442347318,
+   "annualized_turnover": 3.906792576938927,
+   "n_observations": 2217,
+   "skewness": -1.105124523341318,
+   "kurtosis": 15.177168995719013,
+   "folds": [
+    {
+     "fold": 1,
+     "n_eligible": 1298,
+     "n_long": 253,
+     "n_short": 253,
+     "net_return": -0.015551020769701163
+    },
+    {
+     "fold": 2,
+     "n_eligible": 1333,
+     "n_long": 260,
+     "n_short": 260,
+     "net_return": 0.010052880152239485
+    },
+    {
+     "fold": 3,
+     "n_eligible": 1331,
+     "n_long": 263,
+     "n_short": 263,
+     "net_return": 0.015743508823144126
+    },
+    {
+     "fold": 4,
+     "n_eligible": 1315,
+     "n_long": 257,
+     "n_short": 257,
+     "net_return": 0.019176431986978937
+    },
+    {
+     "fold": 5,
+     "n_eligible": 1313,
+     "n_long": 257,
+     "n_short": 257,
+     "net_return": 0.00455326788934074
+    },
+    {
+     "fold": 6,
+     "n_eligible": 1174,
+     "n_long": 231,
+     "n_short": 231,
+     "net_return": -0.00017907004033879126
+    },
+    {
+     "fold": 7,
+     "n_eligible": 1137,
+     "n_long": 222,
+     "n_short": 222,
+     "net_return": 0.00033982296790302513
+    },
+    {
+     "fold": 8,
+     "n_eligible": 1132,
+     "n_long": 223,
+     "n_short": 223,
+     "net_return": 0.009441257615161236
+    },
+    {
+     "fold": 9,
+     "n_eligible": 1132,
+     "n_long": 222,
+     "n_short": 222,
+     "net_return": 0.004023310294992255
+    },
+    {
+     "fold": 10,
+     "n_eligible": 1129,
+     "n_long": 221,
+     "n_short": 221,
+     "net_return": 0.020591349062550668
+    },
+    {
+     "fold": 11,
+     "n_eligible": 1093,
+     "n_long": 212,
+     "n_short": 212,
+     "net_return": 0.016447804744339933
+    },
+    {
+     "fold": 12,
+     "n_eligible": 1062,
+     "n_long": 209,
+     "n_short": 209,
+     "net_return": -0.004834470571403293
+    },
+    {
+     "fold": 13,
+     "n_eligible": 1060,
+     "n_long": 208,
+     "n_short": 208,
+     "net_return": -0.06483906273054574
+    },
+    {
+     "fold": 14,
+     "n_eligible": 1085,
+     "n_long": 212,
+     "n_short": 212,
+     "net_return": 0.01510709697686119
+    },
+    {
+     "fold": 15,
+     "n_eligible": 1049,
+     "n_long": 204,
+     "n_short": 204,
+     "net_return": -0.005394140006474646
+    },
+    {
+     "fold": 16,
+     "n_eligible": 1031,
+     "n_long": 202,
+     "n_short": 202,
+     "net_return": 0.007073679752810591
+    },
+    {
+     "fold": 17,
+     "n_eligible": 1074,
+     "n_long": 211,
+     "n_short": 211,
+     "net_return": 0.025812281514500546
+    },
+    {
+     "fold": 18,
+     "n_eligible": 1165,
+     "n_long": 230,
+     "n_short": 230,
+     "net_return": 0.002598461207550695
+    },
+    {
+     "fold": 19,
+     "n_eligible": 1133,
+     "n_long": 222,
+     "n_short": 222,
+     "net_return": -0.002980006811593716
+    },
+    {
+     "fold": 20,
+     "n_eligible": 1173,
+     "n_long": 230,
+     "n_short": 230,
+     "net_return": 0.024301376328681457
+    },
+    {
+     "fold": 21,
+     "n_eligible": 1183,
+     "n_long": 232,
+     "n_short": 232,
+     "net_return": -0.02436384940486036
+    },
+    {
+     "fold": 22,
+     "n_eligible": 1234,
+     "n_long": 241,
+     "n_short": 241,
+     "net_return": 0.022432520107048992
+    },
+    {
+     "fold": 23,
+     "n_eligible": 1210,
+     "n_long": 235,
+     "n_short": 235,
+     "net_return": 0.004187226191970872
+    },
+    {
+     "fold": 24,
+     "n_eligible": 1233,
+     "n_long": 244,
+     "n_short": 244,
+     "net_return": 0.02198370360958468
+    },
+    {
+     "fold": 25,
+     "n_eligible": 1216,
+     "n_long": 239,
+     "n_short": 239,
+     "net_return": -0.009964787523317753
+    },
+    {
+     "fold": 26,
+     "n_eligible": 1144,
+     "n_long": 224,
+     "n_short": 224,
+     "net_return": -0.00368627496265983
+    },
+    {
+     "fold": 27,
+     "n_eligible": 1119,
+     "n_long": 220,
+     "n_short": 220,
+     "net_return": 0.00038056047774981394
+    },
+    {
+     "fold": 28,
+     "n_eligible": 1052,
+     "n_long": 206,
+     "n_short": 206,
+     "net_return": -0.01759620016096497
+    },
+    {
+     "fold": 29,
+     "n_eligible": 990,
+     "n_long": 193,
+     "n_short": 193,
+     "net_return": 0.00175513179960185
+    },
+    {
+     "fold": 30,
+     "n_eligible": 905,
+     "n_long": 177,
+     "n_short": 177,
+     "net_return": -0.0027663127763318807
+    },
+    {
+     "fold": 31,
+     "n_eligible": 868,
+     "n_long": 167,
+     "n_short": 167,
+     "net_return": -0.08951608700791036
+    },
+    {
+     "fold": 32,
+     "n_eligible": 870,
+     "n_long": 171,
+     "n_short": 171,
+     "net_return": -0.017943930403752528
+    },
+    {
+     "fold": 33,
+     "n_eligible": 862,
+     "n_long": 168,
+     "n_short": 168,
+     "net_return": -0.005232379654896424
+    },
+    {
+     "fold": 34,
+     "n_eligible": 897,
+     "n_long": 174,
+     "n_short": 174,
+     "net_return": 0.006715931669670772
+    }
+   ]
+  }
+ },
+ "correlations": {
+  "investment_vs_raw_op": -0.2925264651619614,
+  "investment_vs_gp": 0.042206961071431986,
+  "note": "Pearson on identical overlapping daily long-short net-return rows."
+ },
+ "cost_assumptions": {
+  "slippage_bps": 5.0,
+  "borrow_bps": 50.0
+ },
+ "reproduce": "python scripts/run_cashprof_investment.py --json results/cashprof_investment_2015plus.json --robustness-json results/cashprof_investment_robustness_2015plus.json",
+ "git_commit": "0a62c9ffffa406b3c7d5a31efb84d82902854d61"
+}
