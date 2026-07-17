@@ -203,16 +203,71 @@ def _git_commit():
         return None
 
 
-def main() -> int:
+ADV_CACHE_PATH = "data/surprise_adv_cache.json"
+
+
+def _build_adv_map(md, events, adv_window: int, cache_path: str | None = None) -> dict:
+    """{(ticker, report_date_iso): ADV$} = trailing-median dollar volume per event, with a
+    CACHE-POISON GUARD: a 402/quota or connection error during a price fetch, or an empty-bars
+    response, is NEVER cached -- the name is simply left uncached so a later run (after the
+    quota resets) retries it, and the engine skips it this run (no ADV$ -> no position). Only
+    GENUINE returned data is cached, and any pre-existing valid cache entry survives an errored
+    run. The on-disk cache is written atomically (tmp + replace)."""
+    import json
+    import os
     import statistics
 
+    cache: dict = {}
+    if cache_path and os.path.exists(cache_path):
+        try:
+            with open(cache_path) as f:
+                cache = json.load(f)
+        except (OSError, ValueError):
+            cache = {}
+
+    adv_of: dict = {}
+    dirty = False
+    for e in events:
+        rd = e.report_date.isoformat()
+        key = (e.ticker, rd)
+        ckey = f"{e.ticker}|{rd}"
+        if ckey in cache:  # reuse a genuine cached ADV$
+            adv_of[key] = cache[ckey]
+            continue
+        try:
+            bars = md.get_bars_asof(e.ticker, e.report_date, adv_window + 3)
+        except Exception:  # 402/quota or connection error -> leave UNCACHED; retry next run
+            continue
+        dv = [
+            float(b["close"]) * float(b["volume"])
+            for b in (bars or [])[-adv_window:]
+            if b.get("close") and b.get("volume")
+        ]
+        if dv:  # genuine data -> use + cache
+            v = float(statistics.median(dv))
+            adv_of[key] = v
+            cache[ckey] = v
+            dirty = True
+        # empty bars (no genuine data) -> do NOT cache; leave uncached
+
+    if cache_path and dirty:
+        os.makedirs(os.path.dirname(cache_path) or ".", exist_ok=True)
+        tmp = cache_path + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(cache, f)
+        os.replace(tmp, cache_path)
+    return adv_of
+
+
+def main() -> int:
     from dotenv import load_dotenv
 
     load_dotenv()
-    from backtest.cache import wrap_if_enabled
+    from backtest.cache import DEFAULT_CACHE_DIR, wrap_if_enabled
     from cashprof.params import UNIVERSE_SNAPSHOT_DIR, UNIVERSE_TIERS
     from config.settings import get_settings
-    from connectors.eodhd_connector import EODHDClient, EODHDPriceProvider
+    from connectors.eodhd_connector import EODHDClient
+    from connectors.market_data import get_market_data_service
     from fundpanel.panel import build_panel_from_membership
     from peadbt.events import build_events, fetch_earnings
     from peadmc.params import ADV_WINDOW_DAYS
@@ -228,8 +283,10 @@ def main() -> int:
     settings = get_settings()
     membership = load_tiers(args.snapshot_dir, UNIVERSE_TIERS)  # survivorship-free
     names = sorted(membership.all_names())
-    client = EODHDClient()
-    md = wrap_if_enabled(EODHDPriceProvider(adjustment="total_return"))
+    client = EODHDClient()  # earnings + fundamentals (NOT prices -- avoids EODHD's tight quota)
+    # Event-window PRICES from the platform's POLYGON-default service (peadmc-driver parity), so
+    # per-day marks + ADV bars do NOT consume EODHD's daily quota (the HTTP 402 killer).
+    md = wrap_if_enabled(get_market_data_service(), cache_dir=DEFAULT_CACHE_DIR, enabled=True)
 
     raw_rows, _stats = fetch_earnings(client, names, args.start, args.end)
     events = build_events(raw_rows, settings.pead_max_abs_surprise, args.start, args.end)
@@ -244,18 +301,12 @@ def main() -> int:
         for r in rows or []
     }
 
-    # ADV$ (trailing-21d median dollar volume, no look-ahead) + tier per event.
-    adv_of: dict = {}
-    tier_of: dict = {}
-    for e in events:
-        key = (e.ticker, e.report_date.isoformat())
-        try:
-            bars = md.get_bars_asof(e.ticker, e.report_date, ADV_WINDOW_DAYS + 3)
-        except Exception:
-            bars = []
-        dv = [float(b["close"]) * float(b["volume"]) for b in (bars or [])[-ADV_WINDOW_DAYS:] if b.get("close") and b.get("volume")]
-        adv_of[key] = statistics.median(dv) if dv else None
-        tier_of[key] = 2  # conservative mid-tier half-spread; ADV impact term is tier-independent
+    # ADV$ (trailing-21d median dollar volume, no look-ahead) with the cache-poison guard, + tier.
+    adv_of = _build_adv_map(md, events, ADV_WINDOW_DAYS, cache_path=ADV_CACHE_PATH)
+    tier_of = {
+        (e.ticker, e.report_date.isoformat()): 2  # conservative mid-tier; ADV impact is tier-independent
+        for e in events
+    }
 
     payload, conclusion = run_surprise_study(
         events, fund_panel, md, adv_of, tier_of,

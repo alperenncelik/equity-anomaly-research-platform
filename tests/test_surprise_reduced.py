@@ -168,6 +168,46 @@ def test_run_study_gross_vs_net_and_json_safe():
     check("run_study_gross_vs_net_and_json_safe", ok, f"costs={payload['cost_sensitivity']['total_costs']:.2f}")
 
 
+def test_adv_cache_poison_guard():
+    import json as _json
+    import os as _os
+    import tempfile as _tf
+
+    from scripts.run_surprise_reduced import _build_adv_map
+
+    class _Bars:
+        """get_bars_asof: raises for ERR (402/quota), returns [] for EMPTY, good bars for OK."""
+
+        def get_bars_asof(self, ticker, end_date, lookback_days=60):
+            if ticker == "ERR":
+                raise ConnectionError("HTTP 402 daily limit")
+            if ticker == "EMPTY":
+                return []
+            return [{"close": 10.0, "volume": 1000.0} for _ in range(lookback_days)]
+
+    def _ev(tk):
+        return SimpleNamespace(ticker=tk, report_date=date(2020, 3, 2), before_market=True, surprise=0.0)
+
+    d = _tf.mkdtemp()
+    path = _os.path.join(d, "adv.json")
+    events = [_ev("OK"), _ev("ERR"), _ev("EMPTY")]
+    adv_of = _build_adv_map(_Bars(), events, 21, cache_path=path)
+
+    # genuine name cached + returned; error/empty names NOT cached and NOT in adv_of
+    ok = ("OK", "2020-03-02") in adv_of and adv_of[("OK", "2020-03-02")] > 0.0
+    ok &= ("ERR", "2020-03-02") not in adv_of and ("EMPTY", "2020-03-02") not in adv_of
+    cache = _json.load(open(path))
+    ok &= "OK|2020-03-02" in cache and "ERR|2020-03-02" not in cache and "EMPTY|2020-03-02" not in cache
+
+    # a pre-existing VALID cache entry survives an errored run (not overwritten/removed)
+    with open(path, "w") as f:
+        _json.dump({"PRE|2020-03-02": 123.0}, f)
+    adv2 = _build_adv_map(_Bars(), [_ev("PRE"), _ev("ERR")], 21, cache_path=path)
+    ok &= adv2[("PRE", "2020-03-02")] == 123.0 and ("ERR", "2020-03-02") not in adv2
+    ok &= _json.load(open(path)).get("PRE|2020-03-02") == 123.0
+    check("adv_cache_poison_guard", ok, f"adv_of={adv_of}")
+
+
 if __name__ == "__main__":
     test_sugp_srwd_arithmetic_and_min_quarters()
     test_surge_and_composite_missing_component()
@@ -175,6 +215,7 @@ if __name__ == "__main__":
     test_coverage_and_surge_presence()
     test_daily_partition_ab_2022()
     test_run_study_gross_vs_net_and_json_safe()
+    test_adv_cache_poison_guard()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)
