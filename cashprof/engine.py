@@ -31,7 +31,7 @@ from cashprof.params import (
     PER_NAME_CAP,
     WINDOW_START,
 )
-from cashprof.portfolio import cross_sectional_zscore, target_weights
+from cashprof.portfolio import cross_sectional_zscore, target_weights, winsorize
 
 log = logging.getLogger(__name__)
 
@@ -108,6 +108,7 @@ class CbOPBacktester:
         initial_capital: float = 100_000.0,
         window_start: str = WINDOW_START,
         min_train_quarters: int = MIN_TRAIN_QUARTERS,
+        winsorize_pct: tuple[float, float] | None = None,
     ) -> None:
         if market_ticker not in panel.tickers:
             raise ValueError(f"market ticker {market_ticker!r} must be a panel column")
@@ -126,6 +127,9 @@ class CbOPBacktester:
         self.borrow_bps = float(borrow_bps)
         self.capital = float(initial_capital)
         self.min_train_quarters = int(min_train_quarters)
+        # None (default) = NO winsorization -> behaviour identical to the phase-2 study. A
+        # (lo, hi) tuple clips the cross-section before z-scoring (used by the investment run).
+        self.winsorize_pct = winsorize_pct
 
         self._mkt_col = panel.tickers.index(market_ticker)
         self._uni_tickers = [tk for tk in panel.tickers if tk != market_ticker]
@@ -151,6 +155,8 @@ class CbOPBacktester:
         n_eligible = len(scores)
         if not scores:
             return {}, 0
+        if self.winsorize_pct is not None:
+            scores = winsorize(scores, self.winsorize_pct[0], self.winsorize_pct[1])
         z = cross_sectional_zscore(scores)
         sectors_eff = self.sectors if self.sector_neutral else {tk: "ALL" for tk in z}
         w = target_weights(

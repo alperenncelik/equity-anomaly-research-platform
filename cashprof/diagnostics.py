@@ -24,6 +24,33 @@ def _frac(a: int, b: int) -> float:
     return float(a / b) if b else 0.0
 
 
+def total_assets_yoy_coverage(fund_panel, membership, universe_tickers, rebalance_dates_iso: list) -> dict:
+    """Fraction of PIT name-quarters with total_assets present at BOTH t and t-4 (and the
+    t-4 value positive) -- the coverage the YoY asset-growth / investment factor needs."""
+    n_rows = 0
+    both = 0
+    for d_iso in rebalance_dates_iso:
+        for tk in universe_tickers:
+            if membership is not None and not membership.is_member(tk, d_iso):
+                continue
+            row_t, row_t4 = t_and_prior(fund_panel, tk, d_iso)
+            if row_t is None:
+                continue
+            n_rows += 1
+            if (
+                _present(row_t, "total_assets")
+                and row_t4 is not None
+                and _present(row_t4, "total_assets")
+                and float(row_t4["total_assets"]) > 0.0
+            ):
+                both += 1
+    return {
+        "n_rows": n_rows,
+        "total_assets_at_t_and_t4": both,
+        "fraction_total_assets_yoy": _frac(both, n_rows),
+    }
+
+
 def run_diagnostics(fund_panel, membership, universe_tickers, rebalance_dates_iso: list) -> dict:
     """Tally OP/accrual coverage, zero-fill rates, and filing-lag proportions over every
     (rebalance date, eligible ticker) row_t the engine would score."""

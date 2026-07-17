@@ -15,8 +15,14 @@ from typing import Optional
 
 from cashprof.coverage import prior_year_row
 from cashprof.params import YOY_LAG_DAYS, YOY_MATCH_TOLERANCE_DAYS
-from cashprof.signal import core_cbop, op_scaled, secondary_cbop
+from cashprof.signal import asset_growth, core_cbop, op_scaled, secondary_cbop
 from qualfactor.signal import gross_profitability  # read-only import; qualfactor untouched
+
+# PRE-DECLARED investment DIRECTION (FF5 CMA / Cooper-Gulen-Schill 2008): the ranking score
+# is the NEGATED asset growth, so the engine's TOP-score quintile = LOW growth (conservative)
+# = LONG leg, and the BOTTOM-score quintile = HIGH growth (aggressive) = SHORT leg. This sign
+# is fixed here on purpose and MUST NOT be flipped after seeing results (guarded by a test).
+INVESTMENT_SCORE_SIGN = -1.0  # score = INVESTMENT_SCORE_SIGN * asset_growth
 
 
 def pit_visible_rows(fund_panel, ticker: str, as_of_iso: str) -> list[dict]:
@@ -77,7 +83,24 @@ def gp_score(fund_panel, ticker: str, as_of_iso: str) -> Optional[float]:
     return gross_profitability(row_t)
 
 
-# Registry consumed by the runner -- ordered so the headline is first.
+def investment_score(fund_panel, ticker: str, as_of_iso: str) -> Optional[float]:
+    """EXPLORATORY investment / asset-growth factor. Score = -asset_growth (see
+    INVESTMENT_SCORE_SIGN): LOW asset growth -> HIGH score -> LONG (conservative), HIGH
+    growth -> LOW score -> SHORT (aggressive), the pre-declared CMA direction. The
+    cross-sectional 1%/99% winsorization is applied by the engine (order-preserving; it
+    does not change this rank-based quintile book). None when asset growth is undefined."""
+    row_t, row_t4 = t_and_prior(fund_panel, ticker, as_of_iso)
+    if row_t is None or row_t4 is None:
+        return None
+    g = asset_growth(row_t, row_t4)
+    if g is None:
+        return None
+    return float(INVESTMENT_SCORE_SIGN * g)
+
+
+# Registry consumed by the runner -- ordered so the headline is first. The investment
+# factor is intentionally NOT added here (that would change the phase-2 study output); the
+# investment runner passes its own strategy set to run_engines.
 SCORERS: dict[str, object] = {
     "core_cbop": core_cbop_score,
     "secondary_cbop": secondary_cbop_score,

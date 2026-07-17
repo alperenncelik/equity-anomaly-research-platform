@@ -16,6 +16,25 @@ import math
 from cashprof.params import GROSS_TARGET, MIN_SECTOR_NAMES, N_BUCKETS, PER_NAME_CAP
 
 
+def winsorize(scores: dict[str, float], lo_pct: float = 0.01, hi_pct: float = 0.99) -> dict[str, float]:
+    """Cross-sectional winsorization: clip each score to the [lo_pct, hi_pct] empirical
+    quantiles of the rebalance-date cross-section. ORDER-PRESERVING (a monotonic clip), so
+    for a rank-based quintile book it does not change quintile membership -- it only bounds
+    the tails before z-scoring. NaN/None inputs are dropped. Pure; dict in, dict out."""
+    vals = sorted(float(v) for v in scores.values() if v is not None and math.isfinite(float(v)))
+    if not vals:
+        return {}
+    n = len(vals)
+    lo = vals[max(0, min(n - 1, int(math.floor(lo_pct * (n - 1)))))]
+    hi = vals[max(0, min(n - 1, int(math.ceil(hi_pct * (n - 1)))))]
+    out: dict[str, float] = {}
+    for tk, v in scores.items():
+        if v is None or not math.isfinite(float(v)):
+            continue
+        out[tk] = float(min(max(float(v), lo), hi))
+    return out
+
+
 def cross_sectional_zscore(scores: dict[str, float]) -> dict[str, float]:
     """Cross-sectional z-score of raw scores within one rebalance-date universe:
     z = (x - mean) / std (population std). No winsorization (qualfactor introduces none, so

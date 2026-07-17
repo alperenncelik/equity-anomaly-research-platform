@@ -192,3 +192,21 @@ def secondary_cbop(row_t: dict, row_t4: dict) -> Optional[float]:
     if num is None or denom is None:
         return None
     return float(num / denom)
+
+
+# ── EXPLORATORY: investment / asset-growth factor (Cooper-Gulen-Schill 2008 / FF5 CMA) ──
+
+
+def asset_growth(row_t: dict, row_t4: dict) -> Optional[float]:
+    """Year-over-year asset growth: (TotalAssets_t - TotalAssets_{t-4}) / TotalAssets_{t-4}.
+
+    This is the RAW investment measure (HIGH = aggressive/expanding, LOW = conservative).
+    None when TotalAssets_t is missing or TotalAssets_{t-4} is missing/non-positive (an
+    undefinable base) -- never fabricated. The LONG/SHORT DIRECTION is NOT decided here;
+    see cashprof.scorers.investment_score, which negates this into the ranking score so
+    LOW growth is the long leg (the pre-declared CMA / conservative-minus-aggressive sign)."""
+    a = _num(row_t.get("total_assets"))
+    b = _num(row_t4.get("total_assets"))
+    if a is None or b is None or b <= 0.0:
+        return None
+    return float((a - b) / b)

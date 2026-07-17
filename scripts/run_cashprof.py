@@ -125,15 +125,22 @@ def run_engines(
     cost_model: CostModel | None = None,
     window_start: str = WINDOW_START,
     min_train_quarters: int = MIN_TRAIN_QUARTERS,
+    scorers: dict | None = None,
+    winsorize_pct: tuple[float, float] | None = None,
 ) -> dict:
-    """Run every registered strategy through the identical engine/folds and return
-    {name: CbOPResult}. The CbOPResult already exposes the DAILY OOS rows (dates,
-    daily_net_return, market_return) and per-fold metadata -- this is the read-only
-    accessor the robustness study reuses, so the daily rows are never recomputed
-    differently. No network."""
+    """Run each strategy through the identical engine/folds and return {name: CbOPResult}.
+    The CbOPResult already exposes the DAILY OOS rows (dates, daily_net_return,
+    market_return) and per-fold metadata -- this is the read-only accessor the robustness
+    study reuses, so the daily rows are never recomputed differently.
+
+    `scorers` defaults to the phase-2 SCORERS (core/secondary/raw_op/gp); pass a custom set
+    (e.g. the investment factor + comparators) without touching the phase-2 default.
+    `winsorize_pct` defaults to None (NO winsorization -> phase-2 behaviour identical). No
+    network."""
     cost = cost_model or CostModel(slippage_bps=SLIPPAGE_BPS)
+    scorers = scorers if scorers is not None else SCORERS
     results = {}
-    for name, score_fn in SCORERS.items():
+    for name, score_fn in scorers.items():
         engine = CbOPBacktester(
             panel,
             sectors,
@@ -143,6 +150,7 @@ def run_engines(
             membership=membership,
             window_start=window_start,
             min_train_quarters=min_train_quarters,
+            winsorize_pct=winsorize_pct,
         )
         results[name] = engine.run()
     return results
