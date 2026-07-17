@@ -106,6 +106,61 @@ no registration weight. The DSR is computed **only** in the registered powered r
 5. Report the pre-declared tables and STOP on the first result -- no sweeps, no re-runs
    (stopping rules are binding).
 
+## 7. Sharadar re-test scope (when budget allows)
+
+Informed by the 2026-07-16 exploratory findings (research log, 2026-07-16 addendum;
+`results/cashprof_{coverage_preflight_full_clean,exploratory_2015plus,op_robustness_2015plus}.json`).
+When Sharadar SF1 (1998-2026, full survivorship-free fundamentals) is available, re-test
+**THREE** signals in the same registered harness -- not OP alone:
+
+1. **FULL CbOP** -- cash-based operating profitability with the **complete** working-capital
+   accrual set (change in prepaid expenses, current **and** long-term deferred revenue, and
+   accrued expenses) that EODHD structurally lacked (those fields are always null in EODHD, so
+   the 2015+ study could only run a reduced 3-component core CbOP). CbOP's EODHD failure (raw OP
+   net Sharpe +0.52 collapsing to core-CbOP -0.09) may therefore be an **incomplete-data
+   artifact**, not a real signal failure. **Full CbOP is the genuinely unresolved question and
+   the primary thing Sharadar uniquely enables** -- it is the reason to buy the data at all.
+2. **Raw OP** -- OP = Revenue - COGS - SGA + R&D, deflated by average assets (section 1).
+3. **GP** -- the frozen gross-profitability comparator, for continuity with the registered Q1
+   test.
+
+### 7.1 Purpose: this is NOT a hunt for a flattering long-history Sharpe
+
+All three signals were strong in **2015-2020** and **decayed to ~0 post-2020** in the EODHD
+study (sub-period Sharpe A -> B: raw OP +1.58 -> +0.04, GP +1.28 -> -0.33, core CbOP +0.76 ->
+-0.46). A long **1998-2026** sample would therefore **flatter a signal that is already dead
+live**, blending a rich 1998-2019 premium with a decayed 2020+ regime into an attractive
+aggregate -- and could manufacture a **false-positive "GO"** on a premium that no longer pays.
+
+> **The GO decision hinges on RECENT (post-2020) out-of-sample performance, NOT the long-history
+> aggregate.** A strong full-sample 1998-2026 Sharpe that is carried by 1998-2019 and is ~0 in
+> 2021-2026 is a NO-GO, exactly as the 2015+ study already read raw OP's headline 0.52 as
+> one-sub-period. The powered test must report the post-2020 sub-period as the decision cut and
+> weight it accordingly; the long history is context, not the verdict.
+
+### 7.2 The two questions Sharadar should answer
+
+- **(a) Is the 2021-2026 decay REAL alpha loss, or partly an EODHD recent-data-quality
+  artifact?** Sharadar's cleaner recent fundamentals disambiguate: if the same post-2020 decay
+  reproduces on Sharadar 2021-2026, it is real (crowding / post-publication decay) and confirms
+  the standing "profitability is harvested at our scale" conclusion; if the recent Sharpe
+  recovers materially on cleaner data, part of the decay was an EODHD data-quality artifact and
+  the live read (including the GP paper forward-test) should be reassessed.
+- **(b) How do these signals behave in the 2000 and 2008 bears?** These are regimes the program
+  has **never** tested (the PIT universe starts 2015-06-30; 2000/2008 were always reported
+  out-of-range, never fabricated). Sharadar 1998-2026 is the first chance to see whether
+  profitability books are all-weather or break in a dot-com / GFC drawdown -- an all-weather
+  requirement no EODHD-era test could evaluate.
+
+### 7.3 Status
+
+This scope does **not** change the DRAFT / UNREGISTERED status of this document. It creates no
+`params.py` and does not touch `results/test_ledger.json`. **Formal registration (a frozen
+`params.py` + a ledger increment) still happens ONLY immediately before the powered run**, with
+the post-2020 sub-period pre-declared as the decision cut per section 7.1. Given the 2026-07-16
+decay finding, this re-test is currently **deprioritized** and gated on Sharadar budget; it is
+recorded here so the scope is fixed in advance and not rationalized after seeing the data.
+
 ---
 
 *Draft only. Nothing here registers a trial, creates a `params.py`, or touches the ledger.*
