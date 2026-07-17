@@ -161,6 +161,18 @@ the post-2020 sub-period pre-declared as the decision cut per section 7.1. Given
 decay finding, this re-test is currently **deprioritized** and gated on Sharadar budget; it is
 recorded here so the scope is fixed in advance and not rationalized after seeing the data.
 
+**Update (2026-07-17) -- the decisive question is now answered off-ledger; Sharadar
+DEPRIORITIZED.** Section 7.2 question (a) -- is the post-2020 decay real alpha loss or an EODHD
+recent-data-quality artifact -- has been answered **without buying Sharadar**, via an off-ledger
+data-quality forensics diagnostic (`results/eodhd_fundamentals_quality_2015plus.json`): EODHD's
+recent fundamentals are **cleaner, not degraded** (A vs B real-filing 90.4% -> 99.5%, OP-input
+88.2% -> 97.2%). So the decay is very likely **real**, and Sharadar's remaining value is
+**historical-premium confirmation only (question (b): 2000/2008 regimes)** -- which is NOT
+decision-relevant when the recent edge is already dead. **Sharadar is therefore not justified for
+the current decision; buy it ONLY if a future live deployment needs clean ongoing fundamentals
+data, not to adjudicate the decayed 2015+ signal.** DRAFT / UNREGISTERED status unchanged; ledger
+and `params.py` untouched.
+
 ---
 
 *Draft only. Nothing here registers a trial, creates a `params.py`, or touches the ledger.*

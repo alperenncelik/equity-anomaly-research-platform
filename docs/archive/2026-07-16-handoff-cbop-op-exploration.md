@@ -170,3 +170,25 @@ is **deprioritized** by today's decay finding.
 - Research record: `docs/research/edge-research-log.md` (2026-07-16 addendum), `docs/research/RESEARCH_SUMMARY.md`
 - DRAFT prereg (not pursued): `docs/research/op-powered-test-DRAFT-prereg.md`
 - Server ops / access: see `docs/archive/2026-07-09-handoff-gp-live-forward-test.md` section 7.
+
+---
+
+## 8) CONTINUATION (2026-07-17)
+
+- Ran the investment / asset-growth (FF5 CMA) factor -> standalone NO (full-sample net Sharpe
+  -0.35), but distinct from profitability (corr vs OP -0.29) and **counter-cyclical**:
+  profitability strong 2015-2020 / dead post-2020, conservative-investment weak 2015-2020 /
+  recovered post-2020. Neither is an all-weather standalone edge -- each is a regime-conditional
+  bet a single-bear sample cannot validate.
+- Ran EODHD fundamentals **data-quality forensics** (off-ledger, free): recent data is CLEANER,
+  not degraded (real-filing 90.4% -> 99.5%, OP-input 88.2% -> 97.2% A vs B). The "dirty lens"
+  explanation for the decay is **refuted -> the decay is real alpha loss**.
+- **Decisions:** Sharadar **DEPRIORITIZED** (recent data already clean; ~$80 not warranted for
+  the decision). **Standalone fundamental-factor search CLOSED** (two counter-cyclical findings +
+  the data-quality check: the daily fundamental cross-section is exhausted at our scale). GP live
+  paper forward-test continues (tempered expectations). Next frontier = a different data class
+  (microstructure / macro) -- infra projects gated on budget, deferred.
+- Evidence + record: `results/{cashprof_investment_2015plus,cashprof_investment_robustness_2015plus,
+  eodhd_fundamentals_quality_2015plus}.json`; `docs/research/edge-research-log.md` (2026-07-17
+  addendum + data-quality sub-entry). All still committed LOCALLY, awaiting push + deploy at US
+  market close.

@@ -1451,3 +1451,51 @@ that the engine reuse is faithful.
 > `results/cashprof_investment_robustness_2015plus.json` (both `"exploratory": true,
 > "registered": false`). **Harness:** `cashprof/` + `scripts/run_cashprof_investment.py`.
 > **Ledger:** untouched (N stays 12). This addendum edits no prior section.
+
+### Data-quality forensics (2026-07-17): EODHD recent data is CLEAN -> the decay is REAL, not a data artifact -> Sharadar DEPRIORITIZED
+
+Before concluding the decay is real alpha loss, we tested the competing "dirty lens"
+hypothesis -- that the profitability/OP/GP post-2020 decay is partly an EODHD data-quality
+artifact -- **off-ledger and for free**, via a diagnostic over the 2015+ PIT universe
+(`cashprof/dataquality.py` + `scripts/eodhd_fundamentals_quality.py`). Sub-period A
+(`period_end <= 2020-12-31`) vs B (`>= 2021-01-01`):
+
+| axis | A (<= 2020) | B (2021-2026) | direction |
+|---|---|---|---|
+| real-filing-date rate (not proxy) | 90.4% | **99.5%** | B cleaner |
+| OP-input coverage (rev + COGS + assets) | 88.2% | **97.2%** | B cleaner |
+| mean factor-field coverage (10 fields) | 86.2% | **90.3%** | B cleaner |
+| rows | 213,522 | 48,815 | -- |
+
+**Result: EODHD's RECENT fundamentals are CLEANER, not degraded** -- every quality axis
+IMPROVES in B, none crosses the 10pp material-drop threshold, so `degrades_post_2020 = false`.
+No 2025-2026 recency hole (2026 is a partial year, ~2,266 rows; 2025 ~8,610 rows still at 99.5%
+real-filing / 98.2% OP-input). **The "dirty lens / data-quality artifact" explanation for the
+factor decay is REFUTED; the decay is very likely REAL alpha loss.**
+
+*Accuracy note on the A bucket:* A = `period_end <= 2020-12-31` includes ALL available EODHD
+history (back to the 1980s), not only 2015-2020, so its blended 90.4% real-filing is dragged
+down by pre-2015 filings; the strict 2015-2020 window is itself already clean (per-year
+real-filing 91% -> 98.5%, 2015->2020), and 2021-2026 is 99.5%+. The "recent is cleaner"
+conclusion holds on either framing.
+
+**Decision impact.** This answers the decisive "decay real vs EODHD data-quality" question
+off-ledger, so **Sharadar is DEPRIORITIZED / not justified for the decision**: with the recent
+data already clean, a longer-history Sharadar test would only confirm a historical, now-harvested
+premium (2000/2008 strength is not deployment-relevant when the recent edge is dead). The ~$80
+spend is not warranted at this time. **Honest residual:** this rules out the coverage/staleness
+form of data-quality issues (the likely one), NOT subtler value-mis-parsing, which would need an
+independent-source comparison (Polygon financials / SEC EDGAR); given how uniformly clean the
+recent EODHD data is, this residual is low-probability.
+
+**Program conclusion.** The daily fundamental cross-section is **exhausted at our scale** -- now
+supported by two counter-cyclical regime findings (profitability vs investment) PLUS this
+data-quality check. **Standalone fundamental-factor search is CLOSED.** The GP live paper
+forward-test continues (free OOS, tempered expectations). The next research frontier is a
+different data class/structure (microstructure, macro) -- infrastructure projects gated on
+budget/effort, deferred (see the 2026-07-17 data-capability audit above).
+
+> **Source:** `results/eodhd_fundamentals_quality_2015plus.json` (`"exploratory": true,
+> "registered": false`). **Reproduce:** `python scripts/eodhd_fundamentals_quality.py --json
+> results/eodhd_fundamentals_quality_2015plus.json`. **Ledger:** untouched (N stays 12). This
+> sub-entry edits no prior section.

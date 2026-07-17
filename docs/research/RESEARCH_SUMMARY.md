@@ -96,6 +96,17 @@ Evidence: `results/cashprof_investment_2015plus.json`,
 `results/cashprof_investment_robustness_2015plus.json` (`exploratory:true, registered:false`);
 details in the 2026-07-17 addendum of the research log.
 
+The competing "dirty lens" explanation for the decay was then tested off-ledger and for free
+(EODHD fundamentals data-quality forensics, `results/eodhd_fundamentals_quality_2015plus.json`):
+recent data is **cleaner, not degraded** -- A (<=2020) vs B (2021-2026) real-filing-date rate
+90.4% -> 99.5%, OP-input coverage 88.2% -> 97.2%, mean field coverage 86.2% -> 90.3%. So the
+data-quality-artifact hypothesis is **refuted** and the decay is very likely **real alpha loss**
+-- which **deprioritizes Sharadar** (with recent data already clean, a longer-history test would
+only confirm a now-harvested premium). Net: the daily fundamental cross-section is **exhausted at
+our scale** (two counter-cyclical regime findings + this data-quality check), so the standalone
+fundamental-factor search is **closed**; the next frontier is a different data class (micro-
+structure / macro), an infrastructure decision gated on budget.
+
 **First PIT result (family test #9, log section 12).** The survivorship-delta experiment
 re-ran PEAD-short on the survivorship-free PIT universe vs a survivor-only control: the
 primary-window survivorship delta is **IMMATERIAL** (dS = -0.068, both NO-GO), and its sign

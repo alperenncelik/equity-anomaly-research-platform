@@ -1,0 +1,553 @@
+{
+ "exploratory": true,
+ "registered": false,
+ "study": "EODHD fundamentals data-quality forensics, 2015+ (2015-20 vs 2021-26)",
+ "subperiod_definitions": {
+  "A": "rows with period_end_date <= 2020-12-31",
+  "B": "rows with period_end_date >= 2021-01-01"
+ },
+ "universe_size": 3341,
+ "factor_relevant_fields": [
+  "total_revenue",
+  "cost_of_revenue",
+  "gross_profit",
+  "total_assets",
+  "shares_outstanding",
+  "sga",
+  "research_development",
+  "net_receivables",
+  "inventory",
+  "accounts_payable"
+ ],
+ "excluded_fields": [
+  "prepaid_expenses",
+  "deferred_revenue_current",
+  "deferred_revenue_long_term",
+  "accrued_expenses"
+ ],
+ "excluded_fields_note": "structurally absent or sparse in EODHD (prepaid_expenses / deferred_revenue_current / accrued_expenses always null; deferred_revenue_long_term partial) -- reported separately, NOT counted as quality loss / degradation.",
+ "per_year": {
+  "2015": {
+   "n_rows": 9788,
+   "n_names": 2501,
+   "names_frac_of_universe": 0.7485782699790482,
+   "field_coverage": {
+    "total_revenue": 0.9852881078872088,
+    "cost_of_revenue": 0.9823252962811606,
+    "gross_profit": 0.9523906824683286,
+    "total_assets": 0.9711892112791173,
+    "shares_outstanding": 0.886697997548018,
+    "sga": 0.9698610543522681,
+    "research_development": 0.8775030649775235,
+    "net_receivables": 0.8769922353902738,
+    "inventory": 0.9020228851655088,
+    "accounts_payable": 0.9621986105435226
+   },
+   "mean_field_coverage": 0.9366469145892931,
+   "real_filing_rate": 0.9096853289742541,
+   "op_input_complete_frac": 0.9526971802206784,
+   "value_sanity": {
+    "total_assets_nonpositive_frac": 0.0006311803071744162,
+    "total_revenue_negative_frac": 0.0025922853587722937,
+    "gross_profit_gt_revenue_frac": 0.01440193491644679
+   },
+   "excluded_field_coverage": {
+    "prepaid_expenses": 0.0,
+    "deferred_revenue_current": 0.0,
+    "deferred_revenue_long_term": 0.7779934613812832,
+    "accrued_expenses": 0.0
+   }
+  },
+  "2016": {
+   "n_rows": 9915,
+   "n_names": 2552,
+   "names_frac_of_universe": 0.7638431607303202,
+   "field_coverage": {
+    "total_revenue": 0.9896116994452849,
+    "cost_of_revenue": 0.9849722642460917,
+    "gross_profit": 0.9776096822995461,
+    "total_assets": 0.9716591023701462,
+    "shares_outstanding": 0.9064044377206253,
+    "sga": 0.9732728189611699,
+    "research_development": 0.8877458396369138,
+    "net_receivables": 0.9120524457892083,
+    "inventory": 0.9015632879475542,
+    "accounts_payable": 0.9622793746848209
+   },
+   "mean_field_coverage": 0.946717095310136,
+   "real_filing_rate": 0.9252647503782149,
+   "op_input_complete_frac": 0.9576399394856279,
+   "value_sanity": {
+    "total_assets_nonpositive_frac": 0.001141789495536641,
+    "total_revenue_negative_frac": 0.0026498165511618424,
+    "gross_profit_gt_revenue_frac": 0.014078543452948025
+   },
+   "excluded_field_coverage": {
+    "prepaid_expenses": 0.0,
+    "deferred_revenue_current": 0.0,
+    "deferred_revenue_long_term": 0.8023197175995965,
+    "accrued_expenses": 0.0
+   }
+  },
+  "2017": {
+   "n_rows": 9863,
+   "n_names": 2522,
+   "names_frac_of_universe": 0.754863813229572,
+   "field_coverage": {
+    "total_revenue": 0.9925986008313901,
+    "cost_of_revenue": 0.9881374835242827,
+    "gross_profit": 0.9901652641184224,
+    "total_assets": 0.9763763560782723,
+    "shares_outstanding": 0.9429179762749671,
+    "sga": 0.9755652438406165,
+    "research_development": 0.9058095914022103,
+    "net_receivables": 0.9310554597992498,
+    "inventory": 0.9160498834026158,
+    "accounts_payable": 0.9659332860184529
+   },
+   "mean_field_coverage": 0.958460914529048,
+   "real_filing_rate": 0.9588360539389638,
+   "op_input_complete_frac": 0.9653249518402109,
+   "value_sanity": {
+    "total_assets_nonpositive_frac": 0.0006230529595015577,
+    "total_revenue_negative_frac": 0.0011235955056179776,
+    "gross_profit_gt_revenue_frac": 0.011021307861866276
+   },
+   "excluded_field_coverage": {
+    "prepaid_expenses": 0.0,
+    "deferred_revenue_current": 0.0,
+    "deferred_revenue_long_term": 0.8238872553989658,
+    "accrued_expenses": 0.0
+   }
+  },
+  "2018": {
+   "n_rows": 9859,
+   "n_names": 2547,
+   "names_frac_of_universe": 0.7623466028135288,
+   "field_coverage": {
+    "total_revenue": 0.9864083578456233,
+    "cost_of_revenue": 0.9823511512323765,
+    "gross_profit": 0.9872197991682726,
+    "total_assets": 0.9755553301551881,
+    "shares_outstanding": 0.9709909727152856,
+    "sga": 0.9774825032964803,
+    "research_development": 0.910234303681915,
+    "net_receivables": 0.9298103255908308,
+    "inventory": 0.8897454102850187,
+    "accounts_payable": 0.9634851404807789
+   },
+   "mean_field_coverage": 0.957328329445177,
+   "real_filing_rate": 0.9825540115630389,
+   "op_input_complete_frac": 0.9624708388274673,
+   "value_sanity": {
+    "total_assets_nonpositive_frac": 0.0019754626741526303,
+    "total_revenue_negative_frac": 0.0015424164524421595,
+    "gross_profit_gt_revenue_frac": 0.003580832016850974
+   },
+   "excluded_field_coverage": {
+    "prepaid_expenses": 0.0,
+    "deferred_revenue_current": 0.0,
+    "deferred_revenue_long_term": 0.7798965412313622,
+    "accrued_expenses": 0.0
+   }
+  },
+  "2019": {
+   "n_rows": 10001,
+   "n_names": 2561,
+   "names_frac_of_universe": 0.7665369649805448,
+   "field_coverage": {
+    "total_revenue": 0.9856014398560144,
+    "cost_of_revenue": 0.9514048595140486,
+    "gross_profit": 0.9685031496850315,
+    "total_assets": 0.969003099690031,
+    "shares_outstanding": 0.9846015398460154,
+    "sga": 0.9675032496750325,
+    "research_development": 0.45045495450454953,
+    "net_receivables": 0.9217078292170783,
+    "inventory": 0.7666233376662334,
+    "accounts_payable": 0.9554044595540446
+   },
+   "mean_field_coverage": 0.8920807919208078,
+   "real_filing_rate": 0.9721027897210279,
+   "op_input_complete_frac": 0.9258074192580742,
+   "value_sanity": {
+    "total_assets_nonpositive_frac": 0.00020637705087194304,
+    "total_revenue_negative_frac": 0.0018261134219336513,
+    "gross_profit_gt_revenue_frac": 0.0033560566334556894
+   },
+   "excluded_field_coverage": {
+    "prepaid_expenses": 0.0,
+    "deferred_revenue_current": 0.0,
+    "deferred_revenue_long_term": 0.5375462453754625,
+    "accrued_expenses": 0.0
+   }
+  },
+  "2020": {
+   "n_rows": 10226,
+   "n_names": 2620,
+   "names_frac_of_universe": 0.784196348398683,
+   "field_coverage": {
+    "total_revenue": 0.9821044396636026,
+    "cost_of_revenue": 0.9347741052219832,
+    "gross_profit": 0.9563856835517309,
+    "total_assets": 0.9567768433405046,
+    "shares_outstanding": 0.9892431058087229,
+    "sga": 0.9508116565617054,
+    "research_development": 0.43506747506356347,
+    "net_receivables": 0.9093487189516918,
+    "inventory": 0.7461372970858595,
+    "accounts_payable": 0.9442597300997457
+   },
+   "mean_field_coverage": 0.880490905534911,
+   "real_filing_rate": 0.9846469782906317,
+   "op_input_complete_frac": 0.900254253862703,
+   "value_sanity": {
+    "total_assets_nonpositive_frac": 0.00010220768601798856,
+    "total_revenue_negative_frac": 0.005675594941750473,
+    "gross_profit_gt_revenue_frac": 0.002913025384935497
+   },
+   "excluded_field_coverage": {
+    "prepaid_expenses": 0.0,
+    "deferred_revenue_current": 0.0,
+    "deferred_revenue_long_term": 0.49540387248190887,
+    "accrued_expenses": 0.0
+   }
+  },
+  "2021": {
+   "n_rows": 9983,
+   "n_names": 2550,
+   "names_frac_of_universe": 0.7632445375636037,
+   "field_coverage": {
+    "total_revenue": 0.9900831413402785,
+    "cost_of_revenue": 0.9623359711509566,
+    "gross_profit": 0.9817690073124311,
+    "total_assets": 0.9916858659721527,
+    "shares_outstanding": 0.9982971050786337,
+    "sga": 0.9576279675448262,
+    "research_development": 0.44485625563457876,
+    "net_receivables": 0.950916558148853,
+    "inventory": 0.8063708304116999,
+    "accounts_payable": 0.980967644996494
+   },
+   "mean_field_coverage": 0.9064910347590904,
+   "real_filing_rate": 0.9966943804467595,
+   "op_input_complete_frac": 0.9520184313332666,
+   "value_sanity": {
+    "total_assets_nonpositive_frac": 0.0,
+    "total_revenue_negative_frac": 0.003035208417644678,
+    "gross_profit_gt_revenue_frac": 0.01634706067274442
+   },
+   "excluded_field_coverage": {
+    "prepaid_expenses": 0.0,
+    "deferred_revenue_current": 0.0,
+    "deferred_revenue_long_term": 0.5325052589401983,
+    "accrued_expenses": 0.0
+   }
+  },
+  "2022": {
+   "n_rows": 9650,
+   "n_names": 2475,
+   "names_frac_of_universe": 0.740796168811733,
+   "field_coverage": {
+    "total_revenue": 0.9946113989637305,
+    "cost_of_revenue": 0.9767875647668394,
+    "gross_profit": 0.9882901554404145,
+    "total_assets": 0.9906735751295337,
+    "shares_outstanding": 0.998860103626943,
+    "sga": 0.961761658031088,
+    "research_development": 0.4525388601036269,
+    "net_receivables": 0.9548186528497409,
+    "inventory": 0.8415544041450778,
+    "accounts_payable": 0.980621761658031
+   },
+   "mean_field_coverage": 0.9140518134715026,
+   "real_filing_rate": 0.9967875647668394,
+   "op_input_complete_frac": 0.9676683937823835,
+   "value_sanity": {
+    "total_assets_nonpositive_frac": 0.0,
+    "total_revenue_negative_frac": 0.004688476765992915,
+    "gross_profit_gt_revenue_frac": 0.004324791869391285
+   },
+   "excluded_field_coverage": {
+    "prepaid_expenses": 0.0,
+    "deferred_revenue_current": 0.0,
+    "deferred_revenue_long_term": 0.5033160621761658,
+    "accrued_expenses": 0.0
+   }
+  },
+  "2023": {
+   "n_rows": 9314,
+   "n_names": 2395,
+   "names_frac_of_universe": 0.7168512421430709,
+   "field_coverage": {
+    "total_revenue": 0.9954906592226755,
+    "cost_of_revenue": 0.9877603607472621,
+    "gross_profit": 0.9920549710113807,
+    "total_assets": 0.9909813184453511,
+    "shares_outstanding": 0.9992484432037793,
+    "sga": 0.9553360532531673,
+    "research_development": 0.45769808889843244,
+    "net_receivables": 0.9515782692720636,
+    "inventory": 0.8637534893708396,
+    "accounts_payable": 0.9638179085248014
+   },
+   "mean_field_coverage": 0.9157719561949753,
+   "real_filing_rate": 0.9931286235774104,
+   "op_input_complete_frac": 0.9790637749624221,
+   "value_sanity": {
+    "total_assets_nonpositive_frac": 0.0,
+    "total_revenue_negative_frac": 0.0036669542709232097,
+    "gross_profit_gt_revenue_frac": 0.0025598219254312745
+   },
+   "excluded_field_coverage": {
+    "prepaid_expenses": 0.0,
+    "deferred_revenue_current": 0.0,
+    "deferred_revenue_long_term": 0.25509984968864075,
+    "accrued_expenses": 0.0
+   }
+  },
+  "2024": {
+   "n_rows": 8992,
+   "n_names": 2299,
+   "names_frac_of_universe": 0.6881173301406764,
+   "field_coverage": {
+    "total_revenue": 0.9978870106761566,
+    "cost_of_revenue": 0.988211743772242,
+    "gross_profit": 0.9925489323843416,
+    "total_assets": 0.9902135231316725,
+    "shares_outstanding": 0.9986654804270463,
+    "sga": 0.9541814946619217,
+    "research_development": 0.4486209964412811,
+    "net_receivables": 0.946952846975089,
+    "inventory": 0.7079626334519573,
+    "accounts_payable": 0.9370551601423488
+   },
+   "mean_field_coverage": 0.8962299822064057,
+   "real_filing_rate": 0.9936610320284698,
+   "op_input_complete_frac": 0.9792037366548043,
+   "value_sanity": {
+    "total_assets_nonpositive_frac": 0.00011230907457322552,
+    "total_revenue_negative_frac": 0.0024517998439763738,
+    "gross_profit_gt_revenue_frac": 0.0026397337312062436
+   },
+   "excluded_field_coverage": {
+    "prepaid_expenses": 0.0,
+    "deferred_revenue_current": 0.0,
+    "deferred_revenue_long_term": 0.0,
+    "accrued_expenses": 0.0
+   }
+  },
+  "2025": {
+   "n_rows": 8610,
+   "n_names": 2208,
+   "names_frac_of_universe": 0.6608799760550733,
+   "field_coverage": {
+    "total_revenue": 0.9986062717770035,
+    "cost_of_revenue": 0.9829268292682927,
+    "gross_profit": 0.9896631823461092,
+    "total_assets": 0.9987224157955865,
+    "shares_outstanding": 0.9991869918699187,
+    "sga": 0.9566782810685249,
+    "research_development": 0.4262485481997677,
+    "net_receivables": 0.9550522648083624,
+    "inventory": 0.5926829268292683,
+    "accounts_payable": 0.9368176538908246
+   },
+   "mean_field_coverage": 0.8836585365853658,
+   "real_filing_rate": 0.9954703832752613,
+   "op_input_complete_frac": 0.9817653890824622,
+   "value_sanity": {
+    "total_assets_nonpositive_frac": 0.0,
+    "total_revenue_negative_frac": 0.0024424284717376133,
+    "gross_profit_gt_revenue_frac": 0.00395873320537428
+   },
+   "excluded_field_coverage": {
+    "prepaid_expenses": 0.0,
+    "deferred_revenue_current": 0.0,
+    "deferred_revenue_long_term": 0.0,
+    "accrued_expenses": 0.0
+   }
+  },
+  "2026": {
+   "n_rows": 2266,
+   "n_names": 2067,
+   "names_frac_of_universe": 0.6186770428015564,
+   "field_coverage": {
+    "total_revenue": 0.997793468667255,
+    "cost_of_revenue": 0.9854368932038835,
+    "gross_profit": 0.9911738746690203,
+    "total_assets": 0.9969108561341571,
+    "shares_outstanding": 0.998676081200353,
+    "sga": 0.9466019417475728,
+    "research_development": 0.4086496028243601,
+    "net_receivables": 0.9483671668137688,
+    "inventory": 0.6063548102383054,
+    "accounts_payable": 0.9329214474845543
+   },
+   "mean_field_coverage": 0.881288614298323,
+   "real_filing_rate": 0.9969108561341571,
+   "op_input_complete_frac": 0.9819064430714917,
+   "value_sanity": {
+    "total_assets_nonpositive_frac": 0.0,
+    "total_revenue_negative_frac": 0.0004422821760283061,
+    "gross_profit_gt_revenue_frac": 0.001817355747387551
+   },
+   "excluded_field_coverage": {
+    "prepaid_expenses": 0.0,
+    "deferred_revenue_current": 0.0,
+    "deferred_revenue_long_term": 0.0,
+    "accrued_expenses": 0.0
+   }
+  }
+ },
+ "subperiods": {
+  "A": {
+   "n_rows": 213522,
+   "n_names": 3025,
+   "names_frac_of_universe": 0.9054175396587848,
+   "field_coverage": {
+    "total_revenue": 0.9824420902764118,
+    "cost_of_revenue": 0.9090632347018106,
+    "gross_profit": 0.9372992010190987,
+    "total_assets": 0.9285694214179335,
+    "shares_outstanding": 0.9126647371231068,
+    "sga": 0.8472101235469881,
+    "research_development": 0.6644514382592894,
+    "net_receivables": 0.8072142449021646,
+    "inventory": 0.7566292934685888,
+    "accounts_payable": 0.8701398450745123
+   },
+   "mean_field_coverage": 0.8615683629789904,
+   "real_filing_rate": 0.9043986099792996,
+   "op_input_complete_frac": 0.8817077397176871,
+   "value_sanity": {
+    "total_assets_nonpositive_frac": 0.0004690573460432743,
+    "total_revenue_negative_frac": 0.002679086441057715,
+    "gross_profit_gt_revenue_frac": 0.016892303320613786
+   },
+   "excluded_field_coverage": {
+    "prepaid_expenses": 0.0,
+    "deferred_revenue_current": 0.0,
+    "deferred_revenue_long_term": 0.33459315667706374,
+    "accrued_expenses": 0.0
+   }
+  },
+  "B": {
+   "n_rows": 48815,
+   "n_names": 2649,
+   "names_frac_of_universe": 0.792876384316073,
+   "field_coverage": {
+    "total_revenue": 0.99530881901055,
+    "cost_of_revenue": 0.9795144934958517,
+    "gross_profit": 0.9888353989552392,
+    "total_assets": 0.9925637611389941,
+    "shares_outstanding": 0.9988323261292635,
+    "sga": 0.9566936392502304,
+    "research_development": 0.4445559766465226,
+    "net_receivables": 0.9516951756632183,
+    "inventory": 0.7591723855372324,
+    "accounts_payable": 0.959520639147803
+   },
+   "mean_field_coverage": 0.9026692614974905,
+   "real_filing_rate": 0.9952678479975418,
+   "op_input_complete_frac": 0.9719143705828127,
+   "value_sanity": {
+    "total_assets_nonpositive_frac": 2.063898291092215e-05,
+    "total_revenue_negative_frac": 0.0031490552834149755,
+    "gross_profit_gt_revenue_frac": 0.005932762030323006
+   },
+   "excluded_field_coverage": {
+    "prepaid_expenses": 0.0,
+    "deferred_revenue_current": 0.0,
+    "deferred_revenue_long_term": 0.25707262112055723,
+    "accrued_expenses": 0.0
+   }
+  }
+ },
+ "recency": {
+  "recent_years": [
+   2025,
+   2026
+  ],
+  "recent": {
+   "n_rows": 10876,
+   "n_names": 2208,
+   "names_frac_of_universe": 0.6608799760550733,
+   "field_coverage": {
+    "total_revenue": 0.9984369253401986,
+    "cost_of_revenue": 0.9834497977197499,
+    "gross_profit": 0.9899779330636264,
+    "total_assets": 0.998344979771975,
+    "shares_outstanding": 0.9990805443177638,
+    "sga": 0.9545788892975359,
+    "research_development": 0.422581831555719,
+    "net_receivables": 0.9536594336152997,
+    "inventory": 0.5955314453843324,
+    "accounts_payable": 0.9360058845163663
+   },
+   "mean_field_coverage": 0.8831647664582567,
+   "real_filing_rate": 0.9957705038617138,
+   "op_input_complete_frac": 0.981794777491725,
+   "value_sanity": {
+    "total_assets_nonpositive_frac": 0.0,
+    "total_revenue_negative_frac": 0.0020259692421033242,
+    "gross_profit_gt_revenue_frac": 0.0035114358925690424
+   },
+   "excluded_field_coverage": {
+    "prepaid_expenses": 0.0,
+    "deferred_revenue_current": 0.0,
+    "deferred_revenue_long_term": 0.0,
+    "accrued_expenses": 0.0
+   }
+  },
+  "baseline_years": [
+   2015,
+   2016,
+   2017,
+   2018,
+   2019
+  ],
+  "baseline": {
+   "n_rows": 49426,
+   "n_names": 2881,
+   "names_frac_of_universe": 0.8623166716551931,
+   "field_coverage": {
+    "total_revenue": 0.9879011046817464,
+    "cost_of_revenue": 0.9777647392060859,
+    "gross_profit": 0.9751952413709384,
+    "total_assets": 0.9727471371343018,
+    "shares_outstanding": 0.938493910087808,
+    "sga": 0.9727269048678833,
+    "research_development": 0.8053251325213451,
+    "net_receivables": 0.9143972807833933,
+    "inventory": 0.8748836644680937,
+    "accounts_payable": 0.9618419455347388
+   },
+   "mean_field_coverage": 0.9381277060656334,
+   "real_filing_rate": 0.9497835147493222,
+   "op_input_complete_frac": 0.9527171933800024,
+   "value_sanity": {
+    "total_assets_nonpositive_frac": 0.000915160465067909,
+    "total_revenue_negative_frac": 0.0019456049807487507,
+    "gross_profit_gt_revenue_frac": 0.009235668789808917
+   },
+   "excluded_field_coverage": {
+    "prepaid_expenses": 0.0,
+    "deferred_revenue_current": 0.0,
+    "deferred_revenue_long_term": 0.7437583458098976,
+    "accrued_expenses": 0.0
+   }
+  }
+ },
+ "degradation_assessment": {
+  "material_drop_threshold": 0.1,
+  "real_filing_rate_delta_A_minus_B": -0.0908692380182422,
+  "op_input_coverage_delta_A_minus_B": -0.09020663086512559,
+  "mean_field_coverage_delta_A_minus_B": -0.04110089851850007,
+  "degrades_post_2020": false,
+  "drivers": []
+ },
+ "reproduce": "python scripts/eodhd_fundamentals_quality.py --json results/eodhd_fundamentals_quality_2015plus.json",
+ "git_commit": "54e6f1c18cbb3a3157a61e33c50dece3bbe07fe0",
+ "conclusion": "EODHD fundamentals quality, sub-period A (2015-2020) vs B (2021-2026): real-filing-date rate 90.4% -> 99.5%; OP-input coverage 88.2% -> 97.2%; mean factor-field coverage 86.2% -> 90.3% (A rows 213522, B rows 48815). -> STAYS STABLE post-2020 (supports the profitability/OP/GP decay being real alpha loss, not a data artifact). Structurally-absent/sparse fields excluded from the call. Exploratory diagnostic only."
+}
