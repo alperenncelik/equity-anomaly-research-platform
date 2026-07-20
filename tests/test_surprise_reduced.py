@@ -208,6 +208,105 @@ def test_adv_cache_poison_guard():
     check("adv_cache_poison_guard", ok, f"adv_of={adv_of}")
 
 
+def test_pricecache_durable_no_poison_and_resume():
+    import os as _os
+    import tempfile as _tf
+
+    from backtest.cache import DiskCachedPriceProvider
+    from surprise.pricecache import QuotaExhausted, QuotaGuard, QuotaTrackingSession, RaiseOn402
+
+    session = QuotaTrackingSession()
+
+    class _Fake:
+        """Genuine data for names in `ok`; a simulated 402 (session flag + []) for the rest."""
+
+        price_asof_tag = "eodhd_test"
+
+        def __init__(self, session, ok):
+            self.session = session
+            self.ok = set(ok)
+            self.fetches = []
+
+        def get_closes_asof(self, t, d, lookback_days=60):
+            self.fetches.append(t)
+            if t not in self.ok:
+                self.session.quota_flag = True  # simulate EODHD 402 (returns [], no raise)
+                return []
+            return [100.0]
+
+    d = _tf.mkdtemp()
+    fake = _Fake(session, ok={"A", "B"})
+    md = QuotaGuard(DiskCachedPriceProvider(RaiseOn402(fake, session), cache_dir=d), max_consecutive=2)
+
+    ok = md.get_closes_asof("A", "2020-01-02", 5) == [100.0]  # genuine -> cached
+    ok &= md.get_closes_asof("B", "2020-01-02", 5) == [100.0]
+    # C -> 402: RaiseOn402 raises -> DiskCached stores NOTHING -> QuotaGuard consecutive=1 -> []
+    ok &= md.get_closes_asof("C", "2020-01-02", 5) == []
+    ok &= not _os.path.exists(_os.path.join(d, "C", "2020-01-02_5.json"))  # NO poison entry
+    # D -> 402: consecutive=2 >= max -> clean QuotaExhausted stop
+    raised = False
+    try:
+        md.get_closes_asof("D", "2020-01-02", 5)
+    except QuotaExhausted:
+        raised = True
+    ok &= raised
+    # genuine entries are DURABLE on disk (survive to the next day)
+    ok &= _os.path.exists(_os.path.join(d, "A", "2020-01-02_5.json"))
+    ok &= _os.path.exists(_os.path.join(d, "B", "2020-01-02_5.json"))
+
+    # SECOND run (quota reset -> all names ok), SAME cache dir: A served from cache (no refetch),
+    # C now genuinely fetched -> resume completes.
+    session2 = QuotaTrackingSession()
+    fake2 = _Fake(session2, ok={"A", "B", "C", "D"})
+    md2 = QuotaGuard(DiskCachedPriceProvider(RaiseOn402(fake2, session2), cache_dir=d), max_consecutive=2)
+    ok &= md2.get_closes_asof("A", "2020-01-02", 5) == [100.0] and "A" not in fake2.fetches
+    ok &= md2.get_closes_asof("C", "2020-01-02", 5) == [100.0] and "C" in fake2.fetches
+    check("pricecache_durable_no_poison_and_resume", ok, f"fetches2={fake2.fetches}")
+
+
+def test_build_adv_map_quota_propagates_and_resumes():
+    import json as _json
+    import os as _os
+    import tempfile as _tf
+
+    from scripts.run_surprise_reduced import _build_adv_map
+    from surprise.pricecache import QuotaExhausted
+
+    class _Md:
+        def __init__(self, exhaust_after):
+            self.calls = 0
+            self.n = exhaust_after
+
+        def get_bars_asof(self, t, d, lookback_days=60):
+            self.calls += 1
+            if self.calls > self.n:
+                raise QuotaExhausted("sustained quota")
+            return [{"close": 10.0, "volume": 1000.0} for _ in range(lookback_days)]
+
+    def _ev(tk):
+        return SimpleNamespace(ticker=tk, report_date=date(2020, 3, 2), before_market=True, surprise=0.0)
+
+    d = _tf.mkdtemp()
+    path = _os.path.join(d, "adv.json")
+    events = [_ev(f"E{i}") for i in range(5)]
+
+    # day 1: E0,E1 genuine then QuotaExhausted -> propagates, genuine persisted in finally
+    raised = False
+    try:
+        _build_adv_map(_Md(exhaust_after=2), events, 21, cache_path=path)
+    except QuotaExhausted:
+        raised = True
+    ok = raised
+    cache = _json.load(open(path))
+    ok &= len(cache) == 2 and "E0|2020-03-02" in cache and "E2|2020-03-02" not in cache
+
+    # day 2: quota reset -> resume from cache, fetch only the missing E2..E4 -> complete
+    md2 = _Md(exhaust_after=100)
+    adv2 = _build_adv_map(md2, events, 21, cache_path=path)
+    ok &= len(adv2) == 5 and md2.calls == 3  # E0,E1 from cache; only E2,E3,E4 fetched
+    check("build_adv_map_quota_propagates_and_resumes", ok, f"calls2={md2.calls}")
+
+
 if __name__ == "__main__":
     test_sugp_srwd_arithmetic_and_min_quarters()
     test_surge_and_composite_missing_component()
@@ -216,6 +315,8 @@ if __name__ == "__main__":
     test_daily_partition_ab_2022()
     test_run_study_gross_vs_net_and_json_safe()
     test_adv_cache_poison_guard()
+    test_pricecache_durable_no_poison_and_resume()
+    test_build_adv_map_quota_propagates_and_resumes()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)

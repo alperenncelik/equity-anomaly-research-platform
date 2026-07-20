@@ -13,7 +13,16 @@ the correlation vs a plain EPS-surprise book (distinct from EPS-PEAD?). If the r
 shows a cost-surviving edge -> buying consensus data for the full composite is justified; if it
 dies on costs like EPS-PEAD -> more data will not rescue it.
 
-NETWORK main (EODHD; warm caches). Reproduce:
+PRICE SOURCE + MULTI-DAY RESUME. Event-window prices come from EODHD (NOT Polygon): Polygon's
+plan returns HTTP 403 for historical timeframes ("Your plan doesn't include this data timeframe")
+so it cannot price a 2015+ backtest. EODHD's 100k/day quota cannot cover the whole event-driven
+run in one day, so prices are cached DURABLY on disk (surprise/pricecache -- one file per as-of
+key, no TTL; historical prices never change, so cached entries survive across days) and the run
+is RESUME-SAFE: a rerun serves cached prices and fetches only what is missing. A sustained EODHD
+quota (402) triggers a clean QuotaExhausted stop with a progress report -- rerun the SAME command
+after the quota resets (midnight GMT) until the study completes.
+
+NETWORK main (EODHD). Reproduce (rerun daily until it completes):
     python scripts/run_surprise_reduced.py --json results/surprise_reduced_h3_2015plus.json
 """
 
@@ -31,6 +40,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from peadmc.costs import ADVCostModel  # noqa: E402
 from peadmc.engine import PeadMcBacktester  # noqa: E402
 from surprise.build import build_signed_events, coverage_diagnostic  # noqa: E402
+from surprise.pricecache import QuotaExhausted  # noqa: E402
 from surprise.robustness import _corr as _corr  # noqa: E402
 from surprise.robustness import daily_returns_and_market, partition_daily  # noqa: E402
 
@@ -227,51 +237,76 @@ def _build_adv_map(md, events, adv_window: int, cache_path: str | None = None) -
 
     adv_of: dict = {}
     dirty = False
-    for e in events:
-        rd = e.report_date.isoformat()
-        key = (e.ticker, rd)
-        ckey = f"{e.ticker}|{rd}"
-        if ckey in cache:  # reuse a genuine cached ADV$
-            adv_of[key] = cache[ckey]
-            continue
-        try:
-            bars = md.get_bars_asof(e.ticker, e.report_date, adv_window + 3)
-        except Exception:  # 402/quota or connection error -> leave UNCACHED; retry next run
-            continue
-        dv = [
-            float(b["close"]) * float(b["volume"])
-            for b in (bars or [])[-adv_window:]
-            if b.get("close") and b.get("volume")
-        ]
-        if dv:  # genuine data -> use + cache
-            v = float(statistics.median(dv))
-            adv_of[key] = v
-            cache[ckey] = v
-            dirty = True
-        # empty bars (no genuine data) -> do NOT cache; leave uncached
-
-    if cache_path and dirty:
-        os.makedirs(os.path.dirname(cache_path) or ".", exist_ok=True)
-        tmp = cache_path + ".tmp"
-        with open(tmp, "w") as f:
-            json.dump(cache, f)
-        os.replace(tmp, cache_path)
+    try:
+        for e in events:
+            rd = e.report_date.isoformat()
+            key = (e.ticker, rd)
+            ckey = f"{e.ticker}|{rd}"
+            if ckey in cache:  # reuse a genuine cached ADV$
+                adv_of[key] = cache[ckey]
+                continue
+            try:
+                bars = md.get_bars_asof(e.ticker, e.report_date, adv_window + 3)
+            except QuotaExhausted:
+                raise  # sustained quota -> propagate to main() for a clean multi-day stop
+            except Exception:  # a single quota/conn error -> leave UNCACHED; retry next run
+                continue
+            dv = [
+                float(b["close"]) * float(b["volume"])
+                for b in (bars or [])[-adv_window:]
+                if b.get("close") and b.get("volume")
+            ]
+            if dv:  # genuine data -> use + cache
+                v = float(statistics.median(dv))
+                adv_of[key] = v
+                cache[ckey] = v
+                dirty = True
+            # empty bars (no genuine data) -> do NOT cache; leave uncached
+    finally:
+        # Persist genuine entries even on a QuotaExhausted stop, so the multi-day resume keeps
+        # the progress this run made.
+        if cache_path and dirty:
+            os.makedirs(os.path.dirname(cache_path) or ".", exist_ok=True)
+            tmp = cache_path + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(cache, f)
+            os.replace(tmp, cache_path)
     return adv_of
+
+
+def _print_resume_progress(exc, events, price_cache, adv_cache_path: str, md) -> None:
+    """Clean multi-day stop report: how much is cached vs still missing, and how to resume.
+    No traceback flood, no Ctrl+C -- durable caches are already persisted."""
+    adv_cached = 0
+    if os.path.exists(adv_cache_path):
+        try:
+            with open(adv_cache_path) as f:
+                adv_cached = len(json.load(f))
+        except (OSError, ValueError):
+            adv_cached = 0
+    price_files = price_cache.count_files() if hasattr(price_cache, "count_files") else "?"
+    print("\n" + "=" * 72)
+    print("EODHD QUOTA REACHED -- clean stop for a multi-day resume (nothing crashed).")
+    print(f"  {exc}")
+    print(f"  events: {len(events)} total; ADV$ cached: {adv_cached}/{len(events)}")
+    print(f"  durable price-cache files: {price_files}; quota errors this run: {getattr(md, 'quota_errors', '?')}")
+    print("  Historical as-of prices are cached durably (no TTL) and survive across days.")
+    print("  RERUN THE SAME COMMAND after the EODHD quota resets (midnight GMT) -- it resumes from")
+    print("  the cache and fetches only what is missing, until the study completes and writes the JSON.")
 
 
 def main() -> int:
     from dotenv import load_dotenv
 
     load_dotenv()
-    from backtest.cache import DEFAULT_CACHE_DIR, wrap_if_enabled
     from cashprof.params import UNIVERSE_SNAPSHOT_DIR, UNIVERSE_TIERS
     from config.settings import get_settings
     from connectors.eodhd_connector import EODHDClient
-    from connectors.market_data import get_market_data_service
     from fundpanel.panel import build_panel_from_membership
     from peadbt.events import build_events, fetch_earnings
     from peadmc.params import ADV_WINDOW_DAYS
     from pituniverse.membership import load_tiers
+    from surprise.pricecache import build_durable_price_provider
 
     ap = argparse.ArgumentParser(description="Exploratory reduced multi-metric earnings surprise (2015+)")
     ap.add_argument("--snapshot-dir", default=UNIVERSE_SNAPSHOT_DIR)
@@ -283,10 +318,10 @@ def main() -> int:
     settings = get_settings()
     membership = load_tiers(args.snapshot_dir, UNIVERSE_TIERS)  # survivorship-free
     names = sorted(membership.all_names())
-    client = EODHDClient()  # earnings + fundamentals (NOT prices -- avoids EODHD's tight quota)
-    # Event-window PRICES from the platform's POLYGON-default service (peadmc-driver parity), so
-    # per-day marks + ADV bars do NOT consume EODHD's daily quota (the HTTP 402 killer).
-    md = wrap_if_enabled(get_market_data_service(), cache_dir=DEFAULT_CACHE_DIR, enabled=True)
+    client = EODHDClient()  # earnings + fundamentals
+    # Event-window PRICES from EODHD (Polygon's plan 403s on 2015+ history), wrapped with a DURABLE
+    # poison-guarded cache + a QuotaGuard clean-stop layer for the multi-day resume.
+    md, price_cache = build_durable_price_provider("total_return")
 
     raw_rows, _stats = fetch_earnings(client, names, args.start, args.end)
     events = build_events(raw_rows, settings.pead_max_abs_surprise, args.start, args.end)
@@ -301,18 +336,22 @@ def main() -> int:
         for r in rows or []
     }
 
-    # ADV$ (trailing-21d median dollar volume, no look-ahead) with the cache-poison guard, + tier.
-    adv_of = _build_adv_map(md, events, ADV_WINDOW_DAYS, cache_path=ADV_CACHE_PATH)
-    tier_of = {
-        (e.ticker, e.report_date.isoformat()): 2  # conservative mid-tier; ADV impact is tier-independent
-        for e in events
-    }
+    try:
+        # ADV$ (trailing-21d median dollar volume) with the cache-poison guard, + tier.
+        adv_of = _build_adv_map(md, events, ADV_WINDOW_DAYS, cache_path=ADV_CACHE_PATH)
+        tier_of = {
+            (e.ticker, e.report_date.isoformat()): 2  # conservative mid-tier; ADV impact is tier-independent
+            for e in events
+        }
+        payload, conclusion = run_surprise_study(
+            events, fund_panel, md, adv_of, tier_of,
+            start=args.start, end=args.end, raw_rows_by_ticker=raw_rows, revenue_of=revenue_of,
+            git_commit=_git_commit(),
+        )
+    except QuotaExhausted as e:
+        _print_resume_progress(e, events, price_cache, ADV_CACHE_PATH, md)
+        return 0  # clean stop -- rerun tomorrow to resume
 
-    payload, conclusion = run_surprise_study(
-        events, fund_panel, md, adv_of, tier_of,
-        start=args.start, end=args.end, raw_rows_by_ticker=raw_rows, revenue_of=revenue_of,
-        git_commit=_git_commit(),
-    )
     os.makedirs(os.path.dirname(args.json) or ".", exist_ok=True)
     with open(args.json, "w") as f:
         json.dump(payload, f, indent=1)
