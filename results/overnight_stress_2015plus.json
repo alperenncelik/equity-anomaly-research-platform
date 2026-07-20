@@ -1,0 +1,284 @@
+{
+ "exploratory": true,
+ "registered": false,
+ "study": "overnight-signal stress test (cost breakeven / liquidity / capacity / characteristic-proxy) on daily OHLCV, 2015+",
+ "signal": "overnight tendency: trailing-21d mean overnight return, weekly rebalance, LONG high / SHORT low, top-25/leg, dollar+sector-neutral (definition + direction UNCHANGED)",
+ "window": {
+  "start": "2015-01-01",
+  "end": "2026-06-30"
+ },
+ "baseline": {
+  "net_sharpe": 0.5336615823753621,
+  "gross_sharpe": 0.9696288709437529,
+  "aligned_abs_beta": 0.05116245730720113,
+  "annualized_turnover": 42.92717653100114,
+  "max_drawdown": 0.2952450008876448,
+  "cost_bps_of_traded": 15.206874983822482,
+  "sub_period_A_net_sharpe": 0.5751571816189756,
+  "sub_period_B_net_sharpe": 0.49022135509413467,
+  "mean_eligible_universe": 2141.43288590604
+ },
+ "cost_sensitivity": {
+  "override": "FlatBpsCostModel -- charges EXACTLY cost_bps of traded notional per fill (baseline real model ~15 bps); grid isolates how much execution cost the edge absorbs.",
+  "grid": [
+   {
+    "net_sharpe": 0.5397355768164375,
+    "gross_sharpe": 0.9696288709437529,
+    "aligned_abs_beta": 0.05117618661784995,
+    "annualized_turnover": 42.92717653100114,
+    "max_drawdown": 0.2943745323787017,
+    "cost_bps_of_traded": 15.000000000000009,
+    "sub_period_A_net_sharpe": 0.5825611657938089,
+    "sub_period_B_net_sharpe": 0.4944475893614335,
+    "cost_bps": 15.0
+   },
+   {
+    "net_sharpe": 0.26365961033976565,
+    "gross_sharpe": 0.9696288709437529,
+    "aligned_abs_beta": 0.05057565144186423,
+    "annualized_turnover": 42.92717653100114,
+    "max_drawdown": 0.32943930458481874,
+    "cost_bps_of_traded": 24.999999999999986,
+    "sub_period_A_net_sharpe": 0.28445322925063665,
+    "sub_period_B_net_sharpe": 0.24176619356412873,
+    "cost_bps": 25.0
+   },
+   {
+    "net_sharpe": -0.14730294587600537,
+    "gross_sharpe": 0.9696288709437529,
+    "aligned_abs_beta": 0.04967484867788559,
+    "annualized_turnover": 42.92717653100114,
+    "max_drawdown": 0.524696563886222,
+    "cost_bps_of_traded": 39.99999999999997,
+    "sub_period_A_net_sharpe": -0.15870147948576335,
+    "sub_period_B_net_sharpe": -0.1354719806220918,
+    "cost_bps": 40.0
+   },
+   {
+    "net_sharpe": -0.6834254402046065,
+    "gross_sharpe": 0.9696288709437529,
+    "aligned_abs_beta": 0.048473778325914034,
+    "annualized_turnover": 42.92717653100114,
+    "max_drawdown": 1.3899752325196235,
+    "cost_bps_of_traded": 60.000000000000036,
+    "sub_period_A_net_sharpe": -0.7352497856232609,
+    "sub_period_B_net_sharpe": -0.6308108056764962,
+    "cost_bps": 60.0
+   },
+   {
+    "net_sharpe": -1.198728561120223,
+    "gross_sharpe": 0.9696288709437529,
+    "aligned_abs_beta": 0.047272707973942486,
+    "annualized_turnover": 42.92717653100114,
+    "max_drawdown": 2.3373448640018735,
+    "cost_bps_of_traded": 79.99999999999994,
+    "sub_period_A_net_sharpe": -1.2871602254781378,
+    "sub_period_B_net_sharpe": -1.1118994249045364,
+    "cost_bps": 80.0
+   }
+  ],
+  "breakeven_cost_bps": 34.623490255448026
+ },
+ "liquidity": {
+  "note": "min-ADV filter raised; real ADVCostModel. mean_eligible_universe = avg priceable+tradeable names per rebalance.",
+  "grid": [
+   {
+    "net_sharpe": 0.5336615823753621,
+    "gross_sharpe": 0.9696288709437529,
+    "aligned_abs_beta": 0.05116245730720113,
+    "annualized_turnover": 42.92717653100114,
+    "max_drawdown": 0.2952450008876448,
+    "cost_bps_of_traded": 15.206874983822482,
+    "sub_period_A_net_sharpe": 0.5751571816189756,
+    "sub_period_B_net_sharpe": 0.49022135509413467,
+    "min_adv_dollars": 100000.0,
+    "mean_eligible_universe": 2141.43288590604
+   },
+   {
+    "net_sharpe": 0.36080786451628283,
+    "gross_sharpe": 0.8149091886194281,
+    "aligned_abs_beta": 0.05267043833320918,
+    "annualized_turnover": 43.57162622012044,
+    "max_drawdown": 0.3174615874782657,
+    "cost_bps_of_traded": 15.124453428879308,
+    "sub_period_A_net_sharpe": 0.4285303835803827,
+    "sub_period_B_net_sharpe": 0.2695681313421939,
+    "min_adv_dollars": 1000000.0,
+    "mean_eligible_universe": 2068.808724832215
+   },
+   {
+    "net_sharpe": 0.07824288451315513,
+    "gross_sharpe": 0.5338995000027399,
+    "aligned_abs_beta": 0.06263408541702008,
+    "annualized_turnover": 43.88765003410014,
+    "max_drawdown": 0.3323404470605408,
+    "cost_bps_of_traded": 15.086494700976688,
+    "sub_period_A_net_sharpe": -0.14060348554544133,
+    "sub_period_B_net_sharpe": 0.365911572105477,
+    "min_adv_dollars": 5000000.0,
+    "mean_eligible_universe": 1870.5
+   },
+   {
+    "net_sharpe": -0.27779929914793144,
+    "gross_sharpe": 0.16371653640547076,
+    "aligned_abs_beta": 0.08762170609632272,
+    "annualized_turnover": 44.93974742084567,
+    "max_drawdown": 0.9417858588774046,
+    "cost_bps_of_traded": 15.051396718096916,
+    "sub_period_A_net_sharpe": -0.8477259612945268,
+    "sub_period_B_net_sharpe": 0.37615743301116683,
+    "min_adv_dollars": 25000000.0,
+    "mean_eligible_universe": 1156.263422818792
+   }
+  ]
+ },
+ "capacity": {
+  "note": "book notional scaled with the real ADV sqrt-impact active (no participation cap); target_notional_per_name = notional/(2*25).",
+  "grid": [
+   {
+    "net_sharpe": 0.5336615823753621,
+    "gross_sharpe": 0.9696288709437529,
+    "aligned_abs_beta": 0.05116245730720113,
+    "annualized_turnover": 42.92717653100114,
+    "max_drawdown": 0.2952450008876448,
+    "cost_bps_of_traded": 15.206874983822482,
+    "sub_period_A_net_sharpe": 0.5751571816189756,
+    "sub_period_B_net_sharpe": 0.49022135509413467,
+    "book_notional_usd": 100000.0,
+    "target_notional_per_name_usd": 2000.0
+   },
+   {
+    "net_sharpe": 0.5205279753754689,
+    "gross_sharpe": 0.9696288709437529,
+    "aligned_abs_beta": 0.05113277072549567,
+    "annualized_turnover": 42.92717653100114,
+    "max_drawdown": 0.2971304788955491,
+    "cost_bps_of_traded": 15.65419613978957,
+    "sub_period_A_net_sharpe": 0.5591485188849212,
+    "sub_period_B_net_sharpe": 0.4810825754381898,
+    "book_notional_usd": 1000000.0,
+    "target_notional_per_name_usd": 20000.0
+   },
+   {
+    "net_sharpe": 0.4789979831324219,
+    "gross_sharpe": 0.9696288709437524,
+    "aligned_abs_beta": 0.05103889351136142,
+    "annualized_turnover": 42.92717653100113,
+    "max_drawdown": 0.30312259808408726,
+    "cost_bps_of_traded": 17.06874983822496,
+    "sub_period_A_net_sharpe": 0.5085343152826963,
+    "sub_period_B_net_sharpe": 0.4521793214053637,
+    "book_notional_usd": 10000000.0,
+    "target_notional_per_name_usd": 200000.0
+   },
+   {
+    "net_sharpe": 0.4039449293747847,
+    "gross_sharpe": 0.9696288709437526,
+    "aligned_abs_beta": 0.050869189898899644,
+    "annualized_turnover": 42.92717653100114,
+    "max_drawdown": 0.3140706120231296,
+    "cost_bps_of_traded": 19.625865266712697,
+    "sub_period_A_net_sharpe": 0.41709468526729576,
+    "sub_period_B_net_sharpe": 0.3999194135931666,
+    "book_notional_usd": 50000000.0,
+    "target_notional_per_name_usd": 1000000.0
+   }
+  ]
+ },
+ "characteristic_proxy": {
+  "legs": {
+   "long": {
+    "median_dollar_volume": 13545977.434999999,
+    "median_price": 16.64,
+    "median_realized_vol": 0.06409250360857163,
+    "median_market_cap": null,
+    "n_leg_observations": 14400
+   },
+   "short": {
+    "median_dollar_volume": 19156736.0,
+    "median_price": 17.96,
+    "median_realized_vol": 0.05215339431806702,
+    "median_market_cap": null,
+    "n_leg_observations": 14400
+   }
+  },
+  "market_cap": "unavailable (shares outstanding are not in the OHLCV panel)",
+  "spread_return_correlations": {
+   "overnight_vs_low_volatility": -0.04277575620191821,
+   "overnight_vs_small_minus_large": 0.06804383796860494,
+   "note": "Pearson on identical overlapping daily net long-short return rows; low |corr| supports distinctness."
+  }
+ },
+ "cost_assumptions": {
+  "baseline_model": "peadmc.costs.ADVCostModel (half-spread + sqrt-impact, ADV$ = trailing-21d median dollar volume)",
+  "borrow_bps": 50.0,
+  "tier": 2,
+  "min_adv_dollars_baseline": 100000.0,
+  "names_per_leg": 25
+ },
+ "coverage_preflight": {
+  "2015": {
+   "n_bars": 598968,
+   "open_coverage": 1.0,
+   "volume_coverage": 1.0
+  },
+  "2016": {
+   "n_bars": 608436,
+   "open_coverage": 1.0,
+   "volume_coverage": 1.0
+  },
+  "2017": {
+   "n_bars": 604097,
+   "open_coverage": 1.0,
+   "volume_coverage": 1.0
+  },
+  "2018": {
+   "n_bars": 603667,
+   "open_coverage": 1.0,
+   "volume_coverage": 1.0
+  },
+  "2019": {
+   "n_bars": 603118,
+   "open_coverage": 1.0,
+   "volume_coverage": 1.0
+  },
+  "2020": {
+   "n_bars": 613237,
+   "open_coverage": 1.0,
+   "volume_coverage": 1.0
+  },
+  "2021": {
+   "n_bars": 630309,
+   "open_coverage": 1.0,
+   "volume_coverage": 1.0
+  },
+  "2022": {
+   "n_bars": 602918,
+   "open_coverage": 1.0,
+   "volume_coverage": 1.0
+  },
+  "2023": {
+   "n_bars": 577158,
+   "open_coverage": 1.0,
+   "volume_coverage": 1.0
+  },
+  "2024": {
+   "n_bars": 564493,
+   "open_coverage": 1.0,
+   "volume_coverage": 1.0
+  },
+  "2025": {
+   "n_bars": 542861,
+   "open_coverage": 1.0,
+   "volume_coverage": 1.0
+  },
+  "2026": {
+   "n_bars": 258388,
+   "open_coverage": 1.0,
+   "volume_coverage": 1.0
+  }
+ },
+ "reproduce": "python scripts/run_overnight_stress.py --json results/overnight_stress_2015plus.json",
+ "git_commit": "709a89e7f524871c8bffd5feb32976c730b69b80",
+ "conclusion": "Overnight-signal stress test (exploratory, off-ledger). Baseline net Sharpe 0.534 (A 0.575 / B 0.490, |beta| 0.051). (i) breakeven execution cost ~35 bps of traded notional (net Sharpe crosses zero there). (ii) at $1M+ min-ADV the edge survives (net Sharpe 0.361 at $1M, -0.278 at $25M); at $1M+ notional the edge survives (net Sharpe 0.521 at $1M, 0.404 at $50M with ADV impact). (iii) overnight looks DISTINCT from simple size/vol tilts (spread-return corr -0.04 vs low-vol, 0.07 vs small-minus-large). Descriptive stress summary only; not a registration, GO/NO-GO, or deployment verdict."
+}

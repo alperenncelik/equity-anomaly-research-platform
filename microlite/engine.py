@@ -103,6 +103,8 @@ class MicroLiteResult:
     market_return: list = field(default_factory=list)
     exposures: list = field(default_factory=list)  # per-rebalance {date, long_usd, short_usd, gross_usd, net_usd, ...}
     rebalance_cost_bps: list = field(default_factory=list)  # fill cost in bps of traded notional, per rebalance
+    eligible_universe: list = field(default_factory=list)  # count of priceable+tradeable names per rebalance
+    holdings: list = field(default_factory=list)  # opt-in (record_holdings) {date, longs:[...], shorts:[...]} per rebalance
     total_fill_cost: float = 0.0
     total_borrow: float = 0.0
     total_traded: float = 0.0
@@ -129,6 +131,7 @@ class MicroLiteBacktester:
         initial_capital: float = 100_000.0,
         min_adv_dollars: float = MIN_ADV_DOLLARS,
         max_names_per_leg: int | None = MAX_NAMES_PER_LEG,
+        record_holdings: bool = False,
         warmup: int | None = None,
     ) -> None:
         if panel.market_ticker not in panel.tickers:
@@ -149,6 +152,7 @@ class MicroLiteBacktester:
         self.capital = float(initial_capital)
         self.min_adv_dollars = float(min_adv_dollars)
         self.max_names_per_leg = int(max_names_per_leg) if max_names_per_leg else None
+        self.record_holdings = bool(record_holdings)
         self.warmup = int(warmup) if warmup is not None else (max(OVERNIGHT_LOOKBACK, AMIHUD_LOOKBACK, adv_window) + 5)
         self._mkt_col = panel.tickers.index(panel.market_ticker)
         self._col = {tk: j for j, tk in enumerate(panel.tickers)}
@@ -231,7 +235,8 @@ class MicroLiteBacktester:
 
             cost = traded = 0.0
             if (t - start_idx) % self.rebalance_days == 0:
-                tgt_w, _ = self._weights_at(t)  # priceable-only -> legs stay balanced
+                tgt_w, n_elig = self._weights_at(t)  # priceable-only -> legs stay balanced
+                res.eligible_universe.append(int(n_elig))
                 new_shares: dict[str, float] = {}
                 for tk, w in tgt_w.items():
                     px = p[t, self._col[tk]]
@@ -266,6 +271,12 @@ class MicroLiteBacktester:
                     "n_long": sum(1 for v in shares.values() if v > 0.0),
                     "n_short": sum(1 for v in shares.values() if v < 0.0),
                 })
+                if self.record_holdings:
+                    res.holdings.append({
+                        "date": dates[t],
+                        "longs": [tk for tk, sh in shares.items() if sh > 0.0],
+                        "shorts": [tk for tk, sh in shares.items() if sh < 0.0],
+                    })
 
             short_notional = 0.0
             for tk, sh in shares.items():
@@ -345,4 +356,5 @@ class MicroLiteBacktester:
             "mean_net_dollar_exposure_frac": _f(np.mean(net_fracs)) if net_fracs else None,
             "max_net_dollar_exposure_frac": _f(np.max(net_fracs)) if net_fracs else None,
             "mean_gross_usd": _f(np.mean([e["gross_usd"] for e in res.exposures])) if res.exposures else None,
+            "mean_eligible_universe": _f(np.mean(res.eligible_universe)) if res.eligible_universe else None,
         }
