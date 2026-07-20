@@ -94,7 +94,13 @@ decision (a 2026-07-17 audit found only daily equity+fundamentals immediately te
 intraday microstructure and PIT-vintage macro are infrastructure projects, not quick tests).
 Evidence: `results/cashprof_investment_2015plus.json`,
 `results/cashprof_investment_robustness_2015plus.json` (`exploratory:true, registered:false`);
-details in the 2026-07-17 addendum of the research log.
+details in the 2026-07-17 addendum of the research log. **Correction (2026-07-18):** Polygon's
+current plan does NOT include historical timeframes (the 2015+ aggs endpoint returns HTTP 403
+"plan doesn't include this data timeframe"), so historical backtests must be priced with EODHD
+(Polygon serves the live bot's recent data only) -- and the intraday-microstructure pivot is
+therefore infra AND recurring-data-cost gated (a Polygon plan upgrade), not engineering-only.
+EODHD's ~100k-calls/day limit also cannot cover a full event-driven run in one day, hence the
+durable-cache multi-day-resume design.
 
 The competing "dirty lens" explanation for the decay was then tested off-ledger and for free
 (EODHD fundamentals data-quality forensics, `results/eodhd_fundamentals_quality_2015plus.json`):

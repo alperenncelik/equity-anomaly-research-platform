@@ -1442,6 +1442,22 @@ profitability nor investment/value is a persistent all-weather STANDALONE edge i
 - So future "different data class" pivots (microstructure, macro) are **infra projects gated on
   effort/budget, not immediate options.**
 
+> **Correction (2026-07-18), discovered while wiring the surprise runner.** The audit above
+> implicitly assumed Polygon could price history and that a microstructure pivot was
+> engineering-only. Both are wrong:
+> - **Polygon's current plan does NOT include historical timeframes:**
+>   `/v2/aggs/ticker/{T}/range/1/day/2015-...` returns **HTTP 403 NOT_AUTHORIZED** -- "Your plan
+>   doesn't include this data timeframe." So **Polygon cannot price historical backtests;
+>   historical pricing REQUIRES EODHD** -- which is why every prior backtest used EODHD and the
+>   live bot uses Polygon only for RECENT data.
+> - **The intraday-microstructure pivot is infra AND DATA-COST gated, not engineering-only.**
+>   Minute/tick history would require a **Polygon PLAN UPGRADE** (a real recurring data cost) ON
+>   TOP of the minute-panel + execution-simulation build. FINDING D's microstructure item is
+>   re-filed accordingly: infra + recurring data cost, not "just engineering."
+> - **EODHD constraint surfaced alongside:** EODHD's ~100k-calls/day limit cannot cover the full
+>   event-driven surprise run in one day -- hence the durable-cache, multi-day-resume design
+>   (commit `6c53f51`). Exploratory / off-ledger; ledger unchanged (N stays 12).
+
 **Faithful-reuse checks.** The OP/GP/CbOP recap inside the (winsorized) investment run
 reproduces the phase-2 numbers **exactly** (0.52 / 0.19 / -0.09), empirically confirming that
 the 1/99 winsorization is **order-preserving** (immaterial to the rank-based quintile book) and
