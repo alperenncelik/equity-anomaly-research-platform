@@ -238,3 +238,27 @@ is clean (progress report, no crash).
 - **Rotate the Telegram bot token.**
 - **Rotate the EODHD key ONLY AFTER the SUGP run completes** -- rotating mid-run invalidates the
   in-flight fetches and breaks the cached multi-day resume.
+
+---
+
+**Continuation (2026-07-18): realized execution cost measured -> overnight lead closed,
+execution-reduction started (EXPLORATORY / OFF-LEDGER; ledger stays N=12).** We measured our OWN
+realized execution cost from 137 real fills of the live GP paper book (2026-07-09..07-14,
+read-only). Only 105/137 filled at the 09:30 ET open, so the full-sample "vs open" (152 bps) is
+intraday drift; on the at-open subset, one-way execution slippage is **median 56 bps / notional-
+weighted 52 bps (LOWER BOUND), round-trip ~104 bps**. Our backtests assume 15.2 bps one-way ->
+**reality ~3.4x more expensive**, and the overnight microstructure-lite signal's ~35 bps breakeven
+is exceeded. Caveats: paper fills are SIMULATED (spread only, a lower bound) and this is OUR
+execution style (pre-market DAY market orders at the open); honest claim = "does not survive OUR
+CURRENT execution", not "effect not real". **Consequences:** (1) the overnight / microstructure-
+lite lead is **CLOSED** -- the months-long intraday build is not justified; (2) high-turnover
+backtests were flattered by the optimistic cost, retroactively **strengthening** the PEAD and
+short-term-reversal NO-GOs; (3) a new **execution-cost-reduction effort is STARTED (not
+concluded)** -- ~52 -> ~25 bps would lift every strategy and is directly measurable on the live GP
+book (levers: trade away from the open, marketable limit orders, spread-aware name filtering). A
+bug was found+fixed en route (runner used `EODHDClient`, which has no `get_bars_asof`, and a bare
+`except` swallowed the error -> null refs for all 137; commit `acfbe20`). Evidence:
+`results/live_fill_slippage.json` (`exploratory:true, registered:false`; its `git_commit` records
+the pre-fix hash, regenerated via `--replay-fills`). Reproduce: `python scripts/run_fill_slippage.py
+--json results/live_fill_slippage.json`. Recorded in the edge-research-log (2026-07-18 addendum) +
+RESEARCH_SUMMARY.

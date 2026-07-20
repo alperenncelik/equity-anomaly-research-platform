@@ -113,6 +113,27 @@ our scale** (two counter-cyclical regime findings + this data-quality check), so
 fundamental-factor search is **closed**; the next frontier is a different data class (micro-
 structure / macro), an infrastructure decision gated on budget.
 
+**Exploratory update (2026-07-18, OFF-LEDGER -- ledger and verdict table unchanged, N stays 12).**
+We measured our OWN realized execution cost from **137 real fills** of the live GP paper book
+(2026-07-09..07-14, read-only). Methodological catch: only **105 of 137** fills executed at the
+09:30 ET open (where "vs open" is a valid execution proxy); the other 32 filled later, so the
+full-sample "vs open" (152 bps) is intraday DRIFT and the verdict uses the at-open subset only.
+**At-open one-way execution slippage: median 56 bps, notional-weighted 52 bps (LOWER BOUND);
+round-trip ~104 bps.** Our backtests assume 15.2 bps one-way, so **reality is ~3.4x more
+expensive**; the overnight microstructure-lite signal's ~35 bps one-way breakeven is exceeded
+(~1.5x). Caveats: Alpaca PAPER fills are SIMULATED (fill at the quote -> spread but not
+impact/queue, hence a lower bound), and this reflects OUR execution (pre-market DAY market orders
+at the open, the most expensive moment) -- so the honest claim is "does not survive OUR CURRENT
+execution", not "the effect is not real". Consequences: (1) the **overnight / microstructure-lite
+lead is CLOSED** -- a months-long intraday build is not justified (cost of learning: days, not
+months); (2) every high-turnover backtest was flattered by the optimistic assumption, which
+retroactively **strengthens** the PEAD and short-term-reversal cost-wall NO-GOs (they died even at
+optimistic costs); (3) a new **execution-cost-reduction effort is STARTED (not concluded)** --
+cutting realized cost ~52 -> ~25 bps would lift every strategy and is directly measurable on the
+live GP book (levers: trade away from the open, marketable limit orders, spread-aware name
+filtering). Evidence: `results/live_fill_slippage.json` (`exploratory:true, registered:false`);
+details in the 2026-07-18 addendum of the research log.
+
 **First PIT result (family test #9, log section 12).** The survivorship-delta experiment
 re-ran PEAD-short on the survivorship-free PIT universe vs a survivor-only control: the
 primary-window survivorship delta is **IMMATERIAL** (dS = -0.068, both NO-GO), and its sign

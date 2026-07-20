@@ -1515,3 +1515,76 @@ budget/effort, deferred (see the 2026-07-17 data-capability audit above).
 > "registered": false`). **Reproduce:** `python scripts/eodhd_fundamentals_quality.py --json
 > results/eodhd_fundamentals_quality_2015plus.json`. **Ledger:** untouched (N stays 12). This
 > sub-entry edits no prior section.
+
+## Exploratory addendum 2026-07-18: realized execution cost ~52 bps one-way (measured on our OWN live GP fills) -> overnight microstructure-lite lead CLOSED; execution-cost-reduction effort STARTED (OFF-LEDGER)
+
+> **NOT a registered trial.** EXPLORATORY, off-ledger, read-only measurement on live paper-broker
+> data. No frozen `params.py`, no `results/test_ledger.json` change, trial count unchanged
+> (**12 completed family tests; N = 12**). This sub-entry edits no prior section.
+
+**Motivation.** The microstructure-lite / OVERNIGHT probe (daily-OHLCV overnight-tendency book,
+top-25/leg, weekly, dollar+sector-neutral) was the one signal in this program that both survived
+its modelled costs and held across sub-periods -- a genuine lead for a months-long intraday
+build. Before spending that, we asked the cheap question first: **what does execution actually
+cost US?** -- measured against our OWN realized fills rather than a modelled assumption.
+
+**Measurement.** Read-only, from **137 real fills** of the live GP paper book (2026-07-09..07-14).
+For each fill we computed signed slippage (POSITIVE = cost) vs (a) that trading day's OPEN and
+(b) the prior CLOSE, from EODHD raw daily bars.
+
+**Methodological catch (decisive).** Only **105 of 137** fills executed within the first minutes
+of the 09:30 ET open -- the window where "slippage vs the open" is a valid *execution*-cost
+proxy. The other **32** filled later intraday or on later days (fill-date split 07-09: 104,
+07-10: 8, 07-13: 13, 07-14: 12). So the full-sample "vs open" number (**152 bps** notional-
+weighted) is mostly **intraday DRIFT, not execution cost** (a single MARA fill an hour after the
+open shows ~+980 bps -- the stock ran up, it was not slippage). The verdict is therefore computed
+on the **at-open subset ONLY**; the full-sample figure is reported alongside but is not used.
+
+**AT-OPEN EXECUTION SLIPPAGE (one-way, LOWER BOUND), n = 105:** median **56 bps**, notional-
+weighted **52 bps**; implied **round-trip ~104 bps** (2x one-way).
+
+**Comparison.**
+- Our backtests charge **15.2 bps** one-way (`peadmc.costs` ADV model at our ~$2k/name size) ->
+  reality is **~3.4x more expensive** (verdict: the model is **OPTIMISTIC**).
+- The overnight signal's one-way breakeven was **~35 bps** (stress test) -> measured **52 bps** is
+  **~1.5x the breakeven**, i.e. the signal does not clear our real execution cost.
+
+**MANDATORY CAVEATS.**
+1. Alpaca PAPER fills are **SIMULATED** -- they fill at the prevailing quote, capturing the
+   spread but NOT genuine market impact or queue/latency, so **52 bps is a LOWER BOUND** on real
+   cost.
+2. It reflects **OUR execution style** -- pre-market DAY market orders filling at the 09:30 open,
+   the most expensive moment of the day. The honest claim is **"the overnight effect does not
+   survive OUR CURRENT execution"**, NOT "the effect is not real".
+
+**Bug found and fixed while producing this (referenced, not a result).** The runner constructed
+`EODHDClient` (live fundamentals -- has **no** `get_bars_asof`) instead of `EODHDPriceProvider`,
+and a bare `except Exception` silently swallowed the resulting `AttributeError`, so all 137
+references came back null with no error surfaced. Fixed (commit `acfbe20`): references are driven
+by the FILL DATE and **every miss now carries an explicit reason** (transport error / http code /
+symbol-not-found / empty / no-bar-for-date); bars are cached durably with a guard (errors never
+cached).
+
+**Consequences (recorded).**
+1. **The OVERNIGHT / microstructure-lite lead is CLOSED.** It does not clear our real execution
+   cost, so a months-long intraday build (Polygon plan upgrade + minute-panel + execution sim) is
+   **NOT justified on this evidence**. Cost of learning this: **days, not months** -- the cheap
+   live-fill measurement pre-empted the expensive build.
+2. **Program-wide.** Every HIGH-TURNOVER backtest we have produced was flattered by the optimistic
+   15.2 bps assumption. This retroactively **STRENGTHENS** the earlier PEAD (sec. 4-5, 14) and
+   short-term-reversal cost-wall NO-GOs -- they died even at optimistic costs, so a ~3.4x realized
+   cost only widens the margin.
+3. **NEW DIRECTION (STARTED, not concluded): an execution-cost-reduction effort.** Cutting
+   realized cost from ~52 bps toward ~25 bps would be worth more than most edges we have tested,
+   because it lifts **every** strategy and is **directly measurable** on the live GP book.
+   Candidate levers (to pursue and measure with the existing fill-cost harness, not yet tested):
+   trading away from the 09:30 open (mid-day or the closing auction), marketable LIMIT orders
+   instead of pure market orders, and spread-aware name filtering.
+
+> **Source:** `results/live_fill_slippage.json` (`"exploratory": true, "registered": false`).
+> **Reproduce (offline replay of the captured fills):** `python scripts/run_fill_slippage.py
+> --replay-fills results/live_fill_slippage.json --json results/live_fill_slippage.json`;
+> **live:** `python scripts/run_fill_slippage.py --json results/live_fill_slippage.json`.
+> **Provenance caveat:** the JSON was regenerated via `--replay-fills` over the real captured
+> fills and its `git_commit` field records the PRE-fix hash (`2436aa4`); a live re-run refreshes
+> it. **Ledger:** untouched (N stays 12). This sub-entry edits no prior section.
