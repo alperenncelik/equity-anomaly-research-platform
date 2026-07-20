@@ -171,6 +171,70 @@ def test_coverage_preflight():
     check("coverage_preflight", ok, f"2016={cov['2016']}")
 
 
+def test_bug1_costs_reduce_net_below_gross():
+    # A PROFITABLE book that TRADES (turnover > 0) must have net Sharpe < gross Sharpe -- costs
+    # can never raise a Sharpe. (Real-path regression: gross/net share a common return base.)
+    dates = _weekdays("2018-01-01", "2020-06-30")
+    N = 20
+    names = [f"P{i:02d}" for i in range(N)]
+    tickers = [*names, "SPY"]
+    bt = {}
+    for j, tk in enumerate(tickers):
+        drift = 0.0005 if j < N // 2 else -0.0005  # first half up, second half down
+        rows = []
+        for i, d in enumerate(dates):
+            close = 100.0 * (1.0 + drift) ** i
+            rows.append(_bar(d, close, close, 5_000.0 * close))  # LOW dollar volume -> real ADV cost
+        bt[tk] = rows
+    panel = build_ohlcv_panel(bt, tickers, "SPY")
+
+    def scorer(_p, t):  # LONG the up-drifters (first half) -> profitable gross
+        return {tk: (1.0 if i < N // 2 else -1.0) for i, tk in enumerate(names)}
+
+    res = MicroLiteBacktester(panel, {tk: "Tech" for tk in names}, scorer, adv_cost=ADVCostModel(), rebalance_days=5, warmup=5, per_name_cap=0.5).run("2018-01-01")
+    s = res.summary
+    ok = s["gross_sharpe"] > 0 and len(res.turnover) > 0  # profitable AND trades
+    ok &= s["net_sharpe"] < s["gross_sharpe"]  # THE guard: costs must reduce net below gross
+    ok &= s["total_fill_cost_usd"] > 0 and s["cost_bps_of_traded"] is not None
+    ok &= s["gross_minus_net_daily_return_mean"] >= 0  # daily cost drag is non-negative
+    check("bug1_costs_reduce_net_below_gross", ok, f"gross={s['gross_sharpe']:.2f} net={s['net_sharpe']:.2f} cost_bps={s['cost_bps_of_traded']:.1f}")
+
+
+def test_bug2_dollar_neutral_and_beta_zero_with_missing_prices():
+    # Fully market-correlated panel (every name beta = 1.0): a DOLLAR-neutral book cancels the
+    # market -> |beta| ~ 0. Inject unpriceable names into a leg -> pre-fix the leg shrank and the
+    # book leaked beta; post-fix the priceable-only book stays net$ ~ 0 at EVERY rebalance.
+    dates = _weekdays("2018-01-01", "2020-06-30")
+    T = len(dates)
+    N = 20
+    names = [f"M{i:02d}" for i in range(N)]
+    tickers = [*names, "SPY"]
+    mkt = [0.012 * (((i % 5) - 2) / 2.0) for i in range(T)]  # deterministic market factor
+    bt = {}
+    for j, tk in enumerate(tickers):
+        rows, close = [], 100.0
+        for i, d in enumerate(dates):
+            idio = 0.0 if tk == "SPY" else 0.006 * (((i + j) % 3) - 1)
+            r = mkt[i] + idio  # beta = 1.0 for ALL names
+            close = close * (1.0 + r) if i else close
+            rows.append(_bar(d, close, close, close * 1e6))
+        bt[tk] = rows
+    for tk in names[:6]:  # 6 names entirely unpriceable
+        for b in bt[tk]:
+            b["open"] = b["close"] = b["adj_close"] = None
+    panel = build_ohlcv_panel(bt, tickers, "SPY")
+
+    def scorer(_p, t):  # beta-neutral signal (uniform beta anyway); index-parity scores
+        return {tk: float((i % 7) - 3) for i, tk in enumerate(names)}
+
+    res = MicroLiteBacktester(panel, {tk: "Tech" for tk in names}, scorer, adv_cost=ADVCostModel(), rebalance_days=5, warmup=5, per_name_cap=0.5).run("2018-01-01")
+    ok = len(res.exposures) > 0
+    for e in res.exposures:  # net dollar exposure ~ 0 at EVERY rebalance despite the missing prices
+        ok &= e["gross_usd"] > 0 and abs(e["net_usd"]) / e["gross_usd"] < 1e-9
+    ok &= res.summary["aligned_abs_beta"] is not None and res.summary["aligned_abs_beta"] < 0.10
+    check("bug2_dollar_neutral_and_beta_zero_with_missing_prices", ok, f"|beta|={res.summary['aligned_abs_beta']:.3f} max_net_frac={res.summary['max_net_dollar_exposure_frac']}")
+
+
 def test_barscache_guard_purge_resume():
     import os as _os
     import tempfile as _tf
@@ -239,6 +303,8 @@ if __name__ == "__main__":
     test_engine_adv_cost_and_beta()
     test_run_study_json_safe_and_ab()
     test_coverage_preflight()
+    test_bug1_costs_reduce_net_below_gross()
+    test_bug2_dollar_neutral_and_beta_zero_with_missing_prices()
     test_barscache_guard_purge_resume()
 
     passed = sum(1 for _, ok in results if ok)

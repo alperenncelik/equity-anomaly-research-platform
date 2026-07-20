@@ -56,6 +56,7 @@ def _n(x, p: int = 2) -> str:
 def _strategy_block(res) -> dict:
     block = dict(res.summary)
     block["sub_period"] = partition_daily(res.dates, res.daily_net_return, res.market_return)
+    block["exposures_per_rebalance"] = res.exposures  # long$/short$/gross$/net$ + counts per rebalance
     return block
 
 

@@ -93,6 +93,10 @@ class MicroLiteResult:
     daily_net_return: list = field(default_factory=list)
     daily_gross_return: list = field(default_factory=list)
     market_return: list = field(default_factory=list)
+    exposures: list = field(default_factory=list)  # per-rebalance {date, long_usd, short_usd, gross_usd, net_usd, ...}
+    total_fill_cost: float = 0.0
+    total_borrow: float = 0.0
+    total_traded: float = 0.0
     summary: dict = field(default_factory=dict)
 
 
@@ -143,7 +147,16 @@ class MicroLiteBacktester:
         return float(np.median(win)) if win.size else None
 
     def _weights_at(self, t: int) -> tuple[dict, int]:
-        scores = {tk: v for tk, v in self.score_fn(self.panel, t).items() if np.isfinite(v)}
+        # Restrict to names that are PRICEABLE at t (finite, positive adj_close): otherwise a
+        # targeted name with a NaN/absent price would be silently dropped when converting weights
+        # to shares, unbalancing the legs (illiquid names have the most missing bars) and leaking
+        # market beta. Building the book over priceable names only keeps each leg dollar-neutral.
+        px_row = self.panel.adj_close[t]
+        scores = {
+            tk: v
+            for tk, v in self.score_fn(self.panel, t).items()
+            if np.isfinite(v) and np.isfinite(px_row[self._col[tk]]) and px_row[self._col[tk]] > 0.0
+        }
         n_eligible = len(scores)
         if not scores:
             return {}, 0
@@ -182,13 +195,13 @@ class MicroLiteBacktester:
 
             cost = traded = 0.0
             if (t - start_idx) % self.rebalance_days == 0:
-                tgt_w, _ = self._weights_at(t)
+                tgt_w, _ = self._weights_at(t)  # priceable-only -> legs stay balanced
                 new_shares: dict[str, float] = {}
                 for tk, w in tgt_w.items():
                     px = p[t, self._col[tk]]
                     if np.isfinite(px) and px > 0.0:
                         new_shares[tk] = w * self.capital / float(px)
-                for tk, sh in shares.items():  # carry a NaN-priced name (cannot trade it)
+                for tk, sh in shares.items():  # carry a NaN-priced held name (cannot trade it)
                     if tk not in new_shares and not np.isfinite(p[t, self._col[tk]]):
                         new_shares[tk] = sh
                 for tk in set(shares) | set(new_shares):
@@ -204,6 +217,17 @@ class MicroLiteBacktester:
                 shares = {tk: sh for tk, sh in new_shares.items() if sh != 0.0}
                 n_rebalances += 1
                 res.turnover.append(float(traded / self.capital))
+                res.total_fill_cost += cost
+                res.total_traded += traded
+                long_usd = sum(sh * float(p[t, self._col[tk]]) for tk, sh in shares.items() if sh > 0.0 and np.isfinite(p[t, self._col[tk]]))
+                short_usd = sum(-sh * float(p[t, self._col[tk]]) for tk, sh in shares.items() if sh < 0.0 and np.isfinite(p[t, self._col[tk]]))
+                res.exposures.append({
+                    "date": dates[t],
+                    "long_usd": float(long_usd), "short_usd": float(short_usd),
+                    "gross_usd": float(long_usd + short_usd), "net_usd": float(long_usd - short_usd),
+                    "n_long": sum(1 for v in shares.values() if v > 0.0),
+                    "n_short": sum(1 for v in shares.values() if v < 0.0),
+                })
 
             short_notional = 0.0
             for tk, sh in shares.items():
@@ -212,8 +236,14 @@ class MicroLiteBacktester:
                     if np.isfinite(px):
                         short_notional += abs(sh) * float(px)
             borrow = short_notional * borrow_daily
+            res.total_borrow += borrow
 
-            prev_g, prev_n = eq_g, eq_n
+            # BUG-1 FIX: gross and net daily returns share a COMMON base (the prior gross equity),
+            # so NET = GROSS - (cost + borrow)/base is ALWAYS <= gross. Dividing gross by prev_g and
+            # net by a SEPARATE, cost-shrunk prev_n let the smaller net base inflate net returns and
+            # (at high turnover) push net Sharpe ABOVE gross -- impossible for a real cost.
+            prev_g = eq_g
+            base = prev_g if prev_g > 0.0 else self.capital
             eq_g += pnl
             eq_n += pnl - cost - borrow
             ma, mb = p[t - 1, self._mkt_col], p[t, self._mkt_col]
@@ -221,8 +251,8 @@ class MicroLiteBacktester:
             res.dates.append(dates[t])
             res.equity_gross.append(float(eq_g))
             res.equity_net.append(float(eq_n))
-            res.daily_net_return.append(float(eq_n / prev_n - 1.0) if prev_n > 0.0 else 0.0)
-            res.daily_gross_return.append(float(eq_g / prev_g - 1.0) if prev_g > 0.0 else 0.0)
+            res.daily_gross_return.append(float(pnl / base))
+            res.daily_net_return.append(float((pnl - cost - borrow) / base))
             res.market_return.append(mkt_r)
 
         res.summary = self._summarize(res, n_rebalances)
@@ -236,6 +266,10 @@ class MicroLiteBacktester:
         beta = _aligned_beta(net_r, res.market_return)
         avg_turn = _f(np.mean(res.turnover)) if res.turnover else None
         rebs_per_year = float(M.TRADING_DAYS) / float(self.rebalance_days)
+        gm_net = [g - n for g, n in zip(res.daily_gross_return, net_r)]  # cost drag per day (>= 0)
+        net_fracs = [abs(e["net_usd"]) / e["gross_usd"] for e in res.exposures if e["gross_usd"] > 0.0]
+        tr_net = M.total_return(res.equity_net)
+        tr_gross = M.total_return(res.equity_gross)
         return {
             "n_days": len(res.dates),
             "n_rebalances": int(n_rebalances),
@@ -246,10 +280,21 @@ class MicroLiteBacktester:
             "profit_factor": _daily_pf(daily_pnl),
             "aligned_beta": beta,
             "aligned_abs_beta": abs(beta) if beta is not None else None,
-            "total_return_net": M.total_return(res.equity_net),
-            "total_return_gross": M.total_return(res.equity_gross),
+            "total_return_net": tr_net,
+            "total_return_gross": tr_gross,
             "avg_turnover_per_rebalance": avg_turn,
             "annualized_turnover": _f(avg_turn * rebs_per_year) if avg_turn is not None else None,
             "n_observations": len(net_r),
             "rebalance_days": self.rebalance_days,
+            # ── real-path cost diagnostics (BUG-1) ──
+            "total_fill_cost_usd": _f(res.total_fill_cost),
+            "total_borrow_usd": _f(res.total_borrow),
+            "total_traded_usd": _f(res.total_traded),
+            "cost_bps_of_traded": _f(res.total_fill_cost / res.total_traded * 1e4) if res.total_traded else None,
+            "gross_minus_net_daily_return_mean": _f(np.mean(gm_net)) if gm_net else None,
+            "gross_minus_net_total_return": _f((tr_gross or 0.0) - (tr_net or 0.0)),
+            # ── real-path exposure diagnostics (BUG-2): net$ ~ 0 at each rebalance if neutral ──
+            "mean_net_dollar_exposure_frac": _f(np.mean(net_fracs)) if net_fracs else None,
+            "max_net_dollar_exposure_frac": _f(np.max(net_fracs)) if net_fracs else None,
+            "mean_gross_usd": _f(np.mean([e["gross_usd"] for e in res.exposures])) if res.exposures else None,
         }
