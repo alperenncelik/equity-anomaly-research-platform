@@ -40,25 +40,37 @@ class _PriceFetchError(Exception):
 
 
 class QuotaTrackingSession(requests.Session):
-    """A requests.Session that flags when a response is a quota (402) / rate-limit (429), or a
-    connection error occurs -- the side channel that lets the wrapper tell a genuine empty apart
-    from a quota-induced one (EODHD's provider swallows the HTTP error and returns [])."""
+    """A requests.Session that flags, per fetch, whether a call hit a quota/error condition --
+    the side channel that lets a wrapper tell a genuine empty apart from a swallowed HTTP error
+    (both the EODHD price and fundamentals providers catch the error and return []). Two flags:
+      * `quota_flag`  -- a quota (402) / rate-limit (429) response (used by the price path);
+      * `error_flag`  -- ANY connection/timeout error or non-2xx response (used by the
+        fundamentals path, where an outage read/connect timeout must not be cached as empty)."""
 
     def __init__(self) -> None:
         super().__init__()
         self.quota_flag = False
+        self.error_flag = False
 
     def reset_quota_flag(self) -> None:
         self.quota_flag = False
+
+    def reset_flags(self) -> None:
+        self.quota_flag = False
+        self.error_flag = False
 
     def get(self, url, **kwargs):  # type: ignore[override]
         try:
             resp = super().get(url, **kwargs)
         except requests.exceptions.RequestException:
             self.quota_flag = True
+            self.error_flag = True  # connection / read / connect timeout
             raise
-        if getattr(resp, "status_code", None) in (402, 429):
+        sc = getattr(resp, "status_code", None)
+        if sc in (402, 429):
             self.quota_flag = True
+        if sc is None or not (200 <= int(sc) < 300):
+            self.error_flag = True  # any non-2xx (incl. 402/429/5xx)
         return resp
 
 

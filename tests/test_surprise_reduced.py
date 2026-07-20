@@ -307,6 +307,103 @@ def test_build_adv_map_quota_propagates_and_resumes():
     check("build_adv_map_quota_propagates_and_resumes", ok, f"calls2={md2.calls}")
 
 
+def test_fundcache_outage_guard_and_purge():
+    import json as _json
+    import os as _os
+    import tempfile as _tf
+
+    from surprise.fundcache import (
+        GuardedFundamentalsCache,
+        _cache_path,
+        purge_empty_entries,
+    )
+    from surprise.pricecache import QuotaTrackingSession
+
+    session = QuotaTrackingSession()
+
+    class _FakeFundClient:
+        """get_fundamentals_history returns [] for outage names (session error flag), genuine
+        [] for a valid 200-empty, else genuine rows -- mirroring EODHD's swallow-to-[]."""
+
+        def __init__(self, session, fail, empty):
+            self.session = session
+            self.fail = set(fail)
+            self.empty = set(empty)
+            self.calls = []
+
+        def get_fundamentals_history(self, ticker):
+            self.calls.append(ticker)
+            if ticker in self.fail:
+                self.session.error_flag = True  # simulate a read/connect timeout / non-200
+                return []
+            if ticker in self.empty:
+                return []  # genuine 200-empty (no flag)
+            return [{"period_end_date": "2020-03-31", "gross_profit": 100.0, "total_assets": 1000.0}]
+
+    d = _tf.mkdtemp()
+    fake = _FakeFundClient(session, fail={"BP"}, empty={"EMP"})
+    cache = GuardedFundamentalsCache(
+        fake, session, cache_dir=d, max_consecutive=3, retries=2, backoff_base=0.0, sleep_fn=lambda s: None
+    )
+
+    ok = bool(cache.fetch("AAA")) and _os.path.exists(_cache_path(d, "AAA"))  # genuine -> cached
+    # a genuine 200-empty IS cached, EXPLICITLY as {"rows": []} (distinct from bare-empty poison)
+    ok &= cache.fetch("EMP") == [] and _json.load(open(_cache_path(d, "EMP"))) == {"rows": []}
+    # OUTAGE name: retried (retries=2) then [] UNCACHED (no poison) -> retries next run
+    ok &= cache.fetch("BP") == [] and not _os.path.exists(_cache_path(d, "BP"))
+    ok &= fake.calls.count("BP") == 2
+    before = len(fake.calls)
+    cache.fetch("AAA")  # cache hit -> no client call
+    ok &= len(fake.calls) == before
+
+    # PURGE: legacy bare-empty / null / zero-length are removed; genuine {"rows":[]} + legacy
+    # non-empty are KEPT.
+    with open(_os.path.join(d, "LEG_EMPTY.json"), "w") as f:
+        f.write("[]")
+    with open(_os.path.join(d, "LEG_NULL.json"), "w") as f:
+        f.write("null")
+    with open(_os.path.join(d, "ZERO.json"), "w") as f:
+        f.write("")
+    with open(_os.path.join(d, "LEG_DATA.json"), "w") as f:
+        f.write('[{"gross_profit": 1.0}]')
+    purged = purge_empty_entries(d)
+    ok &= purged == 3
+    ok &= not _os.path.exists(_os.path.join(d, "LEG_EMPTY.json"))
+    ok &= _os.path.exists(_os.path.join(d, "LEG_DATA.json"))  # legacy non-empty kept
+    ok &= _os.path.exists(_cache_path(d, "EMP"))  # genuine {"rows": []} NOT purged
+    ok &= _os.path.exists(_cache_path(d, "AAA"))  # genuine data NOT purged
+    check("fundcache_outage_guard_and_purge", ok, f"purged={purged} bp_calls={fake.calls.count('BP')}")
+
+
+def test_fundcache_sustained_failure_clean_exit():
+    import tempfile as _tf
+
+    from surprise.fundcache import GuardedFundamentalsCache, build_fundamentals_panel
+    from surprise.pricecache import QuotaExhausted, QuotaTrackingSession
+
+    session = QuotaTrackingSession()
+
+    class _AllFail:
+        def __init__(self, session):
+            self.session = session
+
+        def get_fundamentals_history(self, ticker):
+            self.session.error_flag = True  # sustained outage: every name times out
+            return []
+
+    d = _tf.mkdtemp()
+    cache = GuardedFundamentalsCache(
+        _AllFail(session), session, cache_dir=d, max_consecutive=3, retries=1, backoff_base=0.0, sleep_fn=lambda s: None
+    )
+    raised = False
+    try:
+        build_fundamentals_panel([f"N{i}" for i in range(10)], cache, lag_days=90)
+    except QuotaExhausted:
+        raised = True
+    ok = raised and cache.count_files() == 0  # clean exit, nothing cached (no poison)
+    check("fundcache_sustained_failure_clean_exit", ok, f"consecutive={cache.consecutive_failures}")
+
+
 if __name__ == "__main__":
     test_sugp_srwd_arithmetic_and_min_quarters()
     test_surge_and_composite_missing_component()
@@ -317,6 +414,8 @@ if __name__ == "__main__":
     test_adv_cache_poison_guard()
     test_pricecache_durable_no_poison_and_resume()
     test_build_adv_map_quota_propagates_and_resumes()
+    test_fundcache_outage_guard_and_purge()
+    test_fundcache_sustained_failure_clean_exit()
 
     passed = sum(1 for _, ok in results if ok)
     print("\n" + "=" * 48)

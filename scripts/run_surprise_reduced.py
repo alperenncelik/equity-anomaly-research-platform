@@ -274,7 +274,7 @@ def _build_adv_map(md, events, adv_window: int, cache_path: str | None = None) -
     return adv_of
 
 
-def _print_resume_progress(exc, events, price_cache, adv_cache_path: str, md) -> None:
+def _print_resume_progress(exc, events, price_cache, adv_cache_path: str, md, fund_cache=None) -> None:
     """Clean multi-day stop report: how much is cached vs still missing, and how to resume.
     No traceback flood, no Ctrl+C -- durable caches are already persisted."""
     adv_cached = 0
@@ -285,12 +285,16 @@ def _print_resume_progress(exc, events, price_cache, adv_cache_path: str, md) ->
         except (OSError, ValueError):
             adv_cached = 0
     price_files = price_cache.count_files() if hasattr(price_cache, "count_files") else "?"
+    fund_files = fund_cache.count_files() if (fund_cache is not None and hasattr(fund_cache, "count_files")) else "?"
+    n_fund_names = len({e.ticker for e in events})
     print("\n" + "=" * 72)
-    print("EODHD QUOTA REACHED -- clean stop for a multi-day resume (nothing crashed).")
+    print("EODHD QUOTA / OUTAGE REACHED -- clean stop for a multi-day resume (nothing crashed).")
     print(f"  {exc}")
     print(f"  events: {len(events)} total; ADV$ cached: {adv_cached}/{len(events)}")
+    print(f"  fundamentals cached: {fund_files}/{n_fund_names} event names")
     print(f"  durable price-cache files: {price_files}; quota errors this run: {getattr(md, 'quota_errors', '?')}")
-    print("  Historical as-of prices are cached durably (no TTL) and survive across days.")
+    print("  Historical as-of prices/fundamentals are cached durably (no TTL) and survive across days;")
+    print("  outage-failed names were left UNCACHED (not poisoned) and will retry.")
     print("  RERUN THE SAME COMMAND after the EODHD quota resets (midnight GMT) -- it resumes from")
     print("  the cache and fetches only what is missing, until the study completes and writes the JSON.")
 
@@ -302,10 +306,15 @@ def main() -> int:
     from cashprof.params import UNIVERSE_SNAPSHOT_DIR, UNIVERSE_TIERS
     from config.settings import get_settings
     from connectors.eodhd_connector import EODHDClient
-    from fundpanel.panel import build_panel_from_membership
     from peadbt.events import build_events, fetch_earnings
     from peadmc.params import ADV_WINDOW_DAYS
     from pituniverse.membership import load_tiers
+    from surprise.fundcache import (
+        SURPRISE_FUND_CACHE_DIR,
+        build_fundamentals_panel,
+        build_guarded_fundamentals,
+        purge_empty_entries,
+    )
     from surprise.pricecache import build_durable_price_provider
 
     ap = argparse.ArgumentParser(description="Exploratory reduced multi-metric earnings surprise (2015+)")
@@ -318,18 +327,22 @@ def main() -> int:
     settings = get_settings()
     membership = load_tiers(args.snapshot_dir, UNIVERSE_TIERS)  # survivorship-free
     names = sorted(membership.all_names())
-    client = EODHDClient()  # earnings + fundamentals
+    client = EODHDClient()  # earnings (fundamentals use a dedicated guarded client)
     # Event-window PRICES from EODHD (Polygon's plan 403s on 2015+ history), wrapped with a DURABLE
     # poison-guarded cache + a QuotaGuard clean-stop layer for the multi-day resume.
     md, price_cache = build_durable_price_provider("total_return")
+
+    # FUNDAMENTALS: purge any outage-poisoned empty cache entries so they refetch, then load via
+    # the durable OUTAGE-GUARDED cache (a read/connect timeout is never cached as empty).
+    purged = purge_empty_entries(SURPRISE_FUND_CACHE_DIR)
+    if purged:
+        print(f"[fundamentals] purged {purged} empty/poisoned cache entries -- they will refetch")
+    fund_cache = build_guarded_fundamentals(SURPRISE_FUND_CACHE_DIR)
 
     raw_rows, _stats = fetch_earnings(client, names, args.start, args.end)
     events = build_events(raw_rows, settings.pead_max_abs_surprise, args.start, args.end)
     # PIT-gate events to the snapshot effective for the event date (peadmc driver pattern)
     events = [e for e in events if membership.is_member(e.ticker, e.report_date.isoformat())]
-    fund_panel = build_panel_from_membership(
-        client.get_fundamentals_history, membership, lag_days=settings.fundamentals_reporting_lag_days
-    )
     revenue_of = {
         (str(r.get("ticker") or tk), str(r.get("report_date"))): (r.get("revenue_actual"), r.get("revenue_estimate"))
         for tk, rows in raw_rows.items()
@@ -337,6 +350,11 @@ def main() -> int:
     }
 
     try:
+        # Fundamentals for the EVENT tickers only (fewer calls; result identical), via the guard.
+        fund_names = sorted({e.ticker for e in events})
+        fund_panel = build_fundamentals_panel(
+            fund_names, fund_cache, settings.fundamentals_reporting_lag_days
+        )
         # ADV$ (trailing-21d median dollar volume) with the cache-poison guard, + tier.
         adv_of = _build_adv_map(md, events, ADV_WINDOW_DAYS, cache_path=ADV_CACHE_PATH)
         tier_of = {
@@ -349,7 +367,7 @@ def main() -> int:
             git_commit=_git_commit(),
         )
     except QuotaExhausted as e:
-        _print_resume_progress(e, events, price_cache, ADV_CACHE_PATH, md)
+        _print_resume_progress(e, events, price_cache, ADV_CACHE_PATH, md, fund_cache)
         return 0  # clean stop -- rerun tomorrow to resume
 
     os.makedirs(os.path.dirname(args.json) or ".", exist_ok=True)
