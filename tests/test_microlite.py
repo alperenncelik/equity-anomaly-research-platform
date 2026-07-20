@@ -1,0 +1,247 @@
+"""test_microlite.py -- EXPLORATORY microstructure-lite probe (network-free).
+
+Synthetic daily-OHLCV panel. Covers the overnight/intraday + reversal + Amihud signal math
+(incl. zero/missing-volume rejection), the three PRE-DECLARED directions (high-overnight -> LONG,
+5-day winner -> SHORT, illiquid -> LONG), z-score + dollar/sector neutrality, aligned beta on
+identical rows, the ADV cost model reducing net below gross, the daily-row A/B partition, the
+bars-cache guard/purge/resume, and JSON-safety.
+"""
+
+import json
+import sys
+from datetime import date, timedelta
+
+from cashprof.portfolio import cross_sectional_zscore, target_weights
+from microlite.engine import MicroLiteBacktester, amihud_scorer, overnight_scorer, reversal_scorer
+from microlite.panel import build_ohlcv_panel, coverage_preflight
+from microlite.signals import (
+    amihud_score,
+    intraday_return,
+    overnight_return,
+    overnight_score,
+    reversal_score,
+)
+from peadmc.costs import ADVCostModel
+
+sys.path.insert(0, ".")
+from scripts.run_microlite import run_microlite_study  # noqa: E402
+
+results: list[tuple[str, bool]] = []
+
+
+def check(name: str, ok: bool, detail: str = "") -> None:
+    results.append((name, ok))
+    print(f"[{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+    assert ok, f"{name}: {detail}"
+
+
+def _weekdays(a: str, b: str) -> list:
+    d, end, out = date.fromisoformat(a), date.fromisoformat(b), []
+    while d <= end:
+        if d.weekday() < 5:
+            out.append(d.isoformat())
+        d += timedelta(days=1)
+    return out
+
+
+def _bar(d, open_, close, vol):
+    return {"date": d, "open": open_, "close": close, "adj_close": close, "volume": vol}
+
+
+def _generic_bars(tickers, dates):
+    """Cross-sectionally varied bars (overnight, level and volume vary by column) so quintile
+    books form for every signal."""
+    bt = {}
+    for j, tk in enumerate(tickers):
+        rows, prev = [], None
+        for i, d in enumerate(dates):
+            close = 100.0 + 0.05 * i + j
+            open_ = prev * (1.0 + 0.0005 * (j - 5)) if prev is not None else close
+            rows.append(_bar(d, open_, close, 1_000_000.0 * (j + 1)))
+            prev = close
+        bt[tk] = rows
+    return bt
+
+
+TECH = [f"T{i:02d}" for i in range(10)]
+
+
+# ── signal math ───────────────────────────────────────────────────────────────
+
+
+def test_signal_math():
+    ok = abs(overnight_return(102.0, 100.0) - 0.02) < 1e-12  # open/prev_close - 1
+    ok &= abs(intraday_return(101.0, 100.0) - 0.01) < 1e-12  # close/open - 1
+    ok &= overnight_return(102.0, 0.0) is None  # non-positive prev close -> None
+    ok &= abs(overnight_score([0.01, 0.02, 0.03], min_obs=3) - 0.02) < 1e-12
+    ok &= overnight_score([0.01, 0.02], min_obs=3) is None  # too few obs
+    # reversal: a WINNER (110 vs 100) -> negative score (short); a LOSER -> positive (long)
+    ok &= reversal_score(110.0, 100.0) < 0 and reversal_score(90.0, 100.0) > 0
+    # amihud: zero/missing volume rows REJECTED; None if too few valid rows
+    ok &= abs(amihud_score([0.02, 0.04], [100.0, 100.0], min_obs=2) - ((0.02 / 100 + 0.04 / 100) / 2)) < 1e-15
+    ok &= amihud_score([0.02, 0.04], [0.0, None], min_obs=1) is None  # both volumes rejected
+    check("signal_math", ok, "")
+
+
+# ── pre-declared directions ─────────────────────────────────────────────────────
+
+
+def test_pre_declared_directions():
+    dates = _weekdays("2020-01-01", "2020-03-31")  # ~60 weekdays, > warmup
+    sectors = {tk: "Tech" for tk in TECH}
+
+    # OVERNIGHT: T09 high overnight (+), T00 low (-) each day -> T09 LONG, T00 SHORT
+    ov = {}
+    for j, tk in enumerate(TECH):
+        rows, prev = [], None
+        for _i, d in enumerate(dates):
+            close = 100.0
+            open_ = prev * (1.0 + 0.004 * (j - 5)) if prev is not None else close  # overnight ~ 0.4%*(j-5)
+            rows.append(_bar(d, open_, close, 1e6))
+            prev = close
+        ov[tk] = rows
+    ov["SPY"] = ov["T00"]  # market column (unused for direction)
+    p_ov = build_ohlcv_panel(ov, [*TECH, "SPY"], "SPY")
+    t = len(p_ov.dates) - 1
+    w = target_weights(cross_sectional_zscore(overnight_scorer()(p_ov, t)), sectors, per_name_cap=0.5)
+    ok = w.get("T09", 0) > 0 and w.get("T00", 0) < 0  # LONG high-overnight, SHORT low
+
+    # REVERSAL: T09 a 5-day WINNER (rising) -> SHORT; T00 a LOSER (falling) -> LONG (prices stay > 0)
+    rv = {}
+    for j, tk in enumerate(TECH):
+        rows = []
+        for i, d in enumerate(dates):
+            close = 100.0 + (j - 5) * 0.05 * i  # gentle; T00 stays ~85, never negative
+            rows.append(_bar(d, close, close, 1e6))
+        rv[tk] = rows
+    rv["SPY"] = rv["T00"]
+    p_rv = build_ohlcv_panel(rv, [*TECH, "SPY"], "SPY")
+    w2 = target_weights(cross_sectional_zscore(reversal_scorer()(p_rv, len(p_rv.dates) - 1)), sectors, per_name_cap=0.5)
+    ok &= w2.get("T09", 0) < 0 and w2.get("T00", 0) > 0  # SHORT winners, LONG losers
+
+    # AMIHUD: T00 tiny volume (illiquid) -> LONG; T09 huge volume (liquid) -> SHORT
+    am = {}
+    for j, tk in enumerate(TECH):
+        rows = []
+        for i, d in enumerate(dates):
+            close = 100.0 + (0.5 if i % 2 else -0.5)  # nonzero daily returns
+            rows.append(_bar(d, close, close, 1_000.0 * (j + 1) ** 3))  # volume rises steeply with j
+        am[tk] = rows
+    am["SPY"] = am["T09"]
+    p_am = build_ohlcv_panel(am, [*TECH, "SPY"], "SPY")
+    w3 = target_weights(cross_sectional_zscore(amihud_scorer()(p_am, len(p_am.dates) - 1)), sectors, per_name_cap=0.5)
+    ok &= w3.get("T00", 0) > 0 and w3.get("T09", 0) < 0  # LONG illiquid, SHORT liquid
+    check("pre_declared_directions", ok, f"ov_T09={w.get('T09')} rev_T09={w2.get('T09')} am_T00={w3.get('T00')}")
+
+
+# ── engine: aligned beta + ADV costs ────────────────────────────────────────────
+
+
+def test_engine_adv_cost_and_beta():
+    dates = _weekdays("2018-01-01", "2018-12-31")
+    panel = build_ohlcv_panel(_generic_bars([*TECH, "SPY"], dates), [*TECH, "SPY"], "SPY")
+    res = MicroLiteBacktester(panel, {tk: "Tech" for tk in TECH}, overnight_scorer(), adv_cost=ADVCostModel(), rebalance_days=5).run("2018-01-01")
+    ok = len(res.market_return) == len(res.daily_net_return) == len(res.dates)  # aligned rows
+    ok &= res.summary["aligned_beta"] is not None
+    ok &= len(res.turnover) >= 1 and res.equity_net[-1] < res.equity_gross[-1]  # ADV costs eat net
+    check("engine_adv_cost_and_beta", ok, f"net={res.equity_net[-1]:.0f} gross={res.equity_gross[-1]:.0f}")
+
+
+def test_run_study_json_safe_and_ab():
+    dates = _weekdays("2019-01-01", "2022-06-30")  # spans A (<=2020) and B (>=2021)
+    panel = build_ohlcv_panel(_generic_bars([*TECH, "SPY"], dates), [*TECH, "SPY"], "SPY")
+    payload, conclusion = run_microlite_study(panel, {tk: "Tech" for tk in TECH}, start="2019-01-01", git_commit="x")
+    ok = payload["exploratory"] is True and payload["registered"] is False
+    ok &= set(payload["strategies"]) == {"overnight", "reversal", "amihud"}
+    for blk in payload["strategies"].values():
+        sub = blk["sub_period"]
+        ok &= sub["sub_period_A"]["n_days"] > 20 and sub["sub_period_B"]["n_days"] > 20  # daily A/B rows
+    ok &= "pairwise_spread_correlations" in payload and "coverage_preflight" in payload
+    s = json.dumps(payload)  # JSON-safe native numerics, no default=
+    banned = ("GO/NO-GO", "GO-NO-GO", "NO-GO", "PASS", "FAIL", "DSR")
+    ok &= isinstance(s, str) and not any(w in conclusion for w in banned)
+    check("run_study_json_safe_and_ab", ok, "")
+
+
+def test_coverage_preflight():
+    bars = {"AAA": [_bar("2015-03-02", 10.0, 10.0, 1e6), _bar("2016-03-02", 10.0, 10.0, None)]}
+    cov = coverage_preflight(bars)
+    ok = cov["2015"]["open_coverage"] == 1.0 and cov["2015"]["volume_coverage"] == 1.0
+    ok &= cov["2016"]["volume_coverage"] == 0.0 and cov["2016"]["n_bars"] == 1  # missing volume counted
+    check("coverage_preflight", ok, f"2016={cov['2016']}")
+
+
+def test_barscache_guard_purge_resume():
+    import os as _os
+    import tempfile as _tf
+
+    from microlite.barscache import GuardedBarsCache, _cache_path, purge_empty_bars
+    from surprise.pricecache import QuotaExhausted, QuotaTrackingSession
+
+    session = QuotaTrackingSession()
+
+    class _FakeProvider:
+        def __init__(self, session, fail):
+            self.session = session
+            self.fail = set(fail)
+            self.calls = []
+
+        def get_bars_asof(self, ticker, end_date, lookback_days=60):
+            self.calls.append(ticker)
+            if ticker in self.fail:
+                self.session.error_flag = True  # simulate a read/connect timeout / 402
+                return []
+            return [_bar("2020-01-02", 10.0, 10.0, 1e6)]
+
+    d = _tf.mkdtemp()
+    fake = _FakeProvider(session, fail={"ERR"})
+    cache = GuardedBarsCache(fake, session, "2020-06-30", 60, cache_dir=d, max_consecutive=3, retries=2, backoff_base=0.0, sleep_fn=lambda s: None)
+    ok = bool(cache.fetch("OK")) and _os.path.exists(_cache_path(d, "OK"))  # genuine -> cached
+    ok &= cache.fetch("ERR") == [] and not _os.path.exists(_cache_path(d, "ERR"))  # outage -> NOT cached
+    ok &= fake.calls.count("ERR") == 2  # retried
+
+    # purge removes bare-empty/null, keeps genuine {"bars": [...]}
+    with open(_os.path.join(d, "LEG.json"), "w") as f:
+        f.write("[]")
+    purged = purge_empty_bars(d)
+    ok &= purged == 1 and _os.path.exists(_cache_path(d, "OK"))
+
+    # resume: second run over same dir serves OK from cache, no refetch
+    fake2 = _FakeProvider(QuotaTrackingSession(), fail=set())
+    cache2 = GuardedBarsCache(fake2, fake2.session, "2020-06-30", 60, cache_dir=d, max_consecutive=3, retries=1, backoff_base=0.0, sleep_fn=lambda s: None)
+    ok &= bool(cache2.fetch("OK")) and "OK" not in fake2.calls  # from cache
+
+    # sustained failures -> clean QuotaExhausted
+    session3 = QuotaTrackingSession()
+
+    class _AllFail:
+        def __init__(self, s):
+            self.session = s
+
+        def get_bars_asof(self, t, e, lookback_days=60):
+            self.session.error_flag = True
+            return []
+
+    cache3 = GuardedBarsCache(_AllFail(session3), session3, "2020-06-30", 60, cache_dir=_tf.mkdtemp(), max_consecutive=2, retries=1, backoff_base=0.0, sleep_fn=lambda s: None)
+    raised = False
+    try:
+        cache3.fetch("A")
+        cache3.fetch("B")
+    except QuotaExhausted:
+        raised = True
+    ok &= raised
+    check("barscache_guard_purge_resume", ok, f"purged={purged}")
+
+
+if __name__ == "__main__":
+    test_signal_math()
+    test_pre_declared_directions()
+    test_engine_adv_cost_and_beta()
+    test_run_study_json_safe_and_ab()
+    test_coverage_preflight()
+    test_barscache_guard_purge_resume()
+
+    passed = sum(1 for _, ok in results if ok)
+    print("\n" + "=" * 48)
+    print(f"RESULT: {passed}/{len(results)} microlite checks passed")
+    sys.exit(0 if passed == len(results) else 1)
