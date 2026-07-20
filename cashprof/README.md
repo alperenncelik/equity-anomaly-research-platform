@@ -65,23 +65,59 @@ score = CbOP / avg(TotalAssets_t, TotalAssets_{t-4})                  # deflated
 Long top quintile / short bottom quintile, dollar- + sector-neutral, PIT-lagged via
 `fundpanel`, over the survivorship-free `pituniverse` membership.
 
-## Status
+## Status (updated 2026-07-18)
 
-- **Built + tested (network-free):** connector CbOP extraction, `signal.py` (OP/CbOP
-  arithmetic, YoY zero-fill, deflation), `coverage.py` (per-field + computable counting),
-  `params.py`, and `scripts/cashprof_coverage_preflight.py`.
-- **Deferred (phase 2, after coverage is confirmed alive):** `portfolio.py` +
-  `engine.py` (copied qualfactor construction incl. PIT-correct aligned market beta),
-  walk-forward folds, and `scripts/run_cashprof.py` -- which will run CbOP / raw-OP / GP
-  side-by-side in the same folds and write `results/cashprof_exploratory_2015plus.json`
-  (`"exploratory": true, "registered": false`) with net Sharpe, profit factor, %positive
-  windows, max drawdown, aligned |beta|, skew, kurtosis, and turnover for each.
+Phase-2 **RAN** (still exploratory / off-ledger; the ledger is untouched, N stays 12). The
+preflight gate, the `portfolio.py` + `engine.py` construction (copied qualfactor incl. the
+PIT-correct aligned market beta), the quarterly expanding walk-forward folds,
+`cashprof/robustness.py` (daily-row sub-period gate), and
+`scripts/{run_cashprof,run_op_robustness,run_cashprof_investment}.py` are all built, tested,
+and executed on the 2015+ EODHD sample.
+
+**Findings (exploratory, 2015+):**
+- **Core CbOP = NOT alive** -- net Sharpe **-0.09** (aligned |beta| 0.03). EODHD lacks three
+  current working-capital components, so only a 3-component "core" CbOP was testable; the
+  reduced accrual adjustment injected noise rather than cleaning it (the reverse of Ball et al.).
+- **Raw OP** was the strongest thing in the study -- full-sample net Sharpe **0.52**, clean
+  market-neutral -- but it is **DECAYED**: sub-period A (<=2020) Sharpe **1.58** -> sub-period B
+  (>=2021) **0.04**. GP behaves the same (0.19 full-sample; sub-A **1.28** -> sub-B **-0.33**).
+  The daily profitability cross-section is harvested at our scale post-2020, not a live edge.
+- **Investment / asset-growth (FF5 CMA)** follow-up: standalone **NOT alive** (net Sharpe
+  **-0.35**) and **counter-cyclical** to profitability (spread corr **-0.29**) -- weak 2015-20,
+  recovered 2021-26. Neither profitability nor value is an all-weather STANDALONE edge in our
+  universe; each is a regime-conditional bet a single-bear sample cannot validate.
+- **Data-quality forensics** (2026-07-17): EODHD's recent fundamentals are cleaner, not degraded
+  (A->B real-filing 90.4% -> 99.5%, OP-input 88.2% -> 97.2%), so the post-2020 decay is likely
+  REAL alpha loss -- **Sharadar is deprioritized**.
+
+**Evidence (committed, all `"exploratory": true, "registered": false`):**
+`results/cashprof_coverage_preflight_full_clean.json`, `results/cashprof_exploratory_2015plus.json`,
+`results/cashprof_op_robustness_2015plus.json`, `results/cashprof_investment_2015plus.json`,
+`results/cashprof_investment_robustness_2015plus.json`, and
+`results/eodhd_fundamentals_quality_2015plus.json`. **Narrative:** the **2026-07-16** and
+**2026-07-17** addenda in [`../docs/research/edge-research-log.md`](../docs/research/edge-research-log.md)
+and the dated notes in [`../docs/research/RESEARCH_SUMMARY.md`](../docs/research/RESEARCH_SUMMARY.md).
+
+**Reproduce:** `python scripts/run_cashprof.py --json results/cashprof_exploratory_2015plus.json`;
+`python scripts/run_op_robustness.py --phase2 results/cashprof_exploratory_2015plus.json --json results/cashprof_op_robustness_2015plus.json`;
+`python scripts/run_cashprof_investment.py --json results/cashprof_investment_2015plus.json --robustness-json results/cashprof_investment_robustness_2015plus.json`.
 
 ## Files
 
 | File | Purpose |
 |---|---|
 | `params.py` | Exploratory constants (mirrors qualfactor conventions; NOT registered). |
-| `signal.py` | Pure OP / CbOP / deflated-score arithmetic. |
+| `signal.py` | Pure OP / CbOP / (asset-growth) deflated-score arithmetic. |
 | `coverage.py` | Pure per-field coverage + CbOP-computable counting. |
+| `portfolio.py` | Copied dollar- + sector-neutral quintile construction + z-score (+ winsorize). |
+| `folds.py` | Quarterly expanding walk-forward geometry. |
+| `scorers.py` | Per-strategy score fns (core/secondary CbOP, raw OP, GP-import, investment). |
+| `engine.py` | PIT backtester: quintile L/S, quarterly rebalance, aligned beta on identical rows. |
+| `diagnostics.py` | Per-run OP/accrual coverage, zero-fill + filing-lag diagnostics. |
+| `robustness.py` | Daily-row sub-period (A/B/2022) partition + reconciliation guard. |
+| `dataquality.py` | EODHD fundamentals data-quality forensics (2015-20 vs 2021-26). |
 | `scripts/cashprof_coverage_preflight.py` | The coverage preflight (network; the gate). |
+| `scripts/run_cashprof.py` | Phase-2 CbOP / OP / GP side-by-side run (network). |
+| `scripts/run_op_robustness.py` | Raw-OP sub-period + 2022 robustness (network). |
+| `scripts/run_cashprof_investment.py` | Investment (asset-growth / CMA) factor run (network). |
+| `scripts/eodhd_fundamentals_quality.py` | Data-quality forensics run (network). |

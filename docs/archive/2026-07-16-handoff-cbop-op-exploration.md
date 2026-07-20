@@ -192,3 +192,49 @@ is **deprioritized** by today's decay finding.
   eodhd_fundamentals_quality_2015plus}.json`; `docs/research/edge-research-log.md` (2026-07-17
   addendum + data-quality sub-entry). All still committed LOCALLY, awaiting push + deploy at US
   market close.
+
+---
+
+## 9) CONTINUATION (2026-07-18)
+
+New direction (event-driven, mechanistically distinct from the decayed slow cross-section):
+
+- **Reduced multi-metric earnings-surprise (SUGP + SURGE) harness built** (commit `14bb446`,
+  package `surprise/`). It reuses the `peadbt`/`peadmc` event harness + the REALISTIC ADV cost
+  model. **EODHD's revenue-consensus coverage is 0%**, so the "multi-metric" composite reduces
+  to the gross-profit surprise (**SUGP**) alone; the coverage diagnostic quantifies this -- it is
+  the direct input to the "buy analyst-consensus data (FMP/Finnhub/IBES)?" decision. Reports
+  gross vs NET (post-ADV-cost) metrics, daily-row A/B/2022 robustness, and the correlation vs a
+  plain EPS-PEAD book.
+- **Capability correction** (commit `7812d7e`): **Polygon's plan returns HTTP 403 for historical
+  timeframes** ("Your plan doesn't include this data timeframe"), so historical backtests MUST be
+  priced with EODHD (the live bot uses Polygon for recent data only). Consequently the intraday-
+  microstructure pivot is **infra AND recurring-data-cost gated** (a Polygon plan upgrade), not
+  engineering-only. Recorded in the edge-research-log (correction under FINDING D) + RESEARCH_SUMMARY.
+- **Multi-day resume design.** EODHD's ~100k-calls/day limit cannot cover the event-driven
+  surprise run in one day, so a **durable-cache, quota-aware, resume-safe** design was added for
+  PRICES (commit `6c53f51`, `surprise/pricecache.py`) and FUNDAMENTALS (commit `f0de6e8`,
+  `surprise/fundcache.py`). Each: an on-disk cache with effectively-infinite TTL (historical
+  as-of data never changes), an error guard so a 402/timeout/non-200 is NEVER cached as empty
+  (poison), purge-on-start of empty/zero-length entries, bounded retry with exponential backoff,
+  and a CLEAN progress-reporting exit on sustained failure -- so a rerun resumes and fetches only
+  what is missing.
+
+**STATUS: the SUGP run is IN PROGRESS** (not yet complete; no `results/surprise_reduced_h3_2015plus.json`
+yet). Rerun daily -- after the midnight-GMT EODHD quota reset, on a stable connection -- until it
+completes and writes the results JSON:
+
+```
+PYTHONPATH=. python scripts/run_surprise_reduced.py --json results/surprise_reduced_h3_2015plus.json
+```
+
+Each rerun serves cached prices/fundamentals and fetches only the remainder; a quota/outage stop
+is clean (progress report, no crash).
+
+**PENDING:**
+- **Push the local commits.** `origin/main` is at `6c53f51`; **3 commits are unpushed** (this
+  handoff included): `7812d7e` (capability correction), `f0de6e8` (fundamentals guard+purge), and
+  this continuation. (`git status` = `main [ahead 3]` after this commit.)
+- **Rotate the Telegram bot token.**
+- **Rotate the EODHD key ONLY AFTER the SUGP run completes** -- rotating mid-run invalidates the
+  in-flight fetches and breaks the cached multi-day resume.
