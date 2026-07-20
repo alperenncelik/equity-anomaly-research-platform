@@ -82,6 +82,9 @@ class Order(TypedDict):
     order_type: Literal["market", "limit"]
     limit_price: Optional[float]
     strategy_tag: str  # for PnL attribution
+    # OPTIONAL (execution mode, step B): Alpaca time_in_force. ABSENT -> "day" (byte-equivalent to
+    # today's DAY market orders). Set to "cls" only for market_on_close (MOC). Never a limit here.
+    time_in_force: NotRequired[str]
 
 
 # ── Master State ──────────────────────────────────────────────────────────────
@@ -115,6 +118,9 @@ class HedgeFundState(TypedDict):
     # ── human_gate_node ──
     approved: Optional[bool]  # None = pending, True/False = decided
     approval_note: str  # trader comment from Telegram
+    # OPTIONAL (execution mode, step B): UTC ISO timestamp stamped when the operator approves, so a
+    # deferred in-session submission can validate the approval belongs to TODAY (refuse a stale one).
+    approved_at: NotRequired[str]
     # Per-position approval: the tickers the trader selected to execute (a subset of
     # portfolio_signals). ABSENT/None → execute ALL (backward-compatible with the old
     # all-or-nothing approval and the offline pipeline). Native list[str] so it is

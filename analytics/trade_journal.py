@@ -130,6 +130,10 @@ class TradeJournal:
         "filled_at": "TEXT",
         "fees": "REAL",
         "last_reconciled_at": "TEXT",
+        # Execution-mode attribution (step B / step C): which mode submitted this order and WHEN,
+        # so the fill-cost harness can attribute realized slippage BY MODE (open vs midday vs close).
+        "execution_mode": "TEXT",
+        "submission_ts": "TEXT",
     }
 
     # Lifecycle states from which an order will not change further.
@@ -157,7 +161,13 @@ class TradeJournal:
 
     # ── Writes ────────────────────────────────────────────────────────────────
     def record(
-        self, order: dict, fill: dict, run_date: str | None = None, regime: str | None = None
+        self,
+        order: dict,
+        fill: dict,
+        run_date: str | None = None,
+        regime: str | None = None,
+        execution_mode: str | None = None,
+        submission_ts: str | None = None,
     ) -> bool:
         """
         Record one submitted order. Returns True if a new row was written, False
@@ -186,8 +196,9 @@ class TradeJournal:
             cur = self._conn.execute(
                 """INSERT OR IGNORE INTO trades
                    (ts, run_date, ticker, side, qty, fill_price, notional,
-                    strategy_tag, pair_id, order_id, client_order_id, status, regime)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    strategy_tag, pair_id, order_id, client_order_id, status, regime,
+                    execution_mode, submission_ts)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (
                     _utc_now(),
                     run_date,
@@ -202,6 +213,8 @@ class TradeJournal:
                     coid,
                     status,
                     regime,
+                    execution_mode or order.get("execution_mode"),
+                    submission_ts,
                 ),
             )
             self._conn.commit()

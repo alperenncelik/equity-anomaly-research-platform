@@ -146,6 +146,37 @@ def get_portfolio_history(period: str | None = None, timeframe: str | None = Non
 # ── Orders ────────────────────────────────────────────────────────────────────
 
 
+# Order-dict time_in_force string -> alpaca-py enum. ABSENT/unknown -> DAY, so every existing
+# order (no time_in_force field) is byte-equivalent to today's DAY orders. 'cls' = market-on-close.
+_TIF_MAP = {
+    "day": TimeInForce.DAY,
+    "cls": TimeInForce.CLS,
+    "opg": TimeInForce.OPG,
+    "gtc": TimeInForce.GTC,
+    "ioc": TimeInForce.IOC,
+    "fok": TimeInForce.FOK,
+}
+
+
+def _order_tif(o: dict) -> "TimeInForce":
+    return _TIF_MAP.get(str(o.get("time_in_force") or "day").lower(), TimeInForce.DAY)
+
+
+def _build_order_request(o: dict, coid: str):
+    """Build the alpaca-py request for one Order dict (testable without a client). time_in_force
+    comes from the order (default DAY); only a 'limit' order_type with a limit_price is a limit."""
+    side = OrderSide.BUY if o["side"] == "buy" else OrderSide.SELL
+    tif = _order_tif(o)
+    if o["order_type"] == "limit" and o.get("limit_price") is not None:
+        return LimitOrderRequest(
+            symbol=o["ticker"], qty=o["qty"], side=side, time_in_force=tif,
+            limit_price=o["limit_price"], client_order_id=coid,
+        )
+    return MarketOrderRequest(
+        symbol=o["ticker"], qty=o["qty"], side=side, time_in_force=tif, client_order_id=coid,
+    )
+
+
 def submit_orders(orders: list["Order"]) -> list[dict]:
     """
     Submit a list of Order dicts to Alpaca.
@@ -160,26 +191,8 @@ def submit_orders(orders: list["Order"]) -> list[dict]:
 
     for o in orders:
         try:
-            side = OrderSide.BUY if o["side"] == "buy" else OrderSide.SELL
             coid = f"{o['strategy_tag']}-{o['ticker']}-{uuid.uuid4().hex[:8]}"
-
-            if o["order_type"] == "limit" and o.get("limit_price") is not None:
-                req = LimitOrderRequest(
-                    symbol=o["ticker"],
-                    qty=o["qty"],
-                    side=side,
-                    time_in_force=TimeInForce.DAY,
-                    limit_price=o["limit_price"],
-                    client_order_id=coid,
-                )
-            else:
-                req = MarketOrderRequest(
-                    symbol=o["ticker"],
-                    qty=o["qty"],
-                    side=side,
-                    time_in_force=TimeInForce.DAY,
-                    client_order_id=coid,
-                )
+            req = _build_order_request(o, coid)
 
             submitted = client.submit_order(req)
             reports.append(

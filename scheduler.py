@@ -308,6 +308,70 @@ def maybe_schedule_gp_rebalance_now(scheduler) -> bool:
     return True
 
 
+# ── Deferred in-session submission (execution mode: midday_market / market_on_close) ─────────
+# market_on_open submits on approval (unchanged). For deferred modes the pre-market pipeline +
+# Telegram approval are unchanged; ONLY submission is deferred to an in-session scheduled job that
+# resumes TODAY's approved run through execute_node. The job (and a startup reconciliation, for an
+# app-down-at-fire-time) validate freshness + window + kill switch + rolling-drawdown halt, and
+# FAIL LOUDLY (Telegram) on any refusal -- never a silent skip, never a fallback order type.
+
+
+async def _deferred_submission_check(now_et: datetime | None = None) -> None:
+    from execution.mode import (
+        JOB_FAIL_HALTED,
+        JOB_FAIL_LATE,
+        JOB_FAIL_NOT_APPROVED,
+        JOB_FAIL_STALE,
+        JOB_SUBMIT,
+        deferred_job_action,
+        is_deferred,
+        resolve_execution_mode,
+    )
+
+    s = get_settings()
+    try:
+        mode = resolve_execution_mode(s.execution_mode)
+    except ValueError as e:
+        await notify_alert(f"⚠️ Invalid EXECUTION_MODE — deferred submission skipped: {e}")
+        return
+    if not is_deferred(mode):
+        return  # market_on_open submits on approval; nothing deferred
+
+    now_et = now_et or datetime.now(EASTERN)
+    thread_id = _thread_id()
+    config = {"configurable": {"thread_id": thread_id}}
+    try:
+        snapshot = await GRAPH.aget_state(config)
+    except Exception as e:
+        await notify_alert(f"⚠️ Deferred submission ({mode}): cannot read checkpoint — NOT submitted: {e}")
+        return
+    state = (snapshot.values if snapshot else {}) or {}
+
+    action, reason = deferred_job_action(
+        mode,
+        now_et,
+        s,
+        has_pending=bool(snapshot and snapshot.next),
+        run_date=state.get("run_date"),
+        approved=state.get("approved"),
+        approved_at=state.get("approved_at"),
+        halted=not is_active(),
+        dd_halted=get_rolling_dd_guard().is_halted(),
+    )
+    if action == JOB_SUBMIT:
+        log.warning("[deferred-submit] %s: submitting today's approved rebalance (%s)", mode, thread_id)
+        await get_control_channel().resume_and_submit(thread_id)
+    elif action in (JOB_FAIL_STALE, JOB_FAIL_NOT_APPROVED, JOB_FAIL_HALTED, JOB_FAIL_LATE):
+        log.warning("[deferred-submit] %s NOT submitted: %s", mode, reason)
+        await notify_alert(f"⚠️ Deferred submission NOT sent ({mode}): {reason}")
+    # JOB_NOOP_* (not deferred / already done / declined / before window) -> quiet
+
+
+async def job_deferred_submission() -> None:
+    """Scheduled at the mode's fire time; submits today's approved deferred rebalance."""
+    await _deferred_submission_check()
+
+
 # ── Fill reconciliation ──────────────────────────────────────────────────────
 # Cadence: reconcile journaled orders against actual broker fills at 12:00
 # (job_midday) and 15:30 (job_closing) — fill timing for day orders. Idempotent
@@ -472,6 +536,37 @@ async def main():
     from risk.live_monitor import reset_session
 
     scheduler.add_job(reset_session, CronTrigger(hour=9, minute=30, timezone=EASTERN))
+
+    # ── Deferred in-session submission job (execution mode step B). Registered AT STARTUP (not on
+    #    approval), only when a deferred mode is active. misfire_grace_time=None -> if the scheduler
+    #    was paused it still fires (late) and the job self-validates the window + fails loud. For a
+    #    full process-down-at-fire-time, the startup reconciliation below recovers or LOUD-alerts. ─
+    from execution.mode import deferred_fire_time_et, is_deferred, resolve_execution_mode
+
+    try:
+        _mode = resolve_execution_mode(get_settings().execution_mode)
+    except ValueError as e:
+        _mode = None
+        await notify_alert(f"⚠️ Invalid EXECUTION_MODE at startup — deferred submission NOT scheduled: {e}")
+    if _mode and is_deferred(_mode):
+        _fire = deferred_fire_time_et(_mode, get_settings())
+        _fh, _fm = (int(x) for x in _fire.split(":"))
+        scheduler.add_job(
+            job_deferred_submission,
+            CronTrigger(hour=_fh, minute=_fm, timezone=EASTERN),
+            id="deferred_submission",
+            replace_existing=True,
+            misfire_grace_time=None,  # run no matter how late; the job validates the window + fails loud
+            coalesce=True,
+        )
+        # Startup reconciliation for an app-down-at-fire-time: recover if still in-window, else LOUD alert.
+        scheduler.add_job(
+            _deferred_submission_check,
+            DateTrigger(run_date=datetime.now(EASTERN) + timedelta(seconds=GP_NOW_DELAY_SEC), timezone=EASTERN),
+            id="deferred_submission_reconcile",
+            replace_existing=True,
+        )
+        log.warning("Execution mode %s: deferred submission job registered at %s ET (+ startup reconcile).", _mode, _fire)
 
     scheduler.start()
     log.info("Scheduler started. Live risk monitor running.")

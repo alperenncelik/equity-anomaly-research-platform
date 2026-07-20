@@ -23,11 +23,17 @@ import asyncio
 import logging
 import threading
 from abc import ABC, abstractmethod
+from datetime import datetime, timezone
 from typing import Optional, Protocol, runtime_checkable
 
 from config.settings import get_settings
 
 log = logging.getLogger(__name__)
+
+
+def _utcnow_iso() -> str:
+    """UTC ISO timestamp stamped into state at approval time (for deferred-submission freshness)."""
+    return datetime.now(timezone.utc).isoformat()
 
 
 @runtime_checkable
@@ -202,10 +208,11 @@ class BaseControlChannel(ABC):
                 "approved": True,
                 "selected_tickers": sel_list,
                 "approval_note": f"approved {len(sel_list)} position(s)",
+                "approved_at": _utcnow_iso(),
             },
         )
         await self.notify(f"✅ Executing selected: {', '.join(sel_list) if sel_list else 'none'}")
-        await self._resume_and_execute(graph, config, thread_id)
+        await self._submit_or_defer(graph, config, thread_id)
 
     async def approve_all(self, thread_id: str) -> None:
         """Approve the ENTIRE basket as one unit (no per-position selection) and execute.
@@ -232,10 +239,11 @@ class BaseControlChannel(ABC):
                 "approved": True,
                 "selected_tickers": valid,  # the WHOLE basket -- no cherry-picking
                 "approval_note": f"approved entire basket ({len(valid)} positions)",
+                "approved_at": _utcnow_iso(),
             },
         )
         await self.notify(f"✅ Approving entire basket: {len(valid)} position(s)")
-        await self._resume_and_execute(graph, config, thread_id)
+        await self._submit_or_defer(graph, config, thread_id)
 
     async def cancel(self, thread_id: str) -> None:
         from graph.pipeline import get_graph
@@ -244,6 +252,54 @@ class BaseControlChannel(ABC):
         config = {"configurable": {"thread_id": thread_id}}
         await graph.aupdate_state(config, {"approved": False, "approval_note": "cancelled"})
         await self.notify("✖️ Cancelled — no trades today.")
+
+    async def _submit_or_defer(self, graph, config, thread_id: str) -> None:
+        """Execution-mode dispatch (step B). market_on_open submits NOW (today's byte-equivalent
+        path). For deferred modes (midday_market / market_on_close) submission is owned by the
+        scheduled in-session job: submit now only if the operator approved at/after the job's fire
+        time AND still in-window; defer with a notice if before; FAIL LOUD if the window/cutoff has
+        passed (never silently skip, never fall back to a market order)."""
+        from datetime import datetime, timezone
+
+        from config.settings import get_settings
+        from control.alerts import notify_alert
+        from execution.mode import (
+            CB_DEFER,
+            CB_SUBMIT_NOW,
+            approval_callback_action,
+            deferred_fire_time_et,
+            resolve_execution_mode,
+        )
+
+        s = get_settings()
+        try:
+            mode = resolve_execution_mode(s.execution_mode)
+        except ValueError as e:
+            await notify_alert(f"⚠️ Invalid EXECUTION_MODE — NOT submitting: {e}")
+            return
+        action, reason = approval_callback_action(mode, datetime.now(timezone.utc), s)
+        if action == CB_SUBMIT_NOW:
+            await self._resume_and_execute(graph, config, thread_id)
+        elif action == CB_DEFER:
+            await self.notify(
+                f"🕒 Approval recorded ({mode}). Orders will be submitted by the scheduled job at "
+                f"{deferred_fire_time_et(mode, s)} ET. {reason}"
+            )
+        else:  # CB_FAIL_LATE
+            await notify_alert(
+                f"⚠️ {mode}: submission window/cutoff has PASSED — rebalance NOT submitted "
+                f"(no fallback order). {reason}. Approve earlier next time or change the mode."
+            )
+
+    async def resume_and_submit(self, thread_id: str) -> None:
+        """Public entry for the DEFERRED scheduler job to drive execute_node on today's approved
+        run (reuses the exact resume+alert path). The kill switch is re-checked inside execute_node,
+        so a halt between approval and this deferred submission is honored automatically."""
+        from graph.pipeline import get_graph
+
+        graph = get_graph()
+        config = {"configurable": {"thread_id": thread_id}}
+        await self._resume_and_execute(graph, config, thread_id)
 
     async def _resume_and_execute(self, graph, config, thread_id: str) -> None:
         """Resume the graph (human_gate_node → execute_node). Automated path with no

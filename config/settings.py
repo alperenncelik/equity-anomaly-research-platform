@@ -218,6 +218,22 @@ class Settings(BaseSettings):
     # keep the per-position toggles unchanged.
     approval_whole_basket_strategies: list[str] = ["gp"]
     approval_whole_basket_min_positions: int = 20
+    # ── Execution mode (step B of the execution-cost-reduction effort) ──────────
+    # WHEN + WHAT order type the live book submits. Default "market_on_open" is TODAY'S
+    # behaviour (pre-market DAY market orders that fill at the 09:30 open) and is byte-
+    # equivalent -- nothing changes unless this is deliberately set. Options:
+    #   market_on_open  -> submit on approval, DAY market (default; the ~52 bps / open cost).
+    #   midday_market   -> DAY market, submitted DURING the ET window below by a scheduled job.
+    #   market_on_close -> Alpaca MOC (time_in_force cls), submitted before the 15:50 ET cutoff.
+    # Only submission timing + order type change; signal/risk/approval/journal/kill-switch stay.
+    execution_mode: str = "market_on_open"
+    # Midday window (ET wall-clock; DST handled). The deferred job fires at the start.
+    execution_midday_start_et: str = "13:00"
+    execution_midday_end_et: str = "15:00"
+    # market_on_close: the deferred job fires at execution_moc_submit_et (20-min margin) and
+    # submission is refused past execution_moc_cutoff_et (Alpaca rejects cls after 15:50 ET).
+    execution_moc_submit_et: str = "15:30"
+    execution_moc_cutoff_et: str = "15:50"
     # $100k whole-share tradability: rank GP over the frozen tier1+2 universe but
     # trade only the top-K names by |GP| per leg, so per-name notional is meaningful
     # (a disclosed capacity cap; the GP formula / quintile / sector- & dollar-neutral

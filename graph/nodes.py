@@ -304,12 +304,30 @@ def execute_node(state: HedgeFundState) -> dict:
 
     broker = get_broker()
 
+    # ── Execution mode (step B): only submission timing + order type change. Timing is handled by
+    #    the approval callback / deferred scheduler job (this node just submits when resumed); here
+    #    we only set the order TYPE. market_on_open/midday -> DAY market (unchanged); market_on_close
+    #    -> tag orders 'cls' (MOC). Resolution FAILS LOUD on an unknown mode. ─
+    from datetime import datetime, timezone
+
+    from execution.mode import MODE_MARKET_ON_CLOSE, order_time_in_force, resolve_execution_mode
+
+    exec_mode = resolve_execution_mode(get_settings().execution_mode)
+    submission_ts = datetime.now(timezone.utc).isoformat()
+
+    def _apply_tif(orders):
+        # BYTE-EQUIVALENT for market_on_open/midday: no time_in_force key added (connector -> DAY).
+        if exec_mode == MODE_MARKET_ON_CLOSE:
+            for o in orders:
+                o["time_in_force"] = order_time_in_force(exec_mode)  # "cls"
+        return orders
+
     # ── GP monthly rebalance: diff the target basket against current positions;
     #    DRY-RUN (default) reports the intended basket + orders and places NOTHING. ─
     if _is_gp_rebalance(state):
         from connectors.order_builder import rebalance_orders
 
-        orders = rebalance_orders(approved_signals, broker)
+        orders = _apply_tif(rebalance_orders(approved_signals, broker))
         dry_run = bool(get_settings().gp_dry_run)
         report = _gp_basket_report(approved_signals, orders, dry_run)
         if dry_run:
@@ -324,7 +342,7 @@ def execute_node(state: HedgeFundState) -> dict:
 
         orders = signals_to_orders(approved_signals)
         # ── Anti-stacking: don't re-open names/pairs already held at the broker ──
-        orders = drop_held_orders(orders, broker)
+        orders = _apply_tif(drop_held_orders(orders, broker))
         # ── Submit via the configured broker (BROKER env; default alpaca) ───────
         fills = broker.submit_orders(orders)
 
@@ -337,7 +355,10 @@ def execute_node(state: HedgeFundState) -> dict:
         journal = get_journal()
         regime = state.get("macro_regime", {}).get("regime")
         for o, f in zip(orders, fills):
-            journal.record(o, f, run_date=state.get("run_date"), regime=regime)
+            journal.record(
+                o, f, run_date=state.get("run_date"), regime=regime,
+                execution_mode=exec_mode, submission_ts=submission_ts,
+            )
     except Exception as e:
         log.warning("[execute_node] trade journal record failed (non-fatal): %s", e)
 
