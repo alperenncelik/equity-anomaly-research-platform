@@ -25,6 +25,8 @@ from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from microlite.engine import (  # noqa: E402
+    MAX_NAMES_PER_LEG,
+    MIN_ADV_DOLLARS,
     MicroLiteBacktester,
     amihud_scorer,
     overnight_scorer,
@@ -139,8 +141,19 @@ def run_microlite_study(
             "model": "peadmc.costs.ADVCostModel (half-spread + sqrt-impact on traded notional, ADV$ = trailing-21d median dollar volume)",
             "borrow_bps": float(BORROW_BPS_HEADLINE),
             "tier": 2,
-            "note": "The capacity cap is NOT applied to the quintile book; the sqrt-impact penalty is the cost gate.",
+            "note": "sqrt-impact is the cost gate; names below min_adv_dollars are excluded so participation (order/ADV$) cannot explode.",
         },
+        "position_sizing": {
+            "names_per_leg_cap": MAX_NAMES_PER_LEG,
+            "min_adv_dollars": float(MIN_ADV_DOLLARS),
+            "target_notional_per_name_usd": float(100_000.0 / (2.0 * MAX_NAMES_PER_LEG)),
+            "rationale": (
+                "Top-N-per-leg by |z|, equal-weighted dollar-neutral (mirrors the live GP book) for a "
+                "tradeable $100k book; holding the whole quintile (~hundreds of names at ~$100 each) is "
+                "economically meaningless and degenerates the ADV cost model."
+            ),
+        },
+        "bad_data_rejections_by_year": dict(getattr(panel, "bad_data_by_year", {}) or {}),
         "coverage_preflight": coverage or {},
         "strategies": strategies,
         "pairwise_spread_correlations": correlations,

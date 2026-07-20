@@ -22,6 +22,7 @@ from microlite.signals import (
     reversal_score,
 )
 from peadmc.costs import ADVCostModel
+from surprise.robustness import partition_daily
 
 sys.path.insert(0, ".")
 from scripts.run_microlite import run_microlite_study  # noqa: E402
@@ -235,6 +236,105 @@ def test_bug2_dollar_neutral_and_beta_zero_with_missing_prices():
     check("bug2_dollar_neutral_and_beta_zero_with_missing_prices", ok, f"|beta|={res.summary['aligned_abs_beta']:.3f} max_net_frac={res.summary['max_net_dollar_exposure_frac']}")
 
 
+def test_bug3_corrupt_price_does_not_explode_equity():
+    # Near-zero, stale-then-jump and split-unadjusted prices must be NULLED by the panel bad-data
+    # guard (and COUNTED by year), so they can never compound into exploded equity / drawdown.
+    import math
+
+    dates = _weekdays("2018-01-01", "2019-12-31")
+    T = len(dates)
+    N = 30
+    names = [f"C{i:02d}" for i in range(N)]
+    tickers = [*names, "SPY"]
+    bt = {}
+    for j, tk in enumerate(tickers):
+        rows, c = [], 100.0
+        for i, d in enumerate(dates):
+            c = c * (1.0 + 0.004 * (((i + j) % 5) - 2)) if i else c  # small varied returns
+            rows.append(_bar(d, c, c, 5_000_000.0))
+        bt[tk] = rows
+    mid = T // 2
+    bt[names[0]][mid]["close"] = bt[names[0]][mid]["adj_close"] = 0.002  # near-zero denominator
+    bt[names[1]][mid]["close"] = bt[names[1]][mid]["adj_close"] = bt[names[1]][mid]["close"] * 60.0  # supra-floor spike
+    bt[names[2]][mid]["close"] = bt[names[2]][mid]["adj_close"] = bt[names[2]][mid]["close"] * 0.3  # split-unadjusted drop
+    panel = build_ohlcv_panel(bt, tickers, "SPY")
+    cols = [panel.tickers.index(names[k]) for k in (0, 1, 2)]
+    ok = all(math.isnan(panel.adj_close[mid, c]) for c in cols)  # all three corruption modes nulled
+    ok &= sum(panel.bad_data_by_year.values()) >= 3  # and counted
+    res = MicroLiteBacktester(panel, {tk: "Tech" for tk in names}, overnight_scorer(), adv_cost=ADVCostModel(), rebalance_days=5, warmup=25).run("2018-01-01")
+    s = res.summary
+    ok &= s["total_return_gross"] is not None and abs(s["total_return_gross"]) < 5.0  # plausible, not orders of magnitude
+    ok &= s["gross_max_drawdown"] is not None and s["gross_max_drawdown"] < 1.0
+    ok &= s["max_drawdown"] is not None and s["max_drawdown"] < 1.0
+    check("bug3_corrupt_price_does_not_explode_equity", ok, f"rejections={panel.bad_data_by_year} tr_gross={s['total_return_gross']}")
+
+
+def test_bug4_low_or_missing_adv_no_runaway_cost():
+    # Near-zero-ADV (tiny volume) and missing-volume names must be EXCLUDED so participation
+    # (order/ADV$) cannot blow up the sqrt-impact cost; realized cost stays in a sane bps band.
+    # Amihud LONGS the illiquid -- exactly the names that produced 1267 bps -- so it is the gate.
+    dates = _weekdays("2018-01-01", "2019-12-31")
+    N = 30
+    names = [f"L{i:02d}" for i in range(N)]
+    tickers = [*names, "SPY"]
+    bt = {}
+    for j, tk in enumerate(tickers):
+        rows, c = [], 100.0
+        for i, d in enumerate(dates):
+            c = c * (1.0 + 0.003 * (((i + j) % 5) - 2)) if i else c
+            if tk == "SPY":
+                vol = 5_000_000.0
+            elif j < 5:
+                vol = 20.0  # tiny volume -> ADV$ ~ $2k, far below the $100k floor
+            elif j < 8:
+                vol = None  # missing volume -> ADV$ None
+            else:
+                vol = 5_000_000.0
+            rows.append(_bar(d, c, c, vol))
+        bt[tk] = rows
+    panel = build_ohlcv_panel(bt, tickers, "SPY")
+    res = MicroLiteBacktester(panel, {tk: "Tech" for tk in names}, amihud_scorer(), adv_cost=ADVCostModel(), rebalance_days=21, warmup=25).run("2018-01-01")
+    s = res.summary
+    ok = s["cost_bps_of_traded"] is not None and s["cost_bps_of_traded"] < 100.0  # sane band (was 475-1267 bps)
+    ok &= s["cost_bps_max"] is not None and s["cost_bps_max"] < 200.0
+    check("bug4_low_or_missing_adv_no_runaway_cost", ok, f"cost_bps={s['cost_bps_of_traded']} max={s['cost_bps_max']}")
+
+
+def test_realistic_sizing_and_beta_stable_across_subperiods():
+    # After the fixes a market-neutral book has (a) a realistic $100k sizing (top-25/leg, ~$2k/name)
+    # and (b) aligned |beta| of COMPARABLE, small magnitude across sub-periods A and B -- not the
+    # 2.33-in-A vs 0.0003-in-B split (that split was corrupt EARLY returns, now guarded).
+    dates = _weekdays("2018-01-01", "2023-12-31")
+    T = len(dates)
+    N = 40
+    names = [f"S{i:02d}" for i in range(N)]
+    tickers = [*names, "SPY"]
+    mkt = [0.01 * (((i % 7) - 3) / 3.0) for i in range(T)]
+    bt = {}
+    for j, tk in enumerate(tickers):
+        rows, c = [], 100.0
+        for i, d in enumerate(dates):
+            idio = 0.0 if tk == "SPY" else 0.005 * (((i + j) % 3) - 1)
+            c = c * (1.0 + mkt[i] + idio) if i else c  # beta = 1.0 for ALL names
+            rows.append(_bar(d, c, c, 5_000_000.0))
+        bt[tk] = rows
+    for k in range(5, 15):  # corrupt EARLY (2018) prices -> pre-guard these caused the A-only beta blowup
+        i = k * 7
+        bt[names[k]][i]["close"] = bt[names[k]][i]["adj_close"] = 0.003
+        bt[names[k]][i + 1]["close"] = bt[names[k]][i + 1]["adj_close"] = bt[names[k]][i + 1]["close"] * 50.0
+    panel = build_ohlcv_panel(bt, tickers, "SPY")
+    res = MicroLiteBacktester(panel, {tk: "Tech" for tk in names}, overnight_scorer(), adv_cost=ADVCostModel(), rebalance_days=5, warmup=25).run("2018-01-01")
+    s = res.summary
+    sub = partition_daily(res.dates, res.daily_net_return, res.market_return)
+    ba = sub["sub_period_A"]["aligned_abs_beta"]
+    bb = sub["sub_period_B"]["aligned_abs_beta"]
+    ok = s["names_per_leg_cap"] == 25 and abs(s["target_notional_per_name_usd"] - 2000.0) < 1.0
+    ok &= s["max_net_dollar_exposure_frac"] is not None and s["max_net_dollar_exposure_frac"] < 1e-9
+    ok &= ba is not None and bb is not None and ba < 0.15 and bb < 0.15  # both small; NO A/B split
+    ok &= abs(ba - bb) < 0.15  # comparable magnitude
+    check("realistic_sizing_and_beta_stable_across_subperiods", ok, f"|beta| A={ba:.4f} B={bb:.4f} names/leg={s['names_per_leg_cap']}")
+
+
 def test_barscache_guard_purge_resume():
     import os as _os
     import tempfile as _tf
@@ -305,6 +405,9 @@ if __name__ == "__main__":
     test_coverage_preflight()
     test_bug1_costs_reduce_net_below_gross()
     test_bug2_dollar_neutral_and_beta_zero_with_missing_prices()
+    test_bug3_corrupt_price_does_not_explode_equity()
+    test_bug4_low_or_missing_adv_no_runaway_cost()
+    test_realistic_sizing_and_beta_stable_across_subperiods()
     test_barscache_guard_purge_resume()
 
     passed = sum(1 for _, ok in results if ok)

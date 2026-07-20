@@ -10,9 +10,18 @@ the guarded cache); native floats, NaN for missing cells.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
+
+# ── bad-data guard (applied at panel build; see _clean_prices) ──
+# A sub-$1 price is a near-zero denominator that turns a tiny move into a spurious 100x+ daily
+# return (and $0.001 -> $10 = 9999x), and is below the live order_min_price_usd anyway; drop it.
+MIN_PRICE = 1.0
+# A single-day price move beyond +/-100% vs the prior GOOD close is (for a tier-1/2 universe) a
+# split-unadjusted / stale-then-jump artifact, not a real return; reject the day rather than
+# compound it. Concentrated in the older (2015-2020) penny/delisted survivorship-free names.
+MAX_ABS_DAILY_MOVE = 1.0
 
 
 @dataclass
@@ -25,6 +34,7 @@ class OHLCVPanel:
     dollar_vol: np.ndarray  # (T, N) raw close * volume
     overnight: np.ndarray  # (T, N) adj_open_t / adj_close_{t-1} - 1
     daily_ret: np.ndarray  # (T, N) adj_close_t / adj_close_{t-1} - 1
+    bad_data_by_year: dict = field(default_factory=dict)  # {year: count} cells nulled by the guard
 
 
 def _year(iso: str):
@@ -93,10 +103,52 @@ def _dollar_vol(bar):
     return np.nan
 
 
-def build_ohlcv_panel(bars_by_ticker: dict, tickers: list, market_ticker: str = "SPY") -> OHLCVPanel:
+def _clean_prices(adj_close, adj_open, dollar_vol, dates, min_price, max_abs_move) -> dict:
+    """Bad-data guard (mutates in place). Null (a) sub-`min_price` / non-positive prices -- near-
+    zero denominators that explode daily returns -- and (b) any day whose adj_close moved more than
+    `max_abs_move` vs the prior GOOD close (split-unadjusted / stale-then-jump artifacts). A rejected
+    price does not become the reference for the next day, so a clean resume is compared to the last
+    trusted close. A nulled cell is skipped everywhere downstream (signals, marking, ADV, sizing).
+    Returns the rejection count by year."""
+    n, m = adj_close.shape
+    ratio_hi = 1.0 + float(max_abs_move)
+    ratio_lo = 1.0 / ratio_hi
+    bad: dict = {}
+    for j in range(m):
+        last = None
+        for i in range(n):
+            px = adj_close[i, j]
+            if not np.isfinite(px):
+                continue
+            reject = px < min_price or px <= 0.0
+            if not reject and last is not None:
+                r = px / last
+                reject = r > ratio_hi or r < ratio_lo
+            if reject:
+                adj_close[i, j] = np.nan
+                adj_open[i, j] = np.nan
+                dollar_vol[i, j] = np.nan
+                y = _year(dates[i])
+                if y is not None:
+                    bad[y] = bad.get(y, 0) + 1
+            else:
+                last = px  # only a TRUSTED close advances the reference
+    return {str(y): int(bad[y]) for y in sorted(bad)}
+
+
+def build_ohlcv_panel(
+    bars_by_ticker: dict,
+    tickers: list,
+    market_ticker: str = "SPY",
+    *,
+    min_price: float = MIN_PRICE,
+    max_abs_daily_move: float = MAX_ABS_DAILY_MOVE,
+) -> OHLCVPanel:
     """Assemble the panel over `tickers` (must include market_ticker). The date axis is the sorted
-    union of all bar dates; a missing (ticker, date) cell is NaN. Overnight and daily-return
-    matrices are precomputed (row 0 = NaN)."""
+    union of all bar dates; a missing (ticker, date) cell is NaN. Prices pass through the bad-data
+    guard (_clean_prices) BEFORE overnight/daily-return matrices are computed, so no near-zero /
+    split-artifact price compounds. Overnight and daily-return matrices are precomputed (row 0 =
+    NaN)."""
     by_ticker_date: dict = {}
     all_dates: set = set()
     for tk in tickers:
@@ -119,6 +171,7 @@ def build_ohlcv_panel(bars_by_ticker: dict, tickers: list, market_ticker: str = 
             adj_close[i, j] = _adj_close(b)
             adj_open[i, j] = _adj_open(b)
             dollar_vol[i, j] = _dollar_vol(b)
+    bad_data_by_year = _clean_prices(adj_close, adj_open, dollar_vol, dates, min_price, max_abs_daily_move)
     overnight = np.full((n, m), np.nan)
     daily_ret = np.full((n, m), np.nan)
     if n >= 2:
@@ -129,5 +182,5 @@ def build_ohlcv_panel(bars_by_ticker: dict, tickers: list, market_ticker: str = 
     return OHLCVPanel(
         dates=dates, tickers=list(tickers), market_ticker=market_ticker,
         adj_close=adj_close, adj_open=adj_open, dollar_vol=dollar_vol,
-        overnight=overnight, daily_ret=daily_ret,
+        overnight=overnight, daily_ret=daily_ret, bad_data_by_year=bad_data_by_year,
     )
