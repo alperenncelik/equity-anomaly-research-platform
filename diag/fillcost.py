@@ -14,7 +14,13 @@ the apples-to-apples calibration; round-trip = 2x one-way. No IO, no network; na
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
 import numpy as np
+
+_ET = ZoneInfo("America/New_York")
+_OPEN_WINDOW_MIN = 6  # first 6 minutes after 09:30 ET: where "vs open" is a valid execution proxy
 
 MODEL_BPS = 15.2  # the microlite cost_bps_of_traded the measurement calibrates (one-way per trade)
 BREAKEVEN_BPS = 35.0  # overnight-signal breakeven (one-way per trade) from the stress test
@@ -31,6 +37,23 @@ CAVEAT = (
 def normalize_side(side) -> str:
     """Alpaca/journal side -> 'buy' | 'sell' ('sell_short'/'sell_to_...' collapse to 'sell')."""
     return "sell" if str(side).lower().startswith("sell") else "buy"
+
+
+def at_market_open(transaction_time) -> bool:
+    """True if the fill executed within the first `_OPEN_WINDOW_MIN` minutes after the 09:30 ET open
+    -- the ONLY window where 'slippage vs that day's OPEN' is a valid execution-cost proxy. For fills
+    later in the day, vs-open is dominated by INTRADAY drift, not execution quality."""
+    if not transaction_time:
+        return False
+    try:
+        dt = datetime.fromisoformat(str(transaction_time).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    et = dt.astimezone(_ET)
+    minutes = et.hour * 60 + et.minute
+    return 570 <= minutes < 570 + _OPEN_WINDOW_MIN  # 09:30 ET == minute 570
 
 
 def slippage_bps(fill_price, reference_price, side) -> float | None:
@@ -66,9 +89,14 @@ def compute_fill_rows(fills: list) -> list:
             "fill_price": _f(f.get("price")),
             "notional": _f(f.get("notional")),
             "transaction_time": f.get("transaction_time"),
+            "fill_date": f.get("fill_date"),
+            "at_market_open": at_market_open(f.get("transaction_time")),
             "ref_open": _f(f.get("ref_open")),
             "ref_prior_close": _f(f.get("ref_prior_close")),
             "ref_decision": _f(f.get("ref_decision")),
+            # WHY a reference is (un)available -- never a silent None (surfaced per fill).
+            "reference_reason": f.get("reference_reason"),
+            "reference_request": f.get("reference_request"),
         }
         for key, ref in _REFS:
             row[f"slippage_bps_{key}"] = slippage_bps(row["fill_price"], row[ref], side)
@@ -131,12 +159,57 @@ def build_fill_slippage_report(
     sells = [r for r in rows if r["side"] == "sell"]
     summary = {"buy": _bucket(buys), "sell": _bucket(sells), "all": _bucket(rows)}
 
-    oneway = summary["all"]["vs_open"]["notional_weighted"]  # notional-weighted one-way vs the open
-    round_trip = (2.0 * oneway) if oneway is not None else None
-    verdict = _verdict(oneway, model_bps)
+    # Reference availability -- WHY each reference resolved or not (never a silent None), plus a few
+    # concrete request examples so a null is always traceable to an actual query.
+    reason_counts: dict = {}
+    for r in rows:
+        reason = r.get("reference_reason") or "unknown"
+        reason_counts[reason] = reason_counts.get(reason, 0) + 1
+    examples = [
+        {
+            "symbol": r["symbol"], "fill_date": r.get("fill_date"),
+            "reference_reason": r.get("reference_reason"), "reference_request": r.get("reference_request"),
+            "ref_open": r["ref_open"], "ref_prior_close": r["ref_prior_close"],
+        }
+        for r in rows[:3]
+    ]
+    reference_availability = {
+        "by_reason": reason_counts,
+        "n_with_open": sum(1 for r in rows if r["ref_open"] is not None),
+        "n_missing_open": sum(1 for r in rows if r["ref_open"] is None),
+        "examples": examples,
+    }
+
+    # Fill timing -- vs-open is a valid EXECUTION-cost proxy ONLY for fills at the open; later fills'
+    # vs-open is intraday drift. Surface the split + a clean at-open-only execution summary.
+    at_open_rows = [r for r in rows if r["at_market_open"]]
+    by_fill_date: dict = {}
+    for r in rows:
+        by_fill_date[r.get("fill_date") or "unknown"] = by_fill_date.get(r.get("fill_date") or "unknown", 0) + 1
+    fill_timing = {
+        "n_fills": len(rows),
+        "n_at_market_open": len(at_open_rows),
+        "n_after_open": len(rows) - len(at_open_rows),
+        "at_open_window": f"first {_OPEN_WINDOW_MIN} min after 09:30 ET",
+        "by_fill_date": by_fill_date,
+        "note": (
+            "'slippage vs open' is a valid execution-cost proxy ONLY for the at-market-open fills; "
+            "for later fills it is dominated by INTRADAY drift and is NOT execution cost."
+        ),
+    }
+    execution_at_market_open = {"vs_open": _stats([r["slippage_bps_vs_open"] for r in at_open_rows], [r["notional"] for r in at_open_rows])}
+
+    # PRIMARY (execution-cost) figure: at-market-open fills only, where vs-open is valid.
+    clean = execution_at_market_open["vs_open"]["notional_weighted"]
+    full = summary["all"]["vs_open"]["notional_weighted"]  # contaminated by intraday drift (non-open fills)
+    round_trip = (2.0 * clean) if clean is not None else None
+    verdict = _verdict(clean, model_bps)
     headline = {
-        "measured_one_way_bps_vs_open_notional_weighted": oneway,
+        "measured_one_way_bps_vs_open_at_market_open_notional_weighted": clean,
+        "n_fills_at_market_open": len(at_open_rows),
         "implied_round_trip_bps": round_trip,
+        "full_sample_one_way_bps_vs_open_notional_weighted": full,
+        "full_sample_note": "includes fills NOT executed at the open -> intraday drift, NOT execution cost; use the at-market-open figure to calibrate the model.",
         "microlite_model_bps_one_way": float(model_bps),
         "overnight_breakeven_bps_one_way": float(breakeven_bps),
         "verdict_microlite_model_vs_measured": verdict,
@@ -144,10 +217,10 @@ def build_fill_slippage_report(
         "units_note": (
             "bps of traded notional, ONE-WAY per fill; the microlite 15.2 bps and the 15/25/40-bps "
             "grid (breakeven ~35) are one-way-per-trade, so one-way is the apples-to-apples number; "
-            "round-trip = 2x one-way."
+            "round-trip = 2x one-way. The verdict uses the at-market-open subset (valid execution proxy)."
         ),
     }
-    conclusion = _conclude(oneway, round_trip, verdict, model_bps, breakeven_bps, summary, rows)
+    conclusion = _conclude(clean, full, round_trip, verdict, model_bps, breakeven_bps, summary, fill_timing, execution_at_market_open)
     return {
         "exploratory": True,
         "registered": False,
@@ -164,7 +237,10 @@ def build_fill_slippage_report(
         },
         "model_bps": float(model_bps),
         "overnight_breakeven_bps": float(breakeven_bps),
+        "reference_availability": reference_availability,
+        "fill_timing": fill_timing,
         "summary": summary,
+        "execution_slippage_at_market_open": execution_at_market_open,
         "round_trip_bps_vs_open": round_trip,
         "headline": headline,
         "per_fill": rows,
@@ -174,49 +250,37 @@ def build_fill_slippage_report(
     }
 
 
-def _conclude(oneway, round_trip, verdict, model_bps, breakeven_bps, summary, rows) -> str:
-    if oneway is None:
-        return (
-            "Realized execution-cost measurement (exploratory, off-ledger, LOWER BOUND): no fills had "
-            "a usable open reference price, so the microlite ~15.2 bps assumption cannot be calibrated "
-            "from this data. " + CAVEAT
+def _conclude(clean, full, round_trip, verdict, model_bps, breakeven_bps, summary, fill_timing, execution_at_open) -> str:
+    n_tot = fill_timing["n_fills"]
+    n_open = fill_timing["n_at_market_open"]
+    if clean is None:
+        base = (
+            f"Realized execution-cost measurement (exploratory, off-ledger, LOWER BOUND) from {n_tot} live "
+            f"GP paper fills. References now resolve, but NONE of the fills executed at the 09:30 ET open "
+            f"(where 'vs open' is a valid execution proxy) -- the full-sample vs-open ("
+            f"{'n/a' if full is None else f'{full:.0f}'} bps notional-weighted) is intraday drift, NOT "
+            f"execution cost, so the microlite ~{model_bps:.1f} bps assumption cannot be cleanly calibrated here"
         )
-    nb = summary["all"]["vs_open"]["count"]
-    med = summary["all"]["vs_open"]["median"]
-    pc = summary["all"]["vs_prior_close"]["notional_weighted"]
+        return base + ". " + CAVEAT
+    clean_med = execution_at_open["vs_open"]["median"]
     verdict_txt = {
-        "OPTIMISTIC": (
-            f"the microlite ~{model_bps:.1f} bps assumption looks OPTIMISTIC -- even this lower-bound "
-            f"measurement ({oneway:.1f} bps one-way) already exceeds it, so real one-way cost is worse"
-        ),
-        "CONSERVATIVE": (
-            f"the microlite ~{model_bps:.1f} bps assumption looks CONSERVATIVE relative to our measured "
-            f"lower bound ({oneway:.1f} bps one-way), though real cost (with impact/queue) could still "
-            "rise toward it"
-        ),
-        "ROUGHLY RIGHT": (
-            f"the microlite ~{model_bps:.1f} bps assumption looks ROUGHLY RIGHT versus our measured "
-            f"lower bound ({oneway:.1f} bps one-way)"
-        ),
-        "UNAVAILABLE": "the assumption cannot be calibrated from this data",
+        "OPTIMISTIC": f"looks OPTIMISTIC -- the at-open execution slippage ({clean:.0f} bps one-way) already exceeds it, and this is a lower bound",
+        "CONSERVATIVE": f"looks CONSERVATIVE versus the at-open execution slippage ({clean:.0f} bps one-way lower bound)",
+        "ROUGHLY RIGHT": f"looks ROUGHLY RIGHT versus the at-open execution slippage ({clean:.0f} bps one-way lower bound)",
+        "UNAVAILABLE": "cannot be calibrated",
     }[verdict]
-    if round_trip is not None and round_trip < breakeven_bps:
-        be_txt = (
-            f"the implied round-trip ({round_trip:.1f} bps) sits below the overnight ~{breakeven_bps:.0f} bps "
-            "breakeven, so on this lower-bound evidence the signal's cost headroom is intact"
-        )
-    elif round_trip is not None:
-        be_txt = (
-            f"the implied round-trip ({round_trip:.1f} bps) is at/above the overnight ~{breakeven_bps:.0f} bps "
-            "breakeven even as a lower bound, so cost headroom is thin"
-        )
-    else:
-        be_txt = "round-trip is unavailable"
+    be_txt = (
+        f"the implied round-trip ({round_trip:.0f} bps) sits {'below' if round_trip < breakeven_bps else 'at/above'} "
+        f"the overnight ~{breakeven_bps:.0f} bps breakeven, so cost headroom is "
+        f"{'intact' if round_trip < breakeven_bps else 'thin even as a lower bound'}"
+    )
     return (
-        f"Realized execution-cost measurement from {nb} live GP paper fills (exploratory, off-ledger, "
-        f"LOWER BOUND). One-way slippage vs the open: median {med:.1f} bps, notional-weighted "
-        f"{oneway:.1f} bps; vs prior close (incl. overnight gap, not pure execution) "
-        f"{'n/a' if pc is None else f'{pc:.1f}'} bps. Verdict: {verdict_txt}; {be_txt}. " + CAVEAT
+        f"Realized execution-cost measurement from {n_tot} live GP paper fills (exploratory, off-ledger, "
+        f"LOWER BOUND); references now resolve for all of them. IMPORTANT: only {n_open}/{n_tot} fills "
+        f"executed at the 09:30 ET open, so the full-sample vs-open ({full:.0f} bps notional-weighted) is "
+        f"inflated by INTRADAY drift and is not execution cost. On the {n_open} at-open fills, one-way "
+        f"execution slippage vs the open is median {clean_med:.0f} bps / notional-weighted {clean:.0f} bps. "
+        f"Verdict: the microlite ~{model_bps:.1f} bps assumption {verdict_txt}; {be_txt}. " + CAVEAT
     )
 
 

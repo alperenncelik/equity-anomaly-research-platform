@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from diag.fillcost import build_fill_slippage_report  # noqa: E402
+from diag.refprice import ReferenceResolver  # noqa: E402
 
 REPRODUCE = "python scripts/run_fill_slippage.py --json results/live_fill_slippage.json"
 DEFAULT_JSON = "results/live_fill_slippage.json"
@@ -83,22 +84,21 @@ def _trading_date(iso_utc: str) -> str | None:
     return dt.astimezone(_ET).date().isoformat()  # US market calendar date of the fill
 
 
-def _reference_prices(client, symbol: str, fill_date: str) -> tuple:
-    """(open on fill_date, prior trading day's close) from RAW EODHD daily bars. (None, None) on any
-    error/missing -- reported unavailable, never fabricated. RAW (unadjusted) is correct vs the
-    actual traded price on that date."""
-    try:
-        bars = client.get_bars_asof(symbol, fill_date, lookback_days=20) or []
-    except Exception:
-        return None, None
-    by_date = {str(b.get("date"))[:10]: b for b in bars if b.get("date")}
-    day = by_date.get(fill_date)
-    ref_open = day.get("open") if day else None
-    prior_close = None
-    prior_dates = sorted(d for d in by_date if d < fill_date)
-    if prior_dates:
-        prior_close = by_date[prior_dates[-1]].get("close")
-    return ref_open, prior_close
+def _activities_from_prior_json(path: str) -> list:
+    """Rebuild activity-shaped fill dicts from a prior run's captured per-fill rows (the REAL fills;
+    only the reference prices were re-resolved). Lets the corrected measurement reproduce offline."""
+    with open(path) as f:
+        prior = json.load(f)
+    out = []
+    for r in prior.get("per_fill", []):
+        out.append({
+            "symbol": r.get("symbol"),
+            "side": r.get("raw_side") or r.get("side"),
+            "qty": r.get("qty"),
+            "price": r.get("fill_price"),
+            "transaction_time": r.get("transaction_time"),
+        })
+    return out
 
 
 def _decision_prices(journal) -> dict:
@@ -117,8 +117,9 @@ def _decision_prices(journal) -> dict:
     return out
 
 
-def _enrich(activities: list, client, decision_by_symbol: dict) -> list:
-    """Attach reference prices to each fill. Bars fetched once per (symbol, fill_date)."""
+def _enrich(activities: list, resolver: ReferenceResolver, decision_by_symbol: dict) -> list:
+    """Attach reference prices (driven by the FILL DATE, with an explicit reason) to each fill.
+    Resolved once per (symbol, fill_date); the resolver caches the fetched bars durably."""
     ref_cache: dict = {}
     fills = []
     for a in activities:
@@ -131,8 +132,8 @@ def _enrich(activities: list, client, decision_by_symbol: dict) -> list:
         fill_date = _trading_date(tt)
         key = (sym, fill_date)
         if key not in ref_cache:
-            ref_cache[key] = _reference_prices(client, sym, fill_date) if fill_date else (None, None)
-        ref_open, prior_close = ref_cache[key]
+            ref_cache[key] = resolver.resolve(sym, fill_date)
+        ref = ref_cache[key]
         try:
             notional = abs(float(qty) * float(price))
         except (TypeError, ValueError):
@@ -145,9 +146,11 @@ def _enrich(activities: list, client, decision_by_symbol: dict) -> list:
             "notional": notional,
             "transaction_time": tt,
             "fill_date": fill_date,
-            "ref_open": ref_open,
-            "ref_prior_close": prior_close,
+            "ref_open": ref["ref_open"],
+            "ref_prior_close": ref["ref_prior_close"],
             "ref_decision": decision_by_symbol.get(sym),
+            "reference_reason": ref["reference_reason"],
+            "reference_request": ref["reference_request"],
         })
     return fills
 
@@ -157,29 +160,38 @@ def main() -> int:
 
     load_dotenv()
     from analytics.trade_journal import get_journal
-    from connectors.eodhd_connector import EODHDClient
 
     ap = argparse.ArgumentParser(description="Exploratory realized execution-cost from live GP paper fills (read-only)")
     ap.add_argument("--since", default=DEFAULT_SINCE, help="ISO date; read fills at/after this")
     ap.add_argument("--json", default=DEFAULT_JSON)
+    ap.add_argument("--replay-fills", default=None,
+                    help="Re-resolve references from a prior JSON's captured fills (offline; Alpaca paper creds rotate/expire).")
     args = ap.parse_args()
 
-    since = datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc) - timedelta(days=1)
-    try:
-        activities = _fetch_fill_activities(since)
-    except Exception as e:
-        print(f"Could not read Alpaca FILL activities (read-only): {e}")
-        return 1
-    print(f"Read {len(activities)} FILL activities at/after {args.since} (read-only).")
+    if args.replay_fills:
+        activities = _activities_from_prior_json(args.replay_fills)
+        source = f"replayed fills from {args.replay_fills} + eodhd_daily_open/prior_close"
+        window = {"replay_fills": args.replay_fills}
+        print(f"Replaying {len(activities)} captured fills from {args.replay_fills} (offline; re-resolving references).")
+    else:
+        since = datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc) - timedelta(days=1)
+        try:
+            activities = _fetch_fill_activities(since)
+        except Exception as e:
+            print(f"Could not read Alpaca FILL activities (read-only): {e}")
+            return 1
+        source = "alpaca_paper_fill_activities + eodhd_daily_open/prior_close"
+        window = {"since": args.since}
+        print(f"Read {len(activities)} FILL activities at/after {args.since} (read-only).")
 
-    client = EODHDClient()
+    resolver = ReferenceResolver()  # EODHD raw open/prior-close, fill-date-driven, reason-surfacing
     decision_by_symbol = _decision_prices(get_journal())
-    fills = _enrich(activities, client, decision_by_symbol)
+    fills = _enrich(activities, resolver, decision_by_symbol)
 
     payload = build_fill_slippage_report(
         fills,
-        source="alpaca_paper_fill_activities + eodhd_daily_open/prior_close",
-        window={"since": args.since},
+        source=source,
+        window=window,
         reproduce=REPRODUCE,
         git_commit=_git_commit(),
     )
@@ -191,11 +203,15 @@ def main() -> int:
     h = payload["headline"]
     print("\n" + "=" * 72)
     print("REALIZED EXECUTION-COST FROM LIVE GP PAPER FILLS (exploratory, read-only, LOWER BOUND)")
-    print(f"  fills: {payload['n_fills']}")
+    ra = payload["reference_availability"]
+    print(f"  fills: {payload['n_fills']}  refs with open: {ra['n_with_open']}  missing: {ra['n_missing_open']}  by_reason: {ra['by_reason']}")
+    ft = payload["fill_timing"]
+    print(f"  fill timing: {ft['n_at_market_open']} at open, {ft['n_after_open']} later (by_date {ft['by_fill_date']})")
     for side in ("buy", "sell", "all"):
         s = payload["summary"][side]["vs_open"]
-        print(f"  {side:>4} vs open: n={s['count']:<3} median={s['median']} nw={s['notional_weighted']} p90={s['p90']} max={s['max']}")
-    print(f"  one-way nw vs open: {h['measured_one_way_bps_vs_open_notional_weighted']}  round-trip: {h['implied_round_trip_bps']}")
+        print(f"  {side:>4} vs open (all): n={s['count']:<3} median={s['median']} nw={s['notional_weighted']}")
+    print(f"  EXECUTION (at-open only) one-way nw vs open: {h['measured_one_way_bps_vs_open_at_market_open_notional_weighted']} (n={h['n_fills_at_market_open']})  round-trip: {h['implied_round_trip_bps']}")
+    print(f"  full-sample nw vs open (incl. intraday drift): {h['full_sample_one_way_bps_vs_open_notional_weighted']}")
     print(f"  vs microlite {h['microlite_model_bps_one_way']} bps -> {h['verdict_microlite_model_vs_measured']}")
     print(f"\nCONCLUSION: {payload['conclusion']}\n\nWrote {args.json}")
     return 0
