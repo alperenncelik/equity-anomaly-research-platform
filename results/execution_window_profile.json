@@ -1,0 +1,3613 @@
+{
+ "exploratory": true,
+ "registered": false,
+ "study": "intraday execution-window profile: trades-only spread proxies + volume/vol by ET time-of-day bucket, from minute bars",
+ "window": {
+  "start": "2026-01-01",
+  "end": "2026-06-30"
+ },
+ "source": "massive/polygon minute aggs; GP symbols from results/live_fill_slippage.json",
+ "buckets": [
+  "09:30-09:35",
+  "09:35-10:00",
+  "10:00-11:00",
+  "11:00-12:00",
+  "12:00-14:00",
+  "14:00-15:00",
+  "15:00-15:45",
+  "15:45-16:00"
+ ],
+ "proxies_note": "corwin_schultz_bps / roll_spread_bps / hl_range_bps are TRADES-ONLY spread ESTIMATORS (no NBBO on this plan): proxies reliable for COMPARING times of day, NOT for exact spread levels.",
+ "n_symbols": 47,
+ "n_symbols_with_data": 47,
+ "symbols_unavailable": [],
+ "aggregate_by_bucket": {
+  "09:30-09:35": {
+   "n_names": 47,
+   "corwin_schultz_bps_mean": 15.295621731266285,
+   "corwin_schultz_bps_median": 12.649550619065883,
+   "roll_spread_bps_mean": 88.29566195619479,
+   "roll_spread_bps_median": 83.91791171335737,
+   "hl_range_bps_mean": 76.32732779314911,
+   "hl_range_bps_median": 74.7086747242396,
+   "volume_share_mean": 0.033859324323081884,
+   "volume_share_median": 0.028818695505000068,
+   "realized_vol_bps_mean": 45.56269113284709,
+   "realized_vol_bps_median": 47.07801054691891
+  },
+  "09:35-10:00": {
+   "n_names": 47,
+   "corwin_schultz_bps_mean": 7.945772721711049,
+   "corwin_schultz_bps_median": 6.647422487946595,
+   "roll_spread_bps_mean": 32.5514955523349,
+   "roll_spread_bps_median": 32.17074703865949,
+   "hl_range_bps_mean": 38.472953339241876,
+   "hl_range_bps_median": 37.59814387355488,
+   "volume_share_mean": 0.082288873306653,
+   "volume_share_median": 0.0730756128953603,
+   "realized_vol_bps_mean": 34.69596811458453,
+   "realized_vol_bps_median": 34.76652556992131
+  },
+  "10:00-11:00": {
+   "n_names": 47,
+   "corwin_schultz_bps_mean": 5.1129365897300785,
+   "corwin_schultz_bps_median": 3.6412831894063133,
+   "roll_spread_bps_mean": 17.931757669116095,
+   "roll_spread_bps_median": 16.445529541375123,
+   "hl_range_bps_mean": 24.643001654537287,
+   "hl_range_bps_median": 22.112927403590415,
+   "volume_share_mean": 0.15646154950949512,
+   "volume_share_median": 0.1460415740900914,
+   "realized_vol_bps_mean": 23.061255314072163,
+   "realized_vol_bps_median": 23.011532683728557
+  },
+  "11:00-12:00": {
+   "n_names": 47,
+   "corwin_schultz_bps_mean": 3.5471808238910616,
+   "corwin_schultz_bps_median": 2.2821582805465632,
+   "roll_spread_bps_mean": 12.380749245293767,
+   "roll_spread_bps_median": 11.74063592978817,
+   "hl_range_bps_mean": 17.03437130914557,
+   "hl_range_bps_median": 14.752061340602888,
+   "volume_share_mean": 0.12105564718453198,
+   "volume_share_median": 0.11943470699137473,
+   "realized_vol_bps_mean": 16.54096501961259,
+   "realized_vol_bps_median": 16.36467969502469
+  },
+  "12:00-14:00": {
+   "n_names": 47,
+   "corwin_schultz_bps_mean": 2.838049017800296,
+   "corwin_schultz_bps_median": 1.678050921866946,
+   "roll_spread_bps_mean": 9.862025208986807,
+   "roll_spread_bps_median": 9.32338385491318,
+   "hl_range_bps_mean": 13.684428222323598,
+   "hl_range_bps_median": 11.697529183271632,
+   "volume_share_mean": 0.20185204820162095,
+   "volume_share_median": 0.20129399938277906,
+   "realized_vol_bps_mean": 14.093906512736542,
+   "realized_vol_bps_median": 14.152826490864069
+  },
+  "14:00-15:00": {
+   "n_names": 47,
+   "corwin_schultz_bps_mean": 2.780993853213563,
+   "corwin_schultz_bps_median": 1.8085650914655793,
+   "roll_spread_bps_mean": 10.26075247265736,
+   "roll_spread_bps_median": 9.62271156347179,
+   "hl_range_bps_mean": 13.250244383418027,
+   "hl_range_bps_median": 11.21909234662639,
+   "volume_share_mean": 0.111980596602062,
+   "volume_share_median": 0.1130271518663991,
+   "realized_vol_bps_mean": 13.16606834500684,
+   "realized_vol_bps_median": 13.084608588355811
+  },
+  "15:00-15:45": {
+   "n_names": 47,
+   "corwin_schultz_bps_mean": 3.2530509691456495,
+   "corwin_schultz_bps_median": 2.276514824282813,
+   "roll_spread_bps_mean": 10.121245393518585,
+   "roll_spread_bps_median": 9.979147422761296,
+   "hl_range_bps_mean": 14.863117394181291,
+   "hl_range_bps_median": 13.21917096188038,
+   "volume_share_mean": 0.12676998837717585,
+   "volume_share_median": 0.13252688301409207,
+   "realized_vol_bps_mean": 13.374092506123194,
+   "realized_vol_bps_median": 12.596368301341563
+  },
+  "15:45-16:00": {
+   "n_names": 47,
+   "corwin_schultz_bps_mean": 5.028214606611798,
+   "corwin_schultz_bps_median": 4.624384007482883,
+   "roll_spread_bps_mean": 15.256549825460988,
+   "roll_spread_bps_median": 15.655704640464117,
+   "hl_range_bps_mean": 21.240027496414065,
+   "hl_range_bps_median": 21.13923850500343,
+   "volume_share_mean": 0.16573930763353403,
+   "volume_share_median": 0.1837426926988995,
+   "realized_vol_bps_mean": 15.69245250335633,
+   "realized_vol_bps_median": 16.578007378651797
+  }
+ },
+ "per_name": {
+  "APPF": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 5.7609775749818475,
+    "roll_spread_bps": 111.67099013507581,
+    "hl_range_bps": 45.64950580175871,
+    "volume_share": 0.024215695012972816,
+    "realized_vol_bps": 44.26551142736885,
+    "n_days": 123,
+    "n_minutes": 427
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 3.0491473779328975,
+    "roll_spread_bps": 47.597607190716225,
+    "hl_range_bps": 25.667432901005068,
+    "volume_share": 0.05809339599049168,
+    "realized_vol_bps": 43.98630061289442,
+    "n_days": 123,
+    "n_minutes": 2110
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 1.8831478497312266,
+    "roll_spread_bps": 25.521493587243224,
+    "hl_range_bps": 14.934234852053914,
+    "volume_share": 0.13054877953754557,
+    "realized_vol_bps": 25.6512065992711,
+    "n_days": 123,
+    "n_minutes": 5162
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 0.8311842135066915,
+    "roll_spread_bps": 13.480348141196872,
+    "hl_range_bps": 8.751400753466049,
+    "volume_share": 0.11023762928440406,
+    "realized_vol_bps": 15.639786360504045,
+    "n_days": 123,
+    "n_minutes": 4958
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 0.815755981806039,
+    "roll_spread_bps": 11.818540254892019,
+    "hl_range_bps": 7.728654595387178,
+    "volume_share": 0.22389916461969508,
+    "realized_vol_bps": 13.768111790895043,
+    "n_days": 123,
+    "n_minutes": 9903
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 0.7649517734130282,
+    "roll_spread_bps": 10.786304790044948,
+    "hl_range_bps": 7.147774239840346,
+    "volume_share": 0.12184199993567171,
+    "realized_vol_bps": 12.184327532394576,
+    "n_days": 123,
+    "n_minutes": 5337
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 1.1413603693019077,
+    "roll_spread_bps": 10.498522149949054,
+    "hl_range_bps": 8.205874949018883,
+    "volume_share": 0.1392492178723983,
+    "realized_vol_bps": 11.295709416386266,
+    "n_days": 123,
+    "n_minutes": 4546
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 3.2736937475246517,
+    "roll_spread_bps": 13.428917264656832,
+    "hl_range_bps": 14.477663362930148,
+    "volume_share": 0.1919141177468208,
+    "realized_vol_bps": 12.222346895158315,
+    "n_days": 123,
+    "n_minutes": 1776
+   }
+  },
+  "AXSM": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 8.817929277316635,
+    "roll_spread_bps": 72.92945635480606,
+    "hl_range_bps": 49.16662016285731,
+    "volume_share": 0.031900075808068924,
+    "realized_vol_bps": 31.76626511779638,
+    "n_days": 123,
+    "n_minutes": 491
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 3.5152230234931343,
+    "roll_spread_bps": 33.885725569625876,
+    "hl_range_bps": 22.06115802997313,
+    "volume_share": 0.0727872715142754,
+    "realized_vol_bps": 29.41338802031974,
+    "n_days": 123,
+    "n_minutes": 2302
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 1.6004836627019223,
+    "roll_spread_bps": 17.636205415361733,
+    "hl_range_bps": 12.719894411240078,
+    "volume_share": 0.1460415740900914,
+    "realized_vol_bps": 18.988752572549043,
+    "n_days": 123,
+    "n_minutes": 5252
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 0.8446815110556073,
+    "roll_spread_bps": 13.300650604332061,
+    "hl_range_bps": 7.946514736671743,
+    "volume_share": 0.11208021939793039,
+    "realized_vol_bps": 13.904885229357616,
+    "n_days": 123,
+    "n_minutes": 4812
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 0.5897005063598161,
+    "roll_spread_bps": 11.500309517882602,
+    "hl_range_bps": 6.5810884621238115,
+    "volume_share": 0.18928446491981984,
+    "realized_vol_bps": 12.365407202423047,
+    "n_days": 123,
+    "n_minutes": 8995
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 1.04991462565343,
+    "roll_spread_bps": 12.468241253610582,
+    "hl_range_bps": 7.41420536522728,
+    "volume_share": 0.11959071846873216,
+    "realized_vol_bps": 13.175744778783978,
+    "n_days": 123,
+    "n_minutes": 4923
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 1.049030404962233,
+    "roll_spread_bps": 9.979147422761296,
+    "hl_range_bps": 8.070834549484829,
+    "volume_share": 0.13283116623769817,
+    "realized_vol_bps": 10.989587366846928,
+    "n_days": 123,
+    "n_minutes": 4361
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 3.0654976627169304,
+    "roll_spread_bps": 12.309175953428575,
+    "hl_range_bps": 14.589320183022135,
+    "volume_share": 0.19548450956338373,
+    "realized_vol_bps": 12.311097989384995,
+    "n_days": 123,
+    "n_minutes": 1787
+   }
+  },
+  "BCRX": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 14.921796299262233,
+    "roll_spread_bps": 77.23186524688751,
+    "hl_range_bps": 73.76869309888481,
+    "volume_share": 0.0325359291422553,
+    "realized_vol_bps": 45.355179039856004,
+    "n_days": 123,
+    "n_minutes": 610
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 5.967454679933681,
+    "roll_spread_bps": 23.274605235671338,
+    "hl_range_bps": 30.764867970169867,
+    "volume_share": 0.07688664074037606,
+    "realized_vol_bps": 26.983811689300506,
+    "n_days": 123,
+    "n_minutes": 3055
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 3.479596699705366,
+    "roll_spread_bps": 11.368221433951067,
+    "hl_range_bps": 18.784750933706093,
+    "volume_share": 0.15129112348798848,
+    "realized_vol_bps": 17.746112220730925,
+    "n_days": 123,
+    "n_minutes": 7313
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 2.496043911296786,
+    "roll_spread_bps": 8.727997495581457,
+    "hl_range_bps": 13.277354053616586,
+    "volume_share": 0.11496017857219333,
+    "realized_vol_bps": 13.160550174400678,
+    "n_days": 123,
+    "n_minutes": 7239
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 2.1706233235927286,
+    "roll_spread_bps": 6.9950094072712625,
+    "hl_range_bps": 10.671958137909575,
+    "volume_share": 0.2031378485971562,
+    "realized_vol_bps": 11.197535935928054,
+    "n_days": 123,
+    "n_minutes": 14375
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 2.1405502137676256,
+    "roll_spread_bps": 7.827514148230576,
+    "hl_range_bps": 10.499979140170726,
+    "volume_share": 0.1078995784566711,
+    "realized_vol_bps": 10.950972048729382,
+    "n_days": 123,
+    "n_minutes": 7206
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 2.866034023619353,
+    "roll_spread_bps": 8.827299630060807,
+    "hl_range_bps": 12.94969681672468,
+    "volume_share": 0.13252688301409207,
+    "realized_vol_bps": 12.135809566753078,
+    "n_days": 123,
+    "n_minutes": 5496
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 4.93886456225385,
+    "roll_spread_bps": 15.648659386682024,
+    "hl_range_bps": 21.4700139190546,
+    "volume_share": 0.1807618179892674,
+    "realized_vol_bps": 16.38549770998397,
+    "n_days": 123,
+    "n_minutes": 1844
+   }
+  },
+  "BMNR": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 21.7340557832597,
+    "roll_spread_bps": 64.2543577360402,
+    "hl_range_bps": 84.07628784711798,
+    "volume_share": 0.04398470275893315,
+    "realized_vol_bps": 38.389961465073,
+    "n_days": 123,
+    "n_minutes": 615
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 12.490614141140771,
+    "roll_spread_bps": 22.529807895827574,
+    "hl_range_bps": 48.675085755375406,
+    "volume_share": 0.11628751703875438,
+    "realized_vol_bps": 30.507450744376616,
+    "n_days": 123,
+    "n_minutes": 3075
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 8.900302510672049,
+    "roll_spread_bps": 16.445529541375123,
+    "hl_range_bps": 36.37196475557866,
+    "volume_share": 0.1939758265297094,
+    "realized_vol_bps": 24.545224816882804,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 6.7096956548116236,
+    "roll_spread_bps": 12.372780178843037,
+    "hl_range_bps": 27.672402140473327,
+    "volume_share": 0.139696369369902,
+    "realized_vol_bps": 18.935341316005424,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 5.432365832068489,
+    "roll_spread_bps": 10.267546876389913,
+    "hl_range_bps": 22.725142160373906,
+    "volume_share": 0.20980739059197342,
+    "realized_vol_bps": 16.143699386565245,
+    "n_days": 123,
+    "n_minutes": 14760
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 5.096056729817322,
+    "roll_spread_bps": 10.834563155185363,
+    "hl_range_bps": 21.5031483473972,
+    "volume_share": 0.10159824851503257,
+    "realized_vol_bps": 15.067857387054897,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 5.283799664121345,
+    "roll_spread_bps": 10.48147954481518,
+    "hl_range_bps": 22.119031946604423,
+    "volume_share": 0.09709767788410315,
+    "realized_vol_bps": 15.261896683946379,
+    "n_days": 123,
+    "n_minutes": 5535
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 6.636288769495528,
+    "roll_spread_bps": 18.73757034165102,
+    "hl_range_bps": 27.35544706251211,
+    "volume_share": 0.09755226731159188,
+    "realized_vol_bps": 17.714968209702857,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "CARG": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 6.964212818387263,
+    "roll_spread_bps": 88.47124486634273,
+    "hl_range_bps": 49.17203489728209,
+    "volume_share": 0.022453447658596276,
+    "realized_vol_bps": 41.90465671210004,
+    "n_days": 123,
+    "n_minutes": 477
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 3.136946697065231,
+    "roll_spread_bps": 31.587932010963108,
+    "hl_range_bps": 21.80093920875205,
+    "volume_share": 0.04691667076284922,
+    "realized_vol_bps": 30.165625864245637,
+    "n_days": 123,
+    "n_minutes": 2459
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 1.834769927277172,
+    "roll_spread_bps": 14.402205236516364,
+    "hl_range_bps": 13.666439098414346,
+    "volume_share": 0.1379933956878718,
+    "realized_vol_bps": 17.420768348117317,
+    "n_days": 123,
+    "n_minutes": 6407
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 1.0536227190770222,
+    "roll_spread_bps": 9.438863312158679,
+    "hl_range_bps": 8.994496778289228,
+    "volume_share": 0.12251788420617554,
+    "realized_vol_bps": 12.087579023690825,
+    "n_days": 123,
+    "n_minutes": 6319
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 0.7008135799501345,
+    "roll_spread_bps": 5.467175337378967,
+    "hl_range_bps": 6.430061797438139,
+    "volume_share": 0.19936970862204212,
+    "realized_vol_bps": 9.248244530759804,
+    "n_days": 123,
+    "n_minutes": 12200
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 0.8096864675408804,
+    "roll_spread_bps": 5.874395010005107,
+    "hl_range_bps": 6.69826239423243,
+    "volume_share": 0.12372292559145295,
+    "realized_vol_bps": 8.770536380960177,
+    "n_days": 123,
+    "n_minutes": 6360
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 1.1024496428641637,
+    "roll_spread_bps": 6.915432068747279,
+    "hl_range_bps": 7.839641852555807,
+    "volume_share": 0.15267101203619243,
+    "realized_vol_bps": 8.91202913319419,
+    "n_days": 123,
+    "n_minutes": 5166
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 2.25625929098152,
+    "roll_spread_bps": 10.80539422355434,
+    "hl_range_bps": 13.755776640317134,
+    "volume_share": 0.19435495543481965,
+    "realized_vol_bps": 11.418657071721027,
+    "n_days": 123,
+    "n_minutes": 1821
+   }
+  },
+  "CBRL": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 8.402045293558187,
+    "roll_spread_bps": 83.91791171335737,
+    "hl_range_bps": 62.13559361191597,
+    "volume_share": 0.031334088944283266,
+    "realized_vol_bps": 47.40959127875038,
+    "n_days": 123,
+    "n_minutes": 564
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 4.769528384215097,
+    "roll_spread_bps": 35.05585885358949,
+    "hl_range_bps": 33.13221988446894,
+    "volume_share": 0.06942988350362732,
+    "realized_vol_bps": 36.806488194178094,
+    "n_days": 123,
+    "n_minutes": 2825
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 2.7718793627417213,
+    "roll_spread_bps": 17.78540712769541,
+    "hl_range_bps": 20.707848218391714,
+    "volume_share": 0.14764481929822554,
+    "realized_vol_bps": 24.37651343823562,
+    "n_days": 123,
+    "n_minutes": 6673
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 1.4878689578228683,
+    "roll_spread_bps": 11.356425161457564,
+    "hl_range_bps": 12.774957140064998,
+    "volume_share": 0.11943470699137473,
+    "realized_vol_bps": 16.36467969502469,
+    "n_days": 123,
+    "n_minutes": 6501
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 1.052833682260818,
+    "roll_spread_bps": 9.32338385491318,
+    "hl_range_bps": 9.972776679230877,
+    "volume_share": 0.1956582451500247,
+    "realized_vol_bps": 14.253325335797944,
+    "n_days": 123,
+    "n_minutes": 12413
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 1.0838350281315523,
+    "roll_spread_bps": 10.020105603597173,
+    "hl_range_bps": 9.75112626293264,
+    "volume_share": 0.10953380802934952,
+    "realized_vol_bps": 13.206553315306808,
+    "n_days": 123,
+    "n_minutes": 6455
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 1.6207737337734076,
+    "roll_spread_bps": 9.698101298735837,
+    "hl_range_bps": 12.065798093091505,
+    "volume_share": 0.13107391418834258,
+    "realized_vol_bps": 13.375392441549412,
+    "n_days": 123,
+    "n_minutes": 5181
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 3.9323318113083308,
+    "roll_spread_bps": 16.05535339138997,
+    "hl_range_bps": 20.922783378220142,
+    "volume_share": 0.19589053389477237,
+    "realized_vol_bps": 16.578007378651797,
+    "n_days": 123,
+    "n_minutes": 1833
+   }
+  },
+  "CHWY": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 14.849682682328993,
+    "roll_spread_bps": 66.21566756611664,
+    "hl_range_bps": 74.07096531905461,
+    "volume_share": 0.028080967447365483,
+    "realized_vol_bps": 40.572320663551096,
+    "n_days": 123,
+    "n_minutes": 615
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 7.363906023724728,
+    "roll_spread_bps": 21.545520191947517,
+    "hl_range_bps": 33.86124778156943,
+    "volume_share": 0.0730756128953603,
+    "realized_vol_bps": 24.516634952096886,
+    "n_days": 123,
+    "n_minutes": 3075
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 4.164325310127887,
+    "roll_spread_bps": 11.325746602709565,
+    "hl_range_bps": 20.216300163051034,
+    "volume_share": 0.15267361863534915,
+    "realized_vol_bps": 16.054815527843633,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 2.6401411169594833,
+    "roll_spread_bps": 6.799719701090953,
+    "hl_range_bps": 13.14051049494563,
+    "volume_share": 0.11631006358158015,
+    "realized_vol_bps": 10.856777020722285,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 2.0174734840776964,
+    "roll_spread_bps": 5.857293574101592,
+    "hl_range_bps": 10.463262760933052,
+    "volume_share": 0.19731020826697443,
+    "realized_vol_bps": 9.263577382323462,
+    "n_days": 123,
+    "n_minutes": 14748
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 2.033917496833005,
+    "roll_spread_bps": 5.757011276706761,
+    "hl_range_bps": 10.423229600545802,
+    "volume_share": 0.11443437261697338,
+    "realized_vol_bps": 8.973020418554073,
+    "n_days": 123,
+    "n_minutes": 7379
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 2.4675649493500798,
+    "roll_spread_bps": 7.142994305869487,
+    "hl_range_bps": 12.11357062120467,
+    "volume_share": 0.1343724638574976,
+    "realized_vol_bps": 9.852216021278705,
+    "n_days": 123,
+    "n_minutes": 5535
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 3.7027951200334646,
+    "roll_spread_bps": 12.254875262408136,
+    "hl_range_bps": 17.60857331435729,
+    "volume_share": 0.1837426926988995,
+    "realized_vol_bps": 12.096383475419971,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "CHYM": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 15.274503879095487,
+    "roll_spread_bps": 78.41612656923363,
+    "hl_range_bps": 79.07502662404534,
+    "volume_share": 0.024597697564365098,
+    "realized_vol_bps": 47.07801054691891,
+    "n_days": 123,
+    "n_minutes": 614
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 7.667471233634896,
+    "roll_spread_bps": 26.16515129113226,
+    "hl_range_bps": 39.1511396288243,
+    "volume_share": 0.07074322870322307,
+    "realized_vol_bps": 31.82297983798486,
+    "n_days": 123,
+    "n_minutes": 3057
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 4.386540834031722,
+    "roll_spread_bps": 14.430594884084513,
+    "hl_range_bps": 23.357734241072706,
+    "volume_share": 0.13599922519471336,
+    "realized_vol_bps": 20.665089435333968,
+    "n_days": 123,
+    "n_minutes": 7353
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 2.6207588719204518,
+    "roll_spread_bps": 8.935759817697578,
+    "hl_range_bps": 15.117170584231813,
+    "volume_share": 0.11755158842130999,
+    "realized_vol_bps": 14.256837134768611,
+    "n_days": 123,
+    "n_minutes": 7351
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 1.9072559580964996,
+    "roll_spread_bps": 6.521087554169146,
+    "hl_range_bps": 11.697529183271632,
+    "volume_share": 0.20475208488088872,
+    "realized_vol_bps": 11.791262676659361,
+    "n_days": 123,
+    "n_minutes": 14602
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 2.086007218077174,
+    "roll_spread_bps": 7.665153577983608,
+    "hl_range_bps": 11.771953461140372,
+    "volume_share": 0.12201248522412753,
+    "realized_vol_bps": 11.507112794430931,
+    "n_days": 123,
+    "n_minutes": 7330
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 2.6118245417546175,
+    "roll_spread_bps": 9.685867181997043,
+    "hl_range_bps": 14.036519090427438,
+    "volume_share": 0.14284762797871495,
+    "realized_vol_bps": 12.421874253203535,
+    "n_days": 123,
+    "n_minutes": 5526
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 4.079756902972005,
+    "roll_spread_bps": 16.264607274629693,
+    "hl_range_bps": 21.090604307382332,
+    "volume_share": 0.18149606203265725,
+    "realized_vol_bps": 16.748769433880774,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "CIFR": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 34.94674801585438,
+    "roll_spread_bps": 118.18948734494127,
+    "hl_range_bps": 135.0710002121933,
+    "volume_share": 0.04496228182311057,
+    "realized_vol_bps": 65.65046743455747,
+    "n_days": 123,
+    "n_minutes": 615
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 18.574969218345863,
+    "roll_spread_bps": 40.04479861532156,
+    "hl_range_bps": 74.61329553951035,
+    "volume_share": 0.12009494030349008,
+    "realized_vol_bps": 48.50698478373642,
+    "n_days": 123,
+    "n_minutes": 3075
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 12.167982233760029,
+    "roll_spread_bps": 24.388148452462588,
+    "hl_range_bps": 51.05606624184584,
+    "volume_share": 0.19958706443548105,
+    "realized_vol_bps": 34.78634061543486,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 8.440478333080318,
+    "roll_spread_bps": 16.060103415980866,
+    "hl_range_bps": 36.090403030837685,
+    "volume_share": 0.13361364579385696,
+    "realized_vol_bps": 25.081715024274676,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 6.925155317893765,
+    "roll_spread_bps": 13.519428474240032,
+    "hl_range_bps": 30.01049928684358,
+    "volume_share": 0.21107424986385273,
+    "realized_vol_bps": 21.759919542894014,
+    "n_days": 123,
+    "n_minutes": 14760
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 6.583754805406756,
+    "roll_spread_bps": 15.208459438028871,
+    "hl_range_bps": 28.95440034768636,
+    "volume_share": 0.1074068446053955,
+    "realized_vol_bps": 20.988900401918123,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 6.979302104011505,
+    "roll_spread_bps": 15.328947664016614,
+    "hl_range_bps": 30.418715026044076,
+    "volume_share": 0.10350464762654672,
+    "realized_vol_bps": 21.221587232775708,
+    "n_days": 123,
+    "n_minutes": 5535
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 7.000709390493093,
+    "roll_spread_bps": 18.3601125142718,
+    "hl_range_bps": 30.869443912853505,
+    "volume_share": 0.07975632554826642,
+    "realized_vol_bps": 20.401321829865203,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "CLSK": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 31.70763805829975,
+    "roll_spread_bps": 95.47648837449253,
+    "hl_range_bps": 118.81955902732281,
+    "volume_share": 0.051459221456717136,
+    "realized_vol_bps": 55.34951759295307,
+    "n_days": 123,
+    "n_minutes": 615
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 15.498156867636647,
+    "roll_spread_bps": 37.416206939798755,
+    "hl_range_bps": 64.72783790098873,
+    "volume_share": 0.1200554534400502,
+    "realized_vol_bps": 42.800406125749255,
+    "n_days": 123,
+    "n_minutes": 3075
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 10.608688238885506,
+    "roll_spread_bps": 21.13890601816565,
+    "hl_range_bps": 44.791486874383224,
+    "volume_share": 0.1938171734157896,
+    "realized_vol_bps": 31.227629391427993,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 7.317582864936207,
+    "roll_spread_bps": 14.65514546315148,
+    "hl_range_bps": 31.472982170517206,
+    "volume_share": 0.12942542295530415,
+    "realized_vol_bps": 22.401118176190653,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 5.7917371281652805,
+    "roll_spread_bps": 11.485322676500434,
+    "hl_range_bps": 25.606796261948276,
+    "volume_share": 0.20218155512080685,
+    "realized_vol_bps": 19.16129033537594,
+    "n_days": 123,
+    "n_minutes": 14760
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 5.733004448862705,
+    "roll_spread_bps": 14.0262437430069,
+    "hl_range_bps": 25.422208329477,
+    "volume_share": 0.11115297407337683,
+    "realized_vol_bps": 19.079632558192028,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 6.196620030962208,
+    "roll_spread_bps": 13.500364015906666,
+    "hl_range_bps": 27.381049990385147,
+    "volume_share": 0.1052834334824451,
+    "realized_vol_bps": 19.97396824025799,
+    "n_days": 123,
+    "n_minutes": 5535
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 7.116116115678324,
+    "roll_spread_bps": 18.708805767213807,
+    "hl_range_bps": 29.665102820549563,
+    "volume_share": 0.08662476605551013,
+    "realized_vol_bps": 20.365326351468426,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "DAVE": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 11.46799303117901,
+    "roll_spread_bps": 142.5804141150535,
+    "hl_range_bps": 75.40443017992004,
+    "volume_share": 0.032192467435410106,
+    "realized_vol_bps": 68.92856797585182,
+    "n_days": 123,
+    "n_minutes": 499
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 4.958929097746379,
+    "roll_spread_bps": 63.476240490866445,
+    "hl_range_bps": 40.66393815723374,
+    "volume_share": 0.08641224679072708,
+    "realized_vol_bps": 58.01449199417128,
+    "n_days": 123,
+    "n_minutes": 2334
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 3.012854957357185,
+    "roll_spread_bps": 37.78785826791136,
+    "hl_range_bps": 24.694607856362683,
+    "volume_share": 0.15833610098343623,
+    "realized_vol_bps": 39.35246981832983,
+    "n_days": 123,
+    "n_minutes": 5094
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 1.57518753053059,
+    "roll_spread_bps": 30.200088172582262,
+    "hl_range_bps": 15.985930084822536,
+    "volume_share": 0.11942089984446354,
+    "realized_vol_bps": 30.30429636365236,
+    "n_days": 123,
+    "n_minutes": 4544
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 1.3634730264387298,
+    "roll_spread_bps": 25.270882998919966,
+    "hl_range_bps": 13.830704320427197,
+    "volume_share": 0.2066876102377392,
+    "realized_vol_bps": 26.934808523325987,
+    "n_days": 123,
+    "n_minutes": 8418
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 1.3442002279918632,
+    "roll_spread_bps": 23.87437882421264,
+    "hl_range_bps": 13.233782536366277,
+    "volume_share": 0.11457116748098001,
+    "realized_vol_bps": 23.96155077681506,
+    "n_days": 123,
+    "n_minutes": 4428
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 1.7957128201142158,
+    "roll_spread_bps": 21.789898586016694,
+    "hl_range_bps": 14.902011971498574,
+    "volume_share": 0.12377253163552916,
+    "realized_vol_bps": 22.512279253661664,
+    "n_days": 123,
+    "n_minutes": 3905
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 5.433662776132368,
+    "roll_spread_bps": 26.08532231165387,
+    "hl_range_bps": 26.466899066813507,
+    "volume_share": 0.15860697559171458,
+    "realized_vol_bps": 24.049891277957975,
+    "n_days": 123,
+    "n_minutes": 1739
+   }
+  },
+  "DJT": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 12.253292705292226,
+    "roll_spread_bps": 51.102823259016105,
+    "hl_range_bps": 60.22614661823288,
+    "volume_share": 0.047558199497734197,
+    "realized_vol_bps": 33.65186903308706,
+    "n_days": 123,
+    "n_minutes": 615
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 6.647422487946595,
+    "roll_spread_bps": 19.507108561577883,
+    "hl_range_bps": 30.867613398906,
+    "volume_share": 0.1042601782212084,
+    "realized_vol_bps": 23.47408867691914,
+    "n_days": 123,
+    "n_minutes": 3073
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 3.9494639531389337,
+    "roll_spread_bps": 11.660769148623391,
+    "hl_range_bps": 20.015147765565846,
+    "volume_share": 0.17843235205441413,
+    "realized_vol_bps": 16.956323175011683,
+    "n_days": 123,
+    "n_minutes": 7358
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 2.820345852715936,
+    "roll_spread_bps": 8.68949124901161,
+    "hl_range_bps": 14.513464288102083,
+    "volume_share": 0.12826906452183134,
+    "realized_vol_bps": 13.408275496192948,
+    "n_days": 123,
+    "n_minutes": 7336
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 2.238434302940013,
+    "roll_spread_bps": 6.678872027022512,
+    "hl_range_bps": 11.849562758487243,
+    "volume_share": 0.21157292651477766,
+    "realized_vol_bps": 11.80804504080921,
+    "n_days": 123,
+    "n_minutes": 14535
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 2.1083010557475372,
+    "roll_spread_bps": 8.275591960145931,
+    "hl_range_bps": 11.21909234662639,
+    "volume_share": 0.10451115632042572,
+    "realized_vol_bps": 10.855584346912467,
+    "n_days": 123,
+    "n_minutes": 7255
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 2.4927295673637526,
+    "roll_spread_bps": 8.428160257090166,
+    "hl_range_bps": 13.21917096188038,
+    "volume_share": 0.10560312929832857,
+    "realized_vol_bps": 12.338926645225639,
+    "n_days": 123,
+    "n_minutes": 5509
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 4.624384007482883,
+    "roll_spread_bps": 15.655704640464117,
+    "hl_range_bps": 21.385697153988495,
+    "volume_share": 0.11979299357127997,
+    "realized_vol_bps": 17.89819146749941,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "DOC": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 6.273418635970539,
+    "roll_spread_bps": 36.29497781210408,
+    "hl_range_bps": 35.14264519830926,
+    "volume_share": 0.02410195707871021,
+    "realized_vol_bps": 21.01044601601717,
+    "n_days": 123,
+    "n_minutes": 615
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 3.1378239341711773,
+    "roll_spread_bps": 11.524346737368058,
+    "hl_range_bps": 15.661063989705253,
+    "volume_share": 0.05420152244184349,
+    "realized_vol_bps": 12.836940262302274,
+    "n_days": 123,
+    "n_minutes": 3074
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 2.1896016474660587,
+    "roll_spread_bps": 5.208079841866182,
+    "hl_range_bps": 10.42220572373743,
+    "volume_share": 0.12331357721070195,
+    "realized_vol_bps": 8.681204026155225,
+    "n_days": 123,
+    "n_minutes": 7377
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 1.8524981567796017,
+    "roll_spread_bps": 4.617443380744438,
+    "hl_range_bps": 8.189098883173106,
+    "volume_share": 0.13011824038405087,
+    "realized_vol_bps": 6.905348345605482,
+    "n_days": 123,
+    "n_minutes": 7375
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 1.5131391156455734,
+    "roll_spread_bps": 3.197492528259245,
+    "hl_range_bps": 6.599089956448312,
+    "volume_share": 0.21589276550097405,
+    "realized_vol_bps": 5.760896278305897,
+    "n_days": 123,
+    "n_minutes": 14738
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 1.6500120470845612,
+    "roll_spread_bps": 4.264423920249005,
+    "hl_range_bps": 6.833729229413744,
+    "volume_share": 0.12416792576016027,
+    "realized_vol_bps": 5.776639994655049,
+    "n_days": 123,
+    "n_minutes": 7374
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 1.9373336867744035,
+    "roll_spread_bps": 4.580482522143602,
+    "hl_range_bps": 7.952738130251092,
+    "volume_share": 0.15131197600437366,
+    "realized_vol_bps": 6.294242948943472,
+    "n_days": 123,
+    "n_minutes": 5535
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 2.8584969406726177,
+    "roll_spread_bps": 8.386542941715156,
+    "hl_range_bps": 12.051176570271657,
+    "volume_share": 0.17689203561918554,
+    "realized_vol_bps": 8.831803316293568,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "DPZ": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 7.490813958231782,
+    "roll_spread_bps": 44.490581442480305,
+    "hl_range_bps": 40.98660101210554,
+    "volume_share": 0.028818695505000068,
+    "realized_vol_bps": 27.759414409088492,
+    "n_days": 123,
+    "n_minutes": 596
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 3.7171778991201014,
+    "roll_spread_bps": 15.624761810734247,
+    "hl_range_bps": 20.46732886381424,
+    "volume_share": 0.07043153546636409,
+    "realized_vol_bps": 18.488736462235668,
+    "n_days": 123,
+    "n_minutes": 2949
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 2.0942096521578484,
+    "roll_spread_bps": 9.32055994872969,
+    "hl_range_bps": 11.889539834836482,
+    "volume_share": 0.14305335896757884,
+    "realized_vol_bps": 11.612179756860613,
+    "n_days": 123,
+    "n_minutes": 7062
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 1.288940571448126,
+    "roll_spread_bps": 6.215165345625313,
+    "hl_range_bps": 7.728355376157238,
+    "volume_share": 0.11326613007019382,
+    "realized_vol_bps": 8.00503902269685,
+    "n_days": 123,
+    "n_minutes": 6932
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 1.0442834966402739,
+    "roll_spread_bps": 5.047372383044368,
+    "hl_range_bps": 6.388600123369392,
+    "volume_share": 0.2059374213655056,
+    "realized_vol_bps": 6.864855831588085,
+    "n_days": 123,
+    "n_minutes": 13789
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 1.0670214133352243,
+    "roll_spread_bps": 4.881549742083095,
+    "hl_range_bps": 6.3021281376193645,
+    "volume_share": 0.12321009521842902,
+    "realized_vol_bps": 6.30957533088832,
+    "n_days": 123,
+    "n_minutes": 7096
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 1.3620027816890083,
+    "roll_spread_bps": 4.461275822754802,
+    "hl_range_bps": 7.042073957073715,
+    "volume_share": 0.13032935071324142,
+    "realized_vol_bps": 6.338326805436822,
+    "n_days": 123,
+    "n_minutes": 5460
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 2.374812305471355,
+    "roll_spread_bps": 7.871377379347478,
+    "hl_range_bps": 11.024316170961521,
+    "volume_share": 0.18495341269368712,
+    "realized_vol_bps": 8.103324660526827,
+    "n_days": 123,
+    "n_minutes": 1844
+   }
+  },
+  "DXC": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 10.775204506966274,
+    "roll_spread_bps": 80.72460089371259,
+    "hl_range_bps": 70.00407475035935,
+    "volume_share": 0.01934966396370658,
+    "realized_vol_bps": 49.967309537571104,
+    "n_days": 123,
+    "n_minutes": 591
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 5.558860464792044,
+    "roll_spread_bps": 26.32121641806554,
+    "hl_range_bps": 32.93919407374141,
+    "volume_share": 0.057243172217174614,
+    "realized_vol_bps": 30.655543925546713,
+    "n_days": 123,
+    "n_minutes": 3004
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 3.4304313399028854,
+    "roll_spread_bps": 14.102340533526368,
+    "hl_range_bps": 19.118700762929407,
+    "volume_share": 0.12923827018986148,
+    "realized_vol_bps": 18.47747703462433,
+    "n_days": 123,
+    "n_minutes": 7302
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 2.0572194580357865,
+    "roll_spread_bps": 8.598834106663482,
+    "hl_range_bps": 11.970585869966445,
+    "volume_share": 0.10629423717797785,
+    "realized_vol_bps": 12.271268073092712,
+    "n_days": 123,
+    "n_minutes": 7253
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 1.643281737492099,
+    "roll_spread_bps": 6.454186788771168,
+    "hl_range_bps": 9.594203585407934,
+    "volume_share": 0.2026207827110509,
+    "realized_vol_bps": 10.63370132847807,
+    "n_days": 123,
+    "n_minutes": 14388
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 1.8085650914655793,
+    "roll_spread_bps": 7.815646385155025,
+    "hl_range_bps": 9.707331984451748,
+    "volume_share": 0.12069789269920092,
+    "realized_vol_bps": 10.128124642704979,
+    "n_days": 123,
+    "n_minutes": 7222
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 2.2753943779275256,
+    "roll_spread_bps": 7.358564391883492,
+    "hl_range_bps": 11.713640043152632,
+    "volume_share": 0.15234821914876487,
+    "realized_vol_bps": 10.849912278388482,
+    "n_days": 123,
+    "n_minutes": 5501
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 4.160236313812779,
+    "roll_spread_bps": 13.286850764700093,
+    "hl_range_bps": 18.736978270851704,
+    "volume_share": 0.21220776189226284,
+    "realized_vol_bps": 14.012993292729405,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "DXYZ": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 21.866192082920684,
+    "roll_spread_bps": 113.38658759592849,
+    "hl_range_bps": 102.59675620151896,
+    "volume_share": 0.06861428558954638,
+    "realized_vol_bps": 62.533843439420416,
+    "n_days": 123,
+    "n_minutes": 608
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 14.12948317951395,
+    "roll_spread_bps": 35.9109002984369,
+    "hl_range_bps": 61.19620463773994,
+    "volume_share": 0.15854039009881524,
+    "realized_vol_bps": 45.98326751419702,
+    "n_days": 123,
+    "n_minutes": 3049
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 8.860976235344728,
+    "roll_spread_bps": 23.267717048535044,
+    "hl_range_bps": 38.160137956529844,
+    "volume_share": 0.21422571077494185,
+    "realized_vol_bps": 31.274539134428586,
+    "n_days": 123,
+    "n_minutes": 7187
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 6.381970594436418,
+    "roll_spread_bps": 21.104402990423925,
+    "hl_range_bps": 28.396784376662257,
+    "volume_share": 0.13865845562994314,
+    "realized_vol_bps": 25.646589045955373,
+    "n_days": 123,
+    "n_minutes": 6975
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 4.60883669231425,
+    "roll_spread_bps": 19.077034466387655,
+    "hl_range_bps": 22.09859100202379,
+    "volume_share": 0.18848117701100847,
+    "realized_vol_bps": 22.72557441591715,
+    "n_days": 123,
+    "n_minutes": 13214
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 4.062517517575053,
+    "roll_spread_bps": 18.300757480649988,
+    "hl_range_bps": 19.592965037930696,
+    "volume_share": 0.08138488903350702,
+    "realized_vol_bps": 20.289773447592488,
+    "n_days": 123,
+    "n_minutes": 6526
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 5.016412362563873,
+    "roll_spread_bps": 17.140763728459657,
+    "hl_range_bps": 22.363836364879276,
+    "volume_share": 0.08358987842246664,
+    "realized_vol_bps": 21.2741654557903,
+    "n_days": 123,
+    "n_minutes": 5112
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 8.098854582548217,
+    "roll_spread_bps": 21.23112799252807,
+    "hl_range_bps": 31.969387923027757,
+    "volume_share": 0.06650521343977119,
+    "realized_vol_bps": 22.68508176013434,
+    "n_days": 123,
+    "n_minutes": 1817
+   }
+  },
+  "EOSE": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 40.87018223693646,
+    "roll_spread_bps": 127.25034653967747,
+    "hl_range_bps": 151.01856230551624,
+    "volume_share": 0.04915887498328153,
+    "realized_vol_bps": 74.45466672400482,
+    "n_days": 123,
+    "n_minutes": 615
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 19.20041696201681,
+    "roll_spread_bps": 45.87116905104165,
+    "hl_range_bps": 79.81642901069378,
+    "volume_share": 0.12438263708357569,
+    "realized_vol_bps": 52.80933416144619,
+    "n_days": 123,
+    "n_minutes": 3075
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 12.381743223536748,
+    "roll_spread_bps": 23.90421208088889,
+    "hl_range_bps": 51.68253093242934,
+    "volume_share": 0.18899427908563074,
+    "realized_vol_bps": 35.85835121865663,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 9.36105840144078,
+    "roll_spread_bps": 16.509378413390404,
+    "hl_range_bps": 36.685002681292346,
+    "volume_share": 0.13781364607855806,
+    "realized_vol_bps": 26.081293869354553,
+    "n_days": 123,
+    "n_minutes": 7379
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 7.2116641953512275,
+    "roll_spread_bps": 12.735638151782831,
+    "hl_range_bps": 29.454104017148225,
+    "volume_share": 0.20727926697708754,
+    "realized_vol_bps": 21.820386364200246,
+    "n_days": 123,
+    "n_minutes": 14759
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 7.272397584039009,
+    "roll_spread_bps": 14.377457392168473,
+    "hl_range_bps": 28.701265086596262,
+    "volume_share": 0.10435709163902544,
+    "realized_vol_bps": 21.057450924411658,
+    "n_days": 123,
+    "n_minutes": 7378
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 7.827544501595726,
+    "roll_spread_bps": 16.343611299647108,
+    "hl_range_bps": 30.574423347587654,
+    "volume_share": 0.09963189800622356,
+    "realized_vol_bps": 21.8089319395998,
+    "n_days": 123,
+    "n_minutes": 5534
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 9.248282327211939,
+    "roll_spread_bps": 26.33983037526336,
+    "hl_range_bps": 35.32775367024355,
+    "volume_share": 0.08838230614661743,
+    "realized_vol_bps": 24.967592423633715,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "EVR": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 4.187219896055052,
+    "roll_spread_bps": 88.07452441815005,
+    "hl_range_bps": 48.51919370979612,
+    "volume_share": 0.01675515304816709,
+    "realized_vol_bps": 32.04709349047549,
+    "n_days": 122,
+    "n_minutes": 430
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 3.910314572102114,
+    "roll_spread_bps": 32.17074703865949,
+    "hl_range_bps": 24.938222947690843,
+    "volume_share": 0.055965820019490034,
+    "realized_vol_bps": 30.7923700628048,
+    "n_days": 123,
+    "n_minutes": 2474
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 2.4477818825750983,
+    "roll_spread_bps": 18.2822168121149,
+    "hl_range_bps": 15.851604925791765,
+    "volume_share": 0.1284596705279331,
+    "realized_vol_bps": 19.798666783542515,
+    "n_days": 123,
+    "n_minutes": 6286
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 1.59469843176246,
+    "roll_spread_bps": 12.048627597116264,
+    "hl_range_bps": 10.623394205017966,
+    "volume_share": 0.1159965483565011,
+    "realized_vol_bps": 13.490550490249172,
+    "n_days": 123,
+    "n_minutes": 6166
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 1.1633015944575453,
+    "roll_spread_bps": 10.061843219757824,
+    "hl_range_bps": 8.218027012344688,
+    "volume_share": 0.19711915760099405,
+    "realized_vol_bps": 11.416016034595446,
+    "n_days": 123,
+    "n_minutes": 11813
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 1.2006347390319883,
+    "roll_spread_bps": 9.223354138234711,
+    "hl_range_bps": 8.27207154747192,
+    "volume_share": 0.11631383926933644,
+    "realized_vol_bps": 10.439407690690391,
+    "n_days": 123,
+    "n_minutes": 6312
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 1.8021498931416968,
+    "roll_spread_bps": 8.471019316675475,
+    "hl_range_bps": 9.453257393408752,
+    "volume_share": 0.13697900393040172,
+    "realized_vol_bps": 9.73277575128066,
+    "n_days": 123,
+    "n_minutes": 5175
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 3.5472207710884867,
+    "roll_spread_bps": 10.991876278670905,
+    "hl_range_bps": 15.37856551248241,
+    "volume_share": 0.2325470280036656,
+    "realized_vol_bps": 11.196332610878097,
+    "n_days": 123,
+    "n_minutes": 1834
+   }
+  },
+  "EXPD": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 3.925235627498428,
+    "roll_spread_bps": 50.70636417583391,
+    "hl_range_bps": 28.394199809324974,
+    "volume_share": 0.02490952244580711,
+    "realized_vol_bps": 23.20807200252875,
+    "n_days": 123,
+    "n_minutes": 495
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 1.5957981876579612,
+    "roll_spread_bps": 15.899990933018705,
+    "hl_range_bps": 12.428712026629789,
+    "volume_share": 0.05191289926883207,
+    "realized_vol_bps": 16.693971295464507,
+    "n_days": 123,
+    "n_minutes": 2540
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 1.1955671756127442,
+    "roll_spread_bps": 8.02803063429918,
+    "hl_range_bps": 9.328265401190638,
+    "volume_share": 0.13143301626156767,
+    "realized_vol_bps": 11.765728548629436,
+    "n_days": 123,
+    "n_minutes": 6325
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 0.5979927572222404,
+    "roll_spread_bps": 5.091070193968728,
+    "hl_range_bps": 5.468165385767767,
+    "volume_share": 0.110848900685792,
+    "realized_vol_bps": 7.439280344900558,
+    "n_days": 123,
+    "n_minutes": 6204
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 0.4476097228428796,
+    "roll_spread_bps": 3.825330985184362,
+    "hl_range_bps": 4.157925336984972,
+    "volume_share": 0.18593504433350216,
+    "realized_vol_bps": 6.208764968923907,
+    "n_days": 123,
+    "n_minutes": 11903
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 0.46650580445172113,
+    "roll_spread_bps": 3.931710930668943,
+    "hl_range_bps": 4.269014941734186,
+    "volume_share": 0.1130271518663991,
+    "realized_vol_bps": 5.674879986031527,
+    "n_days": 123,
+    "n_minutes": 6345
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 0.7162983646252191,
+    "roll_spread_bps": 4.15192525580116,
+    "hl_range_bps": 5.235944367610097,
+    "volume_share": 0.15160785707281602,
+    "realized_vol_bps": 5.764669433264597,
+    "n_days": 123,
+    "n_minutes": 5231
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 1.8107772854192707,
+    "roll_spread_bps": 7.379768890089319,
+    "hl_range_bps": 9.976083249681539,
+    "volume_share": 0.2303256080652839,
+    "realized_vol_bps": 7.8767984365810735,
+    "n_days": 123,
+    "n_minutes": 1840
+   }
+  },
+  "FICO": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 17.16951864537866,
+    "roll_spread_bps": 89.75967814456047,
+    "hl_range_bps": 77.70685784000271,
+    "volume_share": 0.029362840521524033,
+    "realized_vol_bps": 47.76645550139302,
+    "n_days": 123,
+    "n_minutes": 591
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 8.476919383248159,
+    "roll_spread_bps": 26.957316389455336,
+    "hl_range_bps": 39.04918721098244,
+    "volume_share": 0.07670388945834974,
+    "realized_vol_bps": 30.51755489609835,
+    "n_days": 123,
+    "n_minutes": 3033
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 4.835128473886538,
+    "roll_spread_bps": 15.579933157089918,
+    "hl_range_bps": 22.74374910295513,
+    "volume_share": 0.14601083498507214,
+    "realized_vol_bps": 18.929953591651337,
+    "n_days": 123,
+    "n_minutes": 7254
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 3.1289181494222404,
+    "roll_spread_bps": 10.704698207809788,
+    "hl_range_bps": 15.299086471133258,
+    "volume_share": 0.11868499860773385,
+    "realized_vol_bps": 13.785063066301463,
+    "n_days": 123,
+    "n_minutes": 7091
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 2.5711478029113026,
+    "roll_spread_bps": 9.351550608496987,
+    "hl_range_bps": 12.62080969179711,
+    "volume_share": 0.2027267747993834,
+    "realized_vol_bps": 11.788058928420334,
+    "n_days": 123,
+    "n_minutes": 14133
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 2.7087596477851714,
+    "roll_spread_bps": 8.84490218947024,
+    "hl_range_bps": 12.44500466879067,
+    "volume_share": 0.12344038878128752,
+    "realized_vol_bps": 10.900978630156326,
+    "n_days": 123,
+    "n_minutes": 7191
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 2.8386220249800957,
+    "roll_spread_bps": 7.517453364519256,
+    "hl_range_bps": 13.288957605902135,
+    "volume_share": 0.1351455499845841,
+    "realized_vol_bps": 10.712507191611513,
+    "n_days": 123,
+    "n_minutes": 5459
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 4.863380230709261,
+    "roll_spread_bps": 13.0310668466219,
+    "hl_range_bps": 19.212247929141668,
+    "volume_share": 0.16792472286206528,
+    "realized_vol_bps": 12.919713623925313,
+    "n_days": 123,
+    "n_minutes": 1844
+   }
+  },
+  "FUN": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 12.649550619065883,
+    "roll_spread_bps": 107.11220184569237,
+    "hl_range_bps": 74.7086747242396,
+    "volume_share": 0.027239678660366595,
+    "realized_vol_bps": 52.724687201850074,
+    "n_days": 123,
+    "n_minutes": 550
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 6.185304817428782,
+    "roll_spread_bps": 37.025459492074994,
+    "hl_range_bps": 36.622319436844215,
+    "volume_share": 0.06973708546149829,
+    "realized_vol_bps": 38.137766530135146,
+    "n_days": 123,
+    "n_minutes": 2880
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 3.4037335534622306,
+    "roll_spread_bps": 15.95995437626962,
+    "hl_range_bps": 22.112927403590415,
+    "volume_share": 0.1453967039399353,
+    "realized_vol_bps": 23.710133178736935,
+    "n_days": 123,
+    "n_minutes": 7010
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 2.2648592466888613,
+    "roll_spread_bps": 12.754177848177992,
+    "hl_range_bps": 14.752061340602888,
+    "volume_share": 0.12300793996065484,
+    "realized_vol_bps": 16.825407737800806,
+    "n_days": 123,
+    "n_minutes": 6846
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 1.452038726811498,
+    "roll_spread_bps": 8.916264195017485,
+    "hl_range_bps": 11.018425888366918,
+    "volume_share": 0.1918480299265263,
+    "realized_vol_bps": 14.152826490864069,
+    "n_days": 123,
+    "n_minutes": 13362
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 1.5450048234334919,
+    "roll_spread_bps": 8.821621732722969,
+    "hl_range_bps": 10.876670665422713,
+    "volume_share": 0.11085333478758404,
+    "realized_vol_bps": 13.162080468340825,
+    "n_days": 123,
+    "n_minutes": 6814
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 2.0896279772408417,
+    "roll_spread_bps": 10.019487567684802,
+    "hl_range_bps": 12.864821907137523,
+    "volume_share": 0.1298710059015362,
+    "realized_vol_bps": 13.459091048634395,
+    "n_days": 123,
+    "n_minutes": 5374
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 3.873681672296854,
+    "roll_spread_bps": 15.685736764445124,
+    "hl_range_bps": 21.13923850500343,
+    "volume_share": 0.20204622136189845,
+    "realized_vol_bps": 16.72942883935309,
+    "n_days": 123,
+    "n_minutes": 1842
+   }
+  },
+  "GWW": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 3.5191200775173708,
+    "roll_spread_bps": 55.376370218460195,
+    "hl_range_bps": 32.96436902642333,
+    "volume_share": 0.024450674820333602,
+    "realized_vol_bps": 23.110195374984368,
+    "n_days": 123,
+    "n_minutes": 429
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 1.4156058694893519,
+    "roll_spread_bps": 20.129870666902008,
+    "hl_range_bps": 11.675050526122199,
+    "volume_share": 0.04620745355566629,
+    "realized_vol_bps": 19.401734649901822,
+    "n_days": 123,
+    "n_minutes": 2108
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 1.0647488586130875,
+    "roll_spread_bps": 11.629777171049525,
+    "hl_range_bps": 8.292986975544927,
+    "volume_share": 0.13640321974848557,
+    "realized_vol_bps": 12.720672767834198,
+    "n_days": 123,
+    "n_minutes": 5508
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 0.7015969434831495,
+    "roll_spread_bps": 7.351191293494291,
+    "hl_range_bps": 5.479389463475147,
+    "volume_share": 0.11753951283987435,
+    "realized_vol_bps": 8.68313512177078,
+    "n_days": 123,
+    "n_minutes": 5219
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 0.45805475768761506,
+    "roll_spread_bps": 5.942257865453158,
+    "hl_range_bps": 4.073663867287742,
+    "volume_share": 0.1892793725283892,
+    "realized_vol_bps": 7.15739877250885,
+    "n_days": 123,
+    "n_minutes": 9970
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 0.5264888240745583,
+    "roll_spread_bps": 5.669852279507096,
+    "hl_range_bps": 4.145016050681125,
+    "volume_share": 0.11823958877669925,
+    "realized_vol_bps": 6.479136208012579,
+    "n_days": 123,
+    "n_minutes": 5338
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 0.6828452191160364,
+    "roll_spread_bps": 5.259006873984841,
+    "hl_range_bps": 4.71157649731607,
+    "volume_share": 0.15262477505402386,
+    "realized_vol_bps": 6.046637670391653,
+    "n_days": 123,
+    "n_minutes": 4634
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 1.8211142503990712,
+    "roll_spread_bps": 7.074303583074149,
+    "hl_range_bps": 9.263149077191184,
+    "volume_share": 0.2152554026765279,
+    "realized_vol_bps": 7.520127546520941,
+    "n_days": 123,
+    "n_minutes": 1795
+   }
+  },
+  "HRB": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 8.69679665479147,
+    "roll_spread_bps": 87.02361838052164,
+    "hl_range_bps": 53.224091067108695,
+    "volume_share": 0.01912919295717193,
+    "realized_vol_bps": 41.851427285565016,
+    "n_days": 123,
+    "n_minutes": 570
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 4.610957299064257,
+    "roll_spread_bps": 25.492743524918133,
+    "hl_range_bps": 27.37429666654814,
+    "volume_share": 0.052352630191838924,
+    "realized_vol_bps": 26.980965691864466,
+    "n_days": 123,
+    "n_minutes": 2920
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 2.446114538322182,
+    "roll_spread_bps": 11.489636307812901,
+    "hl_range_bps": 15.513237576392106,
+    "volume_share": 0.12836965556517227,
+    "realized_vol_bps": 15.806334697034163,
+    "n_days": 123,
+    "n_minutes": 7073
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 1.3807209521882238,
+    "roll_spread_bps": 7.187961546562294,
+    "hl_range_bps": 9.703798924324289,
+    "volume_share": 0.11035907071940722,
+    "realized_vol_bps": 10.446291573132548,
+    "n_days": 123,
+    "n_minutes": 7003
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 1.1351244155581033,
+    "roll_spread_bps": 4.794066735624597,
+    "hl_range_bps": 7.884414847971764,
+    "volume_share": 0.20129399938277906,
+    "realized_vol_bps": 8.829954882655061,
+    "n_days": 123,
+    "n_minutes": 13934
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 1.0727571305583923,
+    "roll_spread_bps": 5.34851483012469,
+    "hl_range_bps": 7.488205232540448,
+    "volume_share": 0.11679129053776165,
+    "realized_vol_bps": 7.946754859951539,
+    "n_days": 123,
+    "n_minutes": 7092
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 1.507398279057442,
+    "roll_spread_bps": 5.721474818309664,
+    "hl_range_bps": 9.217498073739934,
+    "volume_share": 0.1507799976059276,
+    "realized_vol_bps": 8.555720657955142,
+    "n_days": 123,
+    "n_minutes": 5474
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 2.790862372888375,
+    "roll_spread_bps": 9.977479619664104,
+    "hl_range_bps": 14.383453986509359,
+    "volume_share": 0.22092416303994136,
+    "realized_vol_bps": 11.141329833455162,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "JLL": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 3.902511598320067,
+    "roll_spread_bps": 64.71918531963959,
+    "hl_range_bps": 43.81899069087054,
+    "volume_share": 0.019187071397963374,
+    "realized_vol_bps": 29.343762772320346,
+    "n_days": 123,
+    "n_minutes": 470
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 2.155143173083725,
+    "roll_spread_bps": 25.285989152701873,
+    "hl_range_bps": 17.15695936672069,
+    "volume_share": 0.041852960117312384,
+    "realized_vol_bps": 24.30875546551877,
+    "n_days": 123,
+    "n_minutes": 2492
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 1.6365003489105925,
+    "roll_spread_bps": 13.70838984024127,
+    "hl_range_bps": 12.067292461666772,
+    "volume_share": 0.12044762485329333,
+    "realized_vol_bps": 16.21404715261226,
+    "n_days": 123,
+    "n_minutes": 6306
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 0.950888062562102,
+    "roll_spread_bps": 8.432360475355278,
+    "hl_range_bps": 7.946737716643141,
+    "volume_share": 0.11531266948934737,
+    "realized_vol_bps": 11.095862034376069,
+    "n_days": 123,
+    "n_minutes": 6200
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 0.8310741677749414,
+    "roll_spread_bps": 6.808088518174836,
+    "hl_range_bps": 6.706128817618533,
+    "volume_share": 0.2064840582029968,
+    "realized_vol_bps": 9.560812295164167,
+    "n_days": 123,
+    "n_minutes": 12185
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 0.9835440668872143,
+    "roll_spread_bps": 6.573834670063403,
+    "hl_range_bps": 6.838252284790473,
+    "volume_share": 0.12447180775002231,
+    "realized_vol_bps": 8.732905539156665,
+    "n_days": 123,
+    "n_minutes": 6511
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 1.1748494639963505,
+    "roll_spread_bps": 6.183529837347996,
+    "hl_range_bps": 7.712483164504319,
+    "volume_share": 0.14542456503025433,
+    "realized_vol_bps": 8.321040526113704,
+    "n_days": 123,
+    "n_minutes": 5241
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 2.9347490936071585,
+    "roll_spread_bps": 9.774230887307686,
+    "hl_range_bps": 13.595762633624858,
+    "volume_share": 0.22681924315881008,
+    "realized_vol_bps": 10.345829562975402,
+    "n_days": 123,
+    "n_minutes": 1834
+   }
+  },
+  "KEEL": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 39.30941481460406,
+    "roll_spread_bps": 107.50182849867291,
+    "hl_range_bps": 158.92376453025784,
+    "volume_share": 0.05035576463888825,
+    "realized_vol_bps": 70.99479798221581,
+    "n_days": 60,
+    "n_minutes": 300
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 21.435663212618675,
+    "roll_spread_bps": 34.08416581629365,
+    "hl_range_bps": 79.47576474985118,
+    "volume_share": 0.12780109687475166,
+    "realized_vol_bps": 50.9174946258224,
+    "n_days": 60,
+    "n_minutes": 1500
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 16.929197981719074,
+    "roll_spread_bps": 25.070396601369783,
+    "hl_range_bps": 55.63835780935936,
+    "volume_share": 0.19570609945398856,
+    "realized_vol_bps": 36.69844902731793,
+    "n_days": 60,
+    "n_minutes": 3600
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 14.069018177623049,
+    "roll_spread_bps": 21.059374589832046,
+    "hl_range_bps": 42.54183197196968,
+    "volume_share": 0.13621443880876644,
+    "realized_vol_bps": 28.063898506541825,
+    "n_days": 60,
+    "n_minutes": 3600
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 12.582289341157264,
+    "roll_spread_bps": 16.21342682096069,
+    "hl_range_bps": 35.603367518349,
+    "volume_share": 0.20029638078335668,
+    "realized_vol_bps": 23.542644769195558,
+    "n_days": 60,
+    "n_minutes": 7196
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 11.614748407390522,
+    "roll_spread_bps": 17.550369780806733,
+    "hl_range_bps": 33.844312044507916,
+    "volume_share": 0.10014338383437497,
+    "realized_vol_bps": 22.6481441739306,
+    "n_days": 60,
+    "n_minutes": 3599
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 13.672781749658775,
+    "roll_spread_bps": 16.01578155898772,
+    "hl_range_bps": 36.35693575417115,
+    "volume_share": 0.09651178560442154,
+    "realized_vol_bps": 23.847037663992943,
+    "n_days": 60,
+    "n_minutes": 2700
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 18.03095646264503,
+    "roll_spread_bps": 23.950120675180823,
+    "hl_range_bps": 43.01159551023361,
+    "volume_share": 0.09297105000145192,
+    "realized_vol_bps": 23.597983747588646,
+    "n_days": 60,
+    "n_minutes": 900
+   }
+  },
+  "KEX": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 2.00579515693548,
+    "roll_spread_bps": 78.85043738996423,
+    "hl_range_bps": 34.31343207321475,
+    "volume_share": 0.014794486361291343,
+    "realized_vol_bps": 21.462797239225267,
+    "n_days": 123,
+    "n_minutes": 330
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 1.5775046318576857,
+    "roll_spread_bps": 30.603859339258502,
+    "hl_range_bps": 14.328389690856229,
+    "volume_share": 0.037854247606887576,
+    "realized_vol_bps": 25.97340641518746,
+    "n_days": 123,
+    "n_minutes": 1769
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 0.833689165443714,
+    "roll_spread_bps": 14.696486270051418,
+    "hl_range_bps": 8.892624247164642,
+    "volume_share": 0.11962306324064821,
+    "realized_vol_bps": 15.896257498257034,
+    "n_days": 123,
+    "n_minutes": 5007
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 0.3939922091474631,
+    "roll_spread_bps": 7.248487824981553,
+    "hl_range_bps": 5.141326217905268,
+    "volume_share": 0.10619454144407073,
+    "realized_vol_bps": 9.606268191661721,
+    "n_days": 123,
+    "n_minutes": 4858
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 0.3927047497603605,
+    "roll_spread_bps": 6.007902580291755,
+    "hl_range_bps": 4.402356066159779,
+    "volume_share": 0.1950182382796934,
+    "realized_vol_bps": 8.370378274778234,
+    "n_days": 123,
+    "n_minutes": 9587
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 0.34698958566072186,
+    "roll_spread_bps": 5.606925334586047,
+    "hl_range_bps": 4.102427633965764,
+    "volume_share": 0.12119170914989473,
+    "realized_vol_bps": 7.107689759698474,
+    "n_days": 123,
+    "n_minutes": 5352
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 0.6209075088351019,
+    "roll_spread_bps": 5.323851958540818,
+    "hl_range_bps": 5.471324559949266,
+    "volume_share": 0.16117817022722059,
+    "realized_vol_bps": 7.3492775947733175,
+    "n_days": 123,
+    "n_minutes": 4747
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 1.9533861295831805,
+    "roll_spread_bps": 9.816162527217994,
+    "hl_range_bps": 10.911602711138615,
+    "volume_share": 0.2441455436902934,
+    "realized_vol_bps": 9.609679792795818,
+    "n_days": 123,
+    "n_minutes": 1821
+   }
+  },
+  "KFY": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 1.5160772922178543,
+    "roll_spread_bps": 81.0805938801147,
+    "hl_range_bps": 25.714611696565044,
+    "volume_share": 0.02649276831796716,
+    "realized_vol_bps": 21.47732628895854,
+    "n_days": 123,
+    "n_minutes": 289
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 0.9363215844937206,
+    "roll_spread_bps": 37.43684976292,
+    "hl_range_bps": 13.721446976631677,
+    "volume_share": 0.04141574086208371,
+    "realized_vol_bps": 30.881713932239,
+    "n_days": 123,
+    "n_minutes": 1453
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 0.6964847378542137,
+    "roll_spread_bps": 18.184162141536415,
+    "hl_range_bps": 8.103805289955845,
+    "volume_share": 0.1146456863744295,
+    "realized_vol_bps": 18.041038145535133,
+    "n_days": 123,
+    "n_minutes": 3970
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 0.3138688983616383,
+    "roll_spread_bps": 8.664165329249792,
+    "hl_range_bps": 5.003025232839329,
+    "volume_share": 0.10247608901216879,
+    "realized_vol_bps": 10.97484349149714,
+    "n_days": 123,
+    "n_minutes": 3952
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 0.29145297515896024,
+    "roll_spread_bps": 7.279151384753167,
+    "hl_range_bps": 4.251395835177598,
+    "volume_share": 0.20481501512964406,
+    "realized_vol_bps": 9.530247186776753,
+    "n_days": 123,
+    "n_minutes": 7963
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 0.2918301621751848,
+    "roll_spread_bps": 6.980347809873276,
+    "hl_range_bps": 4.047918813161524,
+    "volume_share": 0.12127490302886804,
+    "realized_vol_bps": 8.186108829013568,
+    "n_days": 123,
+    "n_minutes": 4555
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 0.41941592677926837,
+    "roll_spread_bps": 5.971696844853176,
+    "hl_range_bps": 4.530502367744366,
+    "volume_share": 0.14331005100415264,
+    "realized_vol_bps": 7.451095719462198,
+    "n_days": 123,
+    "n_minutes": 4251
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 1.7899906355938788,
+    "roll_spread_bps": 9.255159208900174,
+    "hl_range_bps": 10.756819595075386,
+    "volume_share": 0.24556974627068606,
+    "realized_vol_bps": 9.5674301746352,
+    "n_days": 123,
+    "n_minutes": 1749
+   }
+  },
+  "LAUR": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 4.181781857118694,
+    "roll_spread_bps": 77.51682424148227,
+    "hl_range_bps": 38.471868490048216,
+    "volume_share": 0.021682504156069794,
+    "realized_vol_bps": 30.009448002503454,
+    "n_days": 123,
+    "n_minutes": 465
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 2.67057686838019,
+    "roll_spread_bps": 22.763910903365023,
+    "hl_range_bps": 18.575416255363113,
+    "volume_share": 0.05135633738490928,
+    "realized_vol_bps": 22.41423358042536,
+    "n_days": 123,
+    "n_minutes": 2678
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 1.3121706358443936,
+    "roll_spread_bps": 8.513821518086479,
+    "hl_range_bps": 10.19069868494597,
+    "volume_share": 0.13261227284589663,
+    "realized_vol_bps": 12.499416190600522,
+    "n_days": 123,
+    "n_minutes": 6590
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 0.7319861833122824,
+    "roll_spread_bps": 6.501737780918965,
+    "hl_range_bps": 6.79141887352197,
+    "volume_share": 0.12121646613244273,
+    "realized_vol_bps": 9.163452227208932,
+    "n_days": 123,
+    "n_minutes": 6509
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 0.5525872373886863,
+    "roll_spread_bps": 5.350075115437018,
+    "hl_range_bps": 5.154654358077211,
+    "volume_share": 0.2004411182688434,
+    "realized_vol_bps": 7.538336015977352,
+    "n_days": 123,
+    "n_minutes": 12538
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 0.59505724058954,
+    "roll_spread_bps": 4.87417200264948,
+    "hl_range_bps": 4.997171831593417,
+    "volume_share": 0.11971600015046831,
+    "realized_vol_bps": 6.8121268349604405,
+    "n_days": 123,
+    "n_minutes": 6486
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 0.8368718752271286,
+    "roll_spread_bps": 4.667509180626186,
+    "hl_range_bps": 6.319506933249898,
+    "volume_share": 0.13728354083478117,
+    "realized_vol_bps": 7.356509675024155,
+    "n_days": 123,
+    "n_minutes": 5202
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 2.179060504256039,
+    "roll_spread_bps": 10.30613035182126,
+    "hl_range_bps": 13.190900197944766,
+    "volume_share": 0.2156917602265887,
+    "realized_vol_bps": 11.630277958370975,
+    "n_days": 123,
+    "n_minutes": 1825
+   }
+  },
+  "LLYVK": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 5.513685862505485,
+    "roll_spread_bps": 132.6774742323636,
+    "hl_range_bps": 58.6876609242357,
+    "volume_share": 0.01235141701118979,
+    "realized_vol_bps": 37.17600372278731,
+    "n_days": 123,
+    "n_minutes": 282
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 1.896150450167544,
+    "roll_spread_bps": 51.188454721866094,
+    "hl_range_bps": 18.30297304615653,
+    "volume_share": 0.042123140484038674,
+    "realized_vol_bps": 38.61097402342903,
+    "n_days": 123,
+    "n_minutes": 1252
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 1.1687507609974221,
+    "roll_spread_bps": 25.543577848139076,
+    "hl_range_bps": 11.588705844380563,
+    "volume_share": 0.12001622927374636,
+    "realized_vol_bps": 23.011532683728557,
+    "n_days": 123,
+    "n_minutes": 3492
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 0.6846450651284471,
+    "roll_spread_bps": 15.868356014617337,
+    "hl_range_bps": 8.882759658538472,
+    "volume_share": 0.11087491605301614,
+    "realized_vol_bps": 17.007841221507622,
+    "n_days": 123,
+    "n_minutes": 3255
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 0.4695065579983323,
+    "roll_spread_bps": 12.09598379188619,
+    "hl_range_bps": 6.466567703641024,
+    "volume_share": 0.1907507776825067,
+    "realized_vol_bps": 14.277835450479685,
+    "n_days": 123,
+    "n_minutes": 6236
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 0.5532238788431725,
+    "roll_spread_bps": 12.662495441980933,
+    "hl_range_bps": 6.581072009973748,
+    "volume_share": 0.12423490573114976,
+    "realized_vol_bps": 13.084608588355811,
+    "n_days": 123,
+    "n_minutes": 3639
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 0.7442247139629048,
+    "roll_spread_bps": 10.583873476033322,
+    "hl_range_bps": 7.885834893318499,
+    "volume_share": 0.16247031637922196,
+    "realized_vol_bps": 12.378461299613589,
+    "n_days": 123,
+    "n_minutes": 3640
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 2.6428639210792446,
+    "roll_spread_bps": 14.602407770376423,
+    "hl_range_bps": 14.468947402250361,
+    "volume_share": 0.23717829738513063,
+    "realized_vol_bps": 12.958397506796599,
+    "n_days": 123,
+    "n_minutes": 1692
+   }
+  },
+  "LQDA": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 14.613096046926744,
+    "roll_spread_bps": 108.58448314178248,
+    "hl_range_bps": 94.86547782286469,
+    "volume_share": 0.03176004200687776,
+    "realized_vol_bps": 60.73670201186897,
+    "n_days": 123,
+    "n_minutes": 585
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 8.307844728484854,
+    "roll_spread_bps": 35.068830055986744,
+    "hl_range_bps": 44.93902585509802,
+    "volume_share": 0.08393508849915463,
+    "realized_vol_bps": 40.066093438080685,
+    "n_days": 123,
+    "n_minutes": 2896
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 5.05110395462537,
+    "roll_spread_bps": 22.09064457239821,
+    "hl_range_bps": 29.703188463772328,
+    "volume_share": 0.17391175750188959,
+    "realized_vol_bps": 29.44789264906785,
+    "n_days": 123,
+    "n_minutes": 6929
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 3.09438589285659,
+    "roll_spread_bps": 15.55285342315653,
+    "hl_range_bps": 19.50069179863734,
+    "volume_share": 0.12452560555843566,
+    "realized_vol_bps": 20.830249876735955,
+    "n_days": 123,
+    "n_minutes": 6646
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 1.857651789472027,
+    "roll_spread_bps": 11.742480472177432,
+    "hl_range_bps": 13.949411632015842,
+    "volume_share": 0.21016087686840584,
+    "realized_vol_bps": 16.856559659570408,
+    "n_days": 123,
+    "n_minutes": 12940
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 1.6439288531018077,
+    "roll_spread_bps": 11.821905963467962,
+    "hl_range_bps": 12.275911221194356,
+    "volume_share": 0.09935962853400752,
+    "realized_vol_bps": 14.954758159397022,
+    "n_days": 123,
+    "n_minutes": 6514
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 2.276514824282813,
+    "roll_spread_bps": 11.740787369578575,
+    "hl_range_bps": 15.28519907859193,
+    "volume_share": 0.12158856778033472,
+    "realized_vol_bps": 15.576664184047468,
+    "n_days": 123,
+    "n_minutes": 5245
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 4.981253887805374,
+    "roll_spread_bps": 17.29758006952774,
+    "hl_range_bps": 23.129193525583197,
+    "volume_share": 0.15475843325089425,
+    "realized_vol_bps": 17.54958554131029,
+    "n_days": 123,
+    "n_minutes": 1837
+   }
+  },
+  "MARA": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 29.65037146184839,
+    "roll_spread_bps": 84.79403383397975,
+    "hl_range_bps": 106.86259358023257,
+    "volume_share": 0.04497676407800658,
+    "realized_vol_bps": 51.610157873465944,
+    "n_days": 123,
+    "n_minutes": 615
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 15.508810009514303,
+    "roll_spread_bps": 32.34181082858356,
+    "hl_range_bps": 60.738945595675176,
+    "volume_share": 0.1091854279145847,
+    "realized_vol_bps": 39.415423830587685,
+    "n_days": 123,
+    "n_minutes": 3075
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 10.817313692096366,
+    "roll_spread_bps": 20.487351816827324,
+    "hl_range_bps": 43.23018825473469,
+    "volume_share": 0.1841649412643429,
+    "realized_vol_bps": 29.18780751554629,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 7.909527967727391,
+    "roll_spread_bps": 13.80238205309886,
+    "hl_range_bps": 31.487838310266827,
+    "volume_share": 0.13317530568806532,
+    "realized_vol_bps": 21.274485650790215,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 6.737521919338128,
+    "roll_spread_bps": 11.178548317338842,
+    "hl_range_bps": 26.418048747006324,
+    "volume_share": 0.23164752922466486,
+    "realized_vol_bps": 18.399331689411085,
+    "n_days": 123,
+    "n_minutes": 14760
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 6.466800138576307,
+    "roll_spread_bps": 12.034718339807892,
+    "hl_range_bps": 25.93275709643492,
+    "volume_share": 0.1217687938445199,
+    "realized_vol_bps": 18.004668589497413,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 7.090193735966382,
+    "roll_spread_bps": 11.645482619193757,
+    "hl_range_bps": 26.833920725925392,
+    "volume_share": 0.10347286136487015,
+    "realized_vol_bps": 17.787576046887583,
+    "n_days": 123,
+    "n_minutes": 5535
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 7.843295556966899,
+    "roll_spread_bps": 19.130583646553543,
+    "hl_range_bps": 29.387970545208745,
+    "volume_share": 0.07160837662094553,
+    "realized_vol_bps": 19.141488834589417,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "MRNA": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 25.93476021179161,
+    "roll_spread_bps": 92.83900932611098,
+    "hl_range_bps": 110.03894651513316,
+    "volume_share": 0.04697122305876461,
+    "realized_vol_bps": 53.09091457942247,
+    "n_days": 123,
+    "n_minutes": 615
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 11.932883962550962,
+    "roll_spread_bps": 28.85001489201504,
+    "hl_range_bps": 51.85587942554279,
+    "volume_share": 0.10801334132571509,
+    "realized_vol_bps": 34.76652556992131,
+    "n_days": 123,
+    "n_minutes": 3075
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 7.107940248494536,
+    "roll_spread_bps": 14.212883939962667,
+    "hl_range_bps": 31.483995109252213,
+    "volume_share": 0.17206684403977143,
+    "realized_vol_bps": 22.95487558034671,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 4.6776904187419435,
+    "roll_spread_bps": 11.74063592978817,
+    "hl_range_bps": 22.531516277036697,
+    "volume_share": 0.12589253128637748,
+    "realized_vol_bps": 17.588448150013374,
+    "n_days": 123,
+    "n_minutes": 7377
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 3.7083764458521697,
+    "roll_spread_bps": 8.652055707540294,
+    "hl_range_bps": 17.986603061868152,
+    "volume_share": 0.20309346706490325,
+    "realized_vol_bps": 14.770501830969708,
+    "n_days": 123,
+    "n_minutes": 14727
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 3.3299445405098704,
+    "roll_spread_bps": 9.077156406660551,
+    "hl_range_bps": 16.745618281857453,
+    "volume_share": 0.09779708236537209,
+    "realized_vol_bps": 13.53535022074916,
+    "n_days": 123,
+    "n_minutes": 7370
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 3.880700173869046,
+    "roll_spread_bps": 9.979346245700045,
+    "hl_range_bps": 18.676901532229802,
+    "volume_share": 0.11028084498679143,
+    "realized_vol_bps": 14.359902680237736,
+    "n_days": 123,
+    "n_minutes": 5531
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 5.1539992852047405,
+    "roll_spread_bps": 15.463173734361298,
+    "hl_range_bps": 23.805065194761106,
+    "volume_share": 0.1358846658723047,
+    "realized_vol_bps": 17.35858901505383,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "MU": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 29.40185355110465,
+    "roll_spread_bps": 77.46489140908388,
+    "hl_range_bps": 102.35096482327657,
+    "volume_share": 0.0648336361772182,
+    "realized_vol_bps": 45.77826855067095,
+    "n_days": 123,
+    "n_minutes": 615
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 14.7455897107757,
+    "roll_spread_bps": 28.53982885672146,
+    "hl_range_bps": 57.513884330612925,
+    "volume_share": 0.14890395122254563,
+    "realized_vol_bps": 35.83490126465345,
+    "n_days": 123,
+    "n_minutes": 3075
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 9.999287549695264,
+    "roll_spread_bps": 16.39941940652239,
+    "hl_range_bps": 37.25242526587192,
+    "volume_share": 0.21168328672401712,
+    "realized_vol_bps": 23.963585149927503,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 6.927877501532536,
+    "roll_spread_bps": 9.840390475590937,
+    "hl_range_bps": 25.676545415656655,
+    "volume_share": 0.13115582961314148,
+    "realized_vol_bps": 16.245822844962387,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 5.365440115564191,
+    "roll_spread_bps": 6.549564727911082,
+    "hl_range_bps": 20.144977021115476,
+    "volume_share": 0.19489969498765328,
+    "realized_vol_bps": 13.188047669837832,
+    "n_days": 123,
+    "n_minutes": 14760
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 4.880365039510068,
+    "roll_spread_bps": 8.095523128833895,
+    "hl_range_bps": 18.25527257035951,
+    "volume_share": 0.09350462647766399,
+    "realized_vol_bps": 11.748945125575133,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 5.0412766752011455,
+    "roll_spread_bps": 8.446782919980295,
+    "hl_range_bps": 20.0850384146446,
+    "volume_share": 0.09012685334249636,
+    "realized_vol_bps": 12.988251535535571,
+    "n_days": 123,
+    "n_minutes": 5535
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 5.728207083565062,
+    "roll_spread_bps": 16.11116735803479,
+    "hl_range_bps": 24.19225641743304,
+    "volume_share": 0.06489212145526398,
+    "realized_vol_bps": 15.543956557109194,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "NN": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 11.669405360117901,
+    "roll_spread_bps": 118.78731203748686,
+    "hl_range_bps": 81.78064166178471,
+    "volume_share": 0.02676748203549341,
+    "realized_vol_bps": 57.21399145124131,
+    "n_days": 123,
+    "n_minutes": 548
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 6.737852513882453,
+    "roll_spread_bps": 43.336135489158394,
+    "hl_range_bps": 44.23418654184783,
+    "volume_share": 0.071146581128955,
+    "realized_vol_bps": 47.18471636509044,
+    "n_days": 123,
+    "n_minutes": 2692
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 3.9384995582461517,
+    "roll_spread_bps": 21.47922137207845,
+    "hl_range_bps": 26.946569195424882,
+    "volume_share": 0.14502664180519856,
+    "realized_vol_bps": 29.97460902366358,
+    "n_days": 123,
+    "n_minutes": 6496
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 2.2821582805465632,
+    "roll_spread_bps": 15.09791398321983,
+    "hl_range_bps": 18.569751664968376,
+    "volume_share": 0.12025671554220355,
+    "realized_vol_bps": 22.46787528308425,
+    "n_days": 123,
+    "n_minutes": 6329
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 1.678050921866946,
+    "roll_spread_bps": 10.814963618774161,
+    "hl_range_bps": 14.60863705323951,
+    "volume_share": 0.19789419015076937,
+    "realized_vol_bps": 19.0664039238515,
+    "n_days": 123,
+    "n_minutes": 12340
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 1.8476641031241312,
+    "roll_spread_bps": 12.362230689639913,
+    "hl_range_bps": 15.232521967035956,
+    "volume_share": 0.12027822580443004,
+    "realized_vol_bps": 18.880192153466925,
+    "n_days": 123,
+    "n_minutes": 6418
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 2.489195701953317,
+    "roll_spread_bps": 13.511049222775588,
+    "hl_range_bps": 16.982557633425404,
+    "volume_share": 0.14022336697398546,
+    "realized_vol_bps": 18.081915453932897,
+    "n_days": 123,
+    "n_minutes": 5175
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 5.720395033293372,
+    "roll_spread_bps": 21.174824651602332,
+    "hl_range_bps": 27.646340381345752,
+    "volume_share": 0.17840679655896474,
+    "realized_vol_bps": 20.860550983171983,
+    "n_days": 123,
+    "n_minutes": 1825
+   }
+  },
+  "PJT": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 5.185071977493433,
+    "roll_spread_bps": 78.0498592406719,
+    "hl_range_bps": 42.24011956627568,
+    "volume_share": 0.02564928062464891,
+    "realized_vol_bps": 25.906930793227357,
+    "n_days": 122,
+    "n_minutes": 314
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 2.2723685839220518,
+    "roll_spread_bps": 50.60363520217682,
+    "hl_range_bps": 19.819707472052567,
+    "volume_share": 0.07527856164838291,
+    "realized_vol_bps": 39.59072606249304,
+    "n_days": 123,
+    "n_minutes": 1456
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 0.7912182403871508,
+    "roll_spread_bps": 28.23066146071934,
+    "hl_range_bps": 10.602465122381371,
+    "volume_share": 0.13114970406100399,
+    "realized_vol_bps": 25.196597039093735,
+    "n_days": 123,
+    "n_minutes": 3465
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 0.38701356828304706,
+    "roll_spread_bps": 16.863193013254083,
+    "hl_range_bps": 6.170672312860022,
+    "volume_share": 0.10748497826762225,
+    "realized_vol_bps": 16.409387540456816,
+    "n_days": 123,
+    "n_minutes": 3186
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 0.33971566370282535,
+    "roll_spread_bps": 13.146963614340848,
+    "hl_range_bps": 5.501491330917869,
+    "volume_share": 0.19638995185823685,
+    "realized_vol_bps": 14.429414192041255,
+    "n_days": 123,
+    "n_minutes": 6013
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 0.31300545019072723,
+    "roll_spread_bps": 13.08548744753229,
+    "hl_range_bps": 4.914529765240538,
+    "volume_share": 0.11190474563087364,
+    "realized_vol_bps": 12.53791633535819,
+    "n_days": 123,
+    "n_minutes": 3452
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 0.48885258674988685,
+    "roll_spread_bps": 10.710022346793638,
+    "hl_range_bps": 5.698845748584235,
+    "volume_share": 0.1301206068893466,
+    "realized_vol_bps": 11.275759984136446,
+    "n_days": 123,
+    "n_minutes": 3240
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 1.982665826477219,
+    "roll_spread_bps": 12.25140555663066,
+    "hl_range_bps": 12.648300064102356,
+    "volume_share": 0.22223070175667056,
+    "realized_vol_bps": 12.770605150598414,
+    "n_days": 123,
+    "n_minutes": 1662
+   }
+  },
+  "QS": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 25.19185997469281,
+    "roll_spread_bps": 81.7425231850538,
+    "hl_range_bps": 101.10916753354999,
+    "volume_share": 0.04932228342843727,
+    "realized_vol_bps": 50.278971042394474,
+    "n_days": 123,
+    "n_minutes": 615
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 12.213768611438512,
+    "roll_spread_bps": 29.717386870045797,
+    "hl_range_bps": 52.09823371834295,
+    "volume_share": 0.11391742333985574,
+    "realized_vol_bps": 35.77620130732594,
+    "n_days": 123,
+    "n_minutes": 3075
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 8.559970227452599,
+    "roll_spread_bps": 17.71799103854955,
+    "hl_range_bps": 35.222065178737125,
+    "volume_share": 0.18236340330318393,
+    "realized_vol_bps": 25.310213102610373,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 6.116975473194487,
+    "roll_spread_bps": 11.569667487187864,
+    "hl_range_bps": 24.638170900933748,
+    "volume_share": 0.12620711664768894,
+    "realized_vol_bps": 18.113099473094003,
+    "n_days": 123,
+    "n_minutes": 7379
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 5.054898615027998,
+    "roll_spread_bps": 9.034761000055841,
+    "hl_range_bps": 19.559786529043027,
+    "volume_share": 0.20307871349505188,
+    "realized_vol_bps": 15.011088667066963,
+    "n_days": 123,
+    "n_minutes": 14754
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 5.21129200466777,
+    "roll_spread_bps": 10.660676020622603,
+    "hl_range_bps": 19.670634206584804,
+    "volume_share": 0.10812920458291553,
+    "realized_vol_bps": 15.060406587889977,
+    "n_days": 123,
+    "n_minutes": 7374
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 5.612403931616904,
+    "roll_spread_bps": 9.158279428285011,
+    "hl_range_bps": 20.93558859920315,
+    "volume_share": 0.1071139904534511,
+    "realized_vol_bps": 14.78949364640239,
+    "n_days": 123,
+    "n_minutes": 5535
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 7.812115182154182,
+    "roll_spread_bps": 17.678624427537635,
+    "hl_range_bps": 26.55954231193043,
+    "volume_share": 0.10986786474941555,
+    "realized_vol_bps": 17.65855748052724,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "REAL": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 18.143671425562165,
+    "roll_spread_bps": 93.43334953228273,
+    "hl_range_bps": 83.55474634379524,
+    "volume_share": 0.027683601838882754,
+    "realized_vol_bps": 57.071031017203346,
+    "n_days": 123,
+    "n_minutes": 600
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 7.2157529209941496,
+    "roll_spread_bps": 31.075053880005242,
+    "hl_range_bps": 39.975288340250124,
+    "volume_share": 0.07339450965426873,
+    "realized_vol_bps": 34.66921508494945,
+    "n_days": 123,
+    "n_minutes": 3026
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 3.67092818097519,
+    "roll_spread_bps": 15.237696866496181,
+    "hl_range_bps": 23.247023091096718,
+    "volume_share": 0.14029317534089839,
+    "realized_vol_bps": 22.893687913734478,
+    "n_days": 123,
+    "n_minutes": 7261
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 2.436153388702009,
+    "roll_spread_bps": 12.824984268221028,
+    "hl_range_bps": 15.88489954815141,
+    "volume_share": 0.11268605708492806,
+    "realized_vol_bps": 17.15579326232191,
+    "n_days": 123,
+    "n_minutes": 7152
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 1.8450907143907387,
+    "roll_spread_bps": 8.63528215317776,
+    "hl_range_bps": 12.376997393553896,
+    "volume_share": 0.20475556814187912,
+    "realized_vol_bps": 14.799265886731854,
+    "n_days": 123,
+    "n_minutes": 14051
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 1.9822505977588316,
+    "roll_spread_bps": 9.659098724771882,
+    "hl_range_bps": 12.283612132162409,
+    "volume_share": 0.11015555632528011,
+    "realized_vol_bps": 13.605188490206311,
+    "n_days": 123,
+    "n_minutes": 7110
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 2.731813739992808,
+    "roll_spread_bps": 10.701599179970826,
+    "hl_range_bps": 15.249321546379532,
+    "volume_share": 0.14383712490422726,
+    "realized_vol_bps": 15.359456664827562,
+    "n_days": 123,
+    "n_minutes": 5463
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 4.878244878138475,
+    "roll_spread_bps": 16.36894631319111,
+    "hl_range_bps": 23.797252244947924,
+    "volume_share": 0.18719440670963555,
+    "realized_vol_bps": 18.114484102586104,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "RIOT": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 27.137917862430566,
+    "roll_spread_bps": 81.89793441614142,
+    "hl_range_bps": 108.53738860385498,
+    "volume_share": 0.04673087750529334,
+    "realized_vol_bps": 49.41323430448259,
+    "n_days": 123,
+    "n_minutes": 615
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 13.998551656698863,
+    "roll_spread_bps": 32.63265180897338,
+    "hl_range_bps": 57.86530220875991,
+    "volume_share": 0.11591621179128118,
+    "realized_vol_bps": 38.317336088619534,
+    "n_days": 123,
+    "n_minutes": 3075
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 9.145410904131994,
+    "roll_spread_bps": 18.885054655742092,
+    "hl_range_bps": 38.81000100763895,
+    "volume_share": 0.18448142501362466,
+    "realized_vol_bps": 27.095292066677395,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 6.201209237479908,
+    "roll_spread_bps": 13.00523917183187,
+    "hl_range_bps": 27.809520039521935,
+    "volume_share": 0.1271047773262726,
+    "realized_vol_bps": 20.202179825032097,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 4.947577173728165,
+    "roll_spread_bps": 11.145394314533892,
+    "hl_range_bps": 22.469051599664606,
+    "volume_share": 0.20072242065776105,
+    "realized_vol_bps": 17.11021389205421,
+    "n_days": 123,
+    "n_minutes": 14760
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 4.7899676975559675,
+    "roll_spread_bps": 12.12423631918153,
+    "hl_range_bps": 22.322570092007332,
+    "volume_share": 0.1123157837287317,
+    "realized_vol_bps": 16.887678709288025,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 5.168141378832985,
+    "roll_spread_bps": 11.342669240207254,
+    "hl_range_bps": 23.637453723859835,
+    "volume_share": 0.10589992191539738,
+    "realized_vol_bps": 17.4222740552979,
+    "n_days": 123,
+    "n_minutes": 5535
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 6.270386916123735,
+    "roll_spread_bps": 17.511333066576423,
+    "hl_range_bps": 27.32298466402743,
+    "volume_share": 0.10682858206163809,
+    "realized_vol_bps": 18.925217676219443,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "RNG": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 8.91509279460066,
+    "roll_spread_bps": 112.31031690456385,
+    "hl_range_bps": 70.45167512983929,
+    "volume_share": 0.0265022588809763,
+    "realized_vol_bps": 57.30335207293917,
+    "n_days": 123,
+    "n_minutes": 582
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 6.222832135773972,
+    "roll_spread_bps": 32.27530554765862,
+    "hl_range_bps": 37.59814387355488,
+    "volume_share": 0.07164664152565858,
+    "realized_vol_bps": 37.396497306464084,
+    "n_days": 123,
+    "n_minutes": 2970
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 3.276998860177753,
+    "roll_spread_bps": 15.59926365506382,
+    "hl_range_bps": 21.064380343566945,
+    "volume_share": 0.14364396663521506,
+    "realized_vol_bps": 21.67146953530125,
+    "n_days": 123,
+    "n_minutes": 7104
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 1.7676439173091132,
+    "roll_spread_bps": 10.128740708751403,
+    "hl_range_bps": 12.816930769760587,
+    "volume_share": 0.11293492326123597,
+    "realized_vol_bps": 14.03351232034634,
+    "n_days": 123,
+    "n_minutes": 6974
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 1.280966269162719,
+    "roll_spread_bps": 7.428288027868873,
+    "hl_range_bps": 9.690844400416005,
+    "volume_share": 0.1913771738666919,
+    "realized_vol_bps": 11.653166797691949,
+    "n_days": 123,
+    "n_minutes": 13692
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 1.3312742507496564,
+    "roll_spread_bps": 7.5064505347317585,
+    "hl_range_bps": 9.581867731071483,
+    "volume_share": 0.11798867449965271,
+    "realized_vol_bps": 10.739273949878976,
+    "n_days": 123,
+    "n_minutes": 6991
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 1.7321326377439692,
+    "roll_spread_bps": 7.790186942573121,
+    "hl_range_bps": 10.996958496346496,
+    "volume_share": 0.13785617886163884,
+    "realized_vol_bps": 10.691392067867028,
+    "n_days": 123,
+    "n_minutes": 5437
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 3.560723638603227,
+    "roll_spread_bps": 12.698165344740174,
+    "hl_range_bps": 17.50368113112425,
+    "volume_share": 0.1980501824689306,
+    "realized_vol_bps": 13.622110931018886,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "RXRX": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 23.092494985365956,
+    "roll_spread_bps": 80.11891205331608,
+    "hl_range_bps": 98.19500177166906,
+    "volume_share": 0.05121998636469451,
+    "realized_vol_bps": 50.258336543614796,
+    "n_days": 123,
+    "n_minutes": 615
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 16.53193445686984,
+    "roll_spread_bps": 34.89269679577219,
+    "hl_range_bps": 53.89700820100917,
+    "volume_share": 0.11071082377515006,
+    "realized_vol_bps": 35.403830309745736,
+    "n_days": 123,
+    "n_minutes": 3075
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 14.749918164242148,
+    "roll_spread_bps": 19.63779960895143,
+    "hl_range_bps": 39.93078290966262,
+    "volume_share": 0.19211082726093767,
+    "realized_vol_bps": 25.77014554114372,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 13.491467446293537,
+    "roll_spread_bps": 16.105521781976055,
+    "hl_range_bps": 31.55984972858151,
+    "volume_share": 0.1328422252421796,
+    "realized_vol_bps": 20.176367760711592,
+    "n_days": 123,
+    "n_minutes": 7379
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 11.808684757386587,
+    "roll_spread_bps": 16.171861106767814,
+    "hl_range_bps": 27.18360593774239,
+    "volume_share": 0.20813166958174859,
+    "realized_vol_bps": 17.94954888267716,
+    "n_days": 123,
+    "n_minutes": 14753
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 11.505049652334082,
+    "roll_spread_bps": 16.082571586686463,
+    "hl_range_bps": 26.799827178516292,
+    "volume_share": 0.1007234793666146,
+    "realized_vol_bps": 17.652632138200424,
+    "n_days": 123,
+    "n_minutes": 7376
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 13.063453936042562,
+    "roll_spread_bps": 16.00911837873758,
+    "hl_range_bps": 29.08352461166751,
+    "volume_share": 0.10267266524322224,
+    "realized_vol_bps": 18.315920569822097,
+    "n_days": 123,
+    "n_minutes": 5534
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 15.398976204497728,
+    "roll_spread_bps": 20.279914471397834,
+    "hl_range_bps": 35.51754335514759,
+    "volume_share": 0.10158832316545273,
+    "realized_vol_bps": 20.604355933239034,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "SBET": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 19.764949030089152,
+    "roll_spread_bps": 72.70988158119125,
+    "hl_range_bps": 85.23010100802341,
+    "volume_share": 0.04211111978806718,
+    "realized_vol_bps": 43.31245866715052,
+    "n_days": 123,
+    "n_minutes": 615
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 9.193571185868395,
+    "roll_spread_bps": 24.727236006643594,
+    "hl_range_bps": 41.20029180571977,
+    "volume_share": 0.10520514781206947,
+    "realized_vol_bps": 29.75775024311322,
+    "n_days": 123,
+    "n_minutes": 3075
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 6.419678636553749,
+    "roll_spread_bps": 15.259047327574649,
+    "hl_range_bps": 30.161251988300894,
+    "volume_share": 0.18957136772458894,
+    "realized_vol_bps": 23.513894032118433,
+    "n_days": 123,
+    "n_minutes": 7378
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 4.857573562430788,
+    "roll_spread_bps": 11.53579530110781,
+    "hl_range_bps": 21.60097739660527,
+    "volume_share": 0.13877312067079103,
+    "realized_vol_bps": 17.645616182018827,
+    "n_days": 123,
+    "n_minutes": 7373
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 3.858761297304218,
+    "roll_spread_bps": 10.373226585231105,
+    "hl_range_bps": 17.68806106175911,
+    "volume_share": 0.21507164563217665,
+    "realized_vol_bps": 15.76991952031551,
+    "n_days": 123,
+    "n_minutes": 14669
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 3.7338924031566183,
+    "roll_spread_bps": 11.376316935395913,
+    "hl_range_bps": 16.6671640469345,
+    "volume_share": 0.1077429738368087,
+    "realized_vol_bps": 14.619997837849802,
+    "n_days": 123,
+    "n_minutes": 7341
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 4.056946116794009,
+    "roll_spread_bps": 10.599552655123556,
+    "hl_range_bps": 17.324877596190564,
+    "volume_share": 0.09423137847245867,
+    "realized_vol_bps": 14.67783132302416,
+    "n_days": 123,
+    "n_minutes": 5513
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 5.92303859180585,
+    "roll_spread_bps": 16.90022171064049,
+    "hl_range_bps": 24.411600187438,
+    "volume_share": 0.10729324606303937,
+    "realized_vol_bps": 17.673950613323147,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "SEZL": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 17.33805857382804,
+    "roll_spread_bps": 130.41590302840328,
+    "hl_range_bps": 98.31188617998697,
+    "volume_share": 0.04361803808049666,
+    "realized_vol_bps": 67.30313276435326,
+    "n_days": 123,
+    "n_minutes": 567
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 8.291372002090213,
+    "roll_spread_bps": 57.16495952435517,
+    "hl_range_bps": 48.068556112774395,
+    "volume_share": 0.09724947111502077,
+    "realized_vol_bps": 55.03018855740352,
+    "n_days": 123,
+    "n_minutes": 2695
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 3.6412831894063133,
+    "roll_spread_bps": 34.51377027660686,
+    "hl_range_bps": 26.764616075985984,
+    "volume_share": 0.16616000370412173,
+    "realized_vol_bps": 36.9802762944712,
+    "n_days": 123,
+    "n_minutes": 6097
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 2.181462391535131,
+    "roll_spread_bps": 28.670240662380788,
+    "hl_range_bps": 18.35677353313235,
+    "volume_share": 0.11492742014139758,
+    "realized_vol_bps": 29.207733627631306,
+    "n_days": 123,
+    "n_minutes": 5420
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 1.5263433897317584,
+    "roll_spread_bps": 23.741957694449805,
+    "hl_range_bps": 14.24237818303538,
+    "volume_share": 0.20056605569890903,
+    "realized_vol_bps": 25.772615389287328,
+    "n_days": 123,
+    "n_minutes": 10060
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 1.4162424681036818,
+    "roll_spread_bps": 22.16454867836655,
+    "hl_range_bps": 12.851253726743046,
+    "volume_share": 0.10178754955370277,
+    "realized_vol_bps": 22.588023462848138,
+    "n_days": 123,
+    "n_minutes": 5129
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 2.0940014927014365,
+    "roll_spread_bps": 20.020414278503164,
+    "hl_range_bps": 15.141302811862868,
+    "volume_share": 0.11598746795065061,
+    "realized_vol_bps": 21.178382218531226,
+    "n_days": 123,
+    "n_minutes": 4468
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 4.781557641425439,
+    "roll_spread_bps": 22.021897836449565,
+    "hl_range_bps": 24.517796646815704,
+    "volume_share": 0.1597039937557008,
+    "realized_vol_bps": 20.5575834876582,
+    "n_days": 123,
+    "n_minutes": 1794
+   }
+  },
+  "SG": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 19.076238518991474,
+    "roll_spread_bps": 103.04160313879103,
+    "hl_range_bps": 106.20156238168967,
+    "volume_share": 0.03287393612382789,
+    "realized_vol_bps": 62.583282931516216,
+    "n_days": 123,
+    "n_minutes": 609
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 10.127727013957074,
+    "roll_spread_bps": 32.568208867227035,
+    "hl_range_bps": 49.927936925247735,
+    "volume_share": 0.07822893866662534,
+    "realized_vol_bps": 41.0350400806546,
+    "n_days": 123,
+    "n_minutes": 3065
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 5.426848276935279,
+    "roll_spread_bps": 17.699200310697652,
+    "hl_range_bps": 28.73450731967774,
+    "volume_share": 0.1513474949346383,
+    "realized_vol_bps": 25.505816524260354,
+    "n_days": 123,
+    "n_minutes": 7365
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 3.4726716629853462,
+    "roll_spread_bps": 12.480764803688746,
+    "hl_range_bps": 18.867380934678458,
+    "volume_share": 0.11125170636093878,
+    "realized_vol_bps": 18.62370513152576,
+    "n_days": 123,
+    "n_minutes": 7305
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 2.8802380145355815,
+    "roll_spread_bps": 9.558410500956219,
+    "hl_range_bps": 15.0165866878877,
+    "volume_share": 0.19387868202443123,
+    "realized_vol_bps": 15.667853604122508,
+    "n_days": 123,
+    "n_minutes": 14479
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 3.11732708445941,
+    "roll_spread_bps": 10.838859108375106,
+    "hl_range_bps": 15.072679215805389,
+    "volume_share": 0.10876663822090189,
+    "realized_vol_bps": 15.079156608351555,
+    "n_days": 123,
+    "n_minutes": 7254
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 3.7373357546779316,
+    "roll_spread_bps": 12.306169964472625,
+    "hl_range_bps": 18.51359015798629,
+    "volume_share": 0.13320939624933945,
+    "realized_vol_bps": 16.97763197016168,
+    "n_days": 123,
+    "n_minutes": 5511
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 6.900124612518821,
+    "roll_spread_bps": 19.174078717082427,
+    "hl_range_bps": 29.426934001883993,
+    "volume_share": 0.1904432074192971,
+    "realized_vol_bps": 22.094702666853525,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "SNDK": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 33.71326488078358,
+    "roll_spread_bps": 100.4802780839388,
+    "hl_range_bps": 128.99758186756674,
+    "volume_share": 0.06144450156956988,
+    "realized_vol_bps": 59.068350424486916,
+    "n_days": 123,
+    "n_minutes": 615
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 19.434311286992216,
+    "roll_spread_bps": 35.234737650121964,
+    "hl_range_bps": 74.07460083104337,
+    "volume_share": 0.15623982389362523,
+    "realized_vol_bps": 45.39031765504254,
+    "n_days": 123,
+    "n_minutes": 3075
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 13.410134422322,
+    "roll_spread_bps": 22.063121811658288,
+    "hl_range_bps": 49.279698727837484,
+    "volume_share": 0.2187368943289879,
+    "realized_vol_bps": 31.280397198306044,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 9.23281762882667,
+    "roll_spread_bps": 13.040893029266606,
+    "hl_range_bps": 33.64090728721166,
+    "volume_share": 0.13190269777500907,
+    "realized_vol_bps": 21.17963522775386,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 7.3640455850194035,
+    "roll_spread_bps": 10.345834892456322,
+    "hl_range_bps": 26.26280634768723,
+    "volume_share": 0.19067089419872674,
+    "realized_vol_bps": 16.881403686532206,
+    "n_days": 123,
+    "n_minutes": 14760
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 6.689126600492573,
+    "roll_spread_bps": 9.62271156347179,
+    "hl_range_bps": 24.152560745387728,
+    "volume_share": 0.09160351548180286,
+    "realized_vol_bps": 15.325757428733121,
+    "n_days": 123,
+    "n_minutes": 7380
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 7.212565853931552,
+    "roll_spread_bps": 11.315561537709211,
+    "hl_range_bps": 26.607457462183635,
+    "volume_share": 0.08689942357678133,
+    "realized_vol_bps": 16.765613109254712,
+    "n_days": 123,
+    "n_minutes": 5535
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 7.543225882661649,
+    "roll_spread_bps": 19.408366872972156,
+    "hl_range_bps": 32.11639190436249,
+    "volume_share": 0.06250224917549702,
+    "realized_vol_bps": 22.052325140151538,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  },
+  "TARS": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 5.704420362452447,
+    "roll_spread_bps": 121.85148201763363,
+    "hl_range_bps": 59.868460311113225,
+    "volume_share": 0.02318304879479743,
+    "realized_vol_bps": 44.800105234654396,
+    "n_days": 123,
+    "n_minutes": 407
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 2.581636935679204,
+    "roll_spread_bps": 52.54620381159214,
+    "hl_range_bps": 22.552979117117577,
+    "volume_share": 0.041599202658253315,
+    "realized_vol_bps": 42.36676246601101,
+    "n_days": 123,
+    "n_minutes": 1751
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 1.735565371878371,
+    "roll_spread_bps": 31.312267263817215,
+    "hl_range_bps": 15.350442369862058,
+    "volume_share": 0.1314264348412305,
+    "realized_vol_bps": 28.776333096037906,
+    "n_days": 123,
+    "n_minutes": 4670
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 0.994626683474194,
+    "roll_spread_bps": 16.896852885864895,
+    "hl_range_bps": 10.27100075784214,
+    "volume_share": 0.12419033024443266,
+    "realized_vol_bps": 19.539215378450205,
+    "n_days": 123,
+    "n_minutes": 4480
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 0.7192400425405164,
+    "roll_spread_bps": 13.637875007890136,
+    "hl_range_bps": 8.546129236487147,
+    "volume_share": 0.21020035452414576,
+    "realized_vol_bps": 16.79878217963824,
+    "n_days": 123,
+    "n_minutes": 8360
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 0.7847326006232366,
+    "roll_spread_bps": 13.770837757841514,
+    "hl_range_bps": 8.310065822357558,
+    "volume_share": 0.11520636896726089,
+    "realized_vol_bps": 15.36218753672629,
+    "n_days": 123,
+    "n_minutes": 4518
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 1.1814891523535984,
+    "roll_spread_bps": 13.239823016744996,
+    "hl_range_bps": 10.012300667442805,
+    "volume_share": 0.14558707636908388,
+    "realized_vol_bps": 15.15537801121953,
+    "n_days": 123,
+    "n_minutes": 4185
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 3.881373786432487,
+    "roll_spread_bps": 17.094206301726903,
+    "hl_range_bps": 19.367028800715897,
+    "volume_share": 0.20860718360079564,
+    "realized_vol_bps": 17.005251857986504,
+    "n_days": 123,
+    "n_minutes": 1740
+   }
+  },
+  "VRSN": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 4.263575665250903,
+    "roll_spread_bps": 57.776391240325154,
+    "hl_range_bps": 34.672537932158086,
+    "volume_share": 0.028447688846469935,
+    "realized_vol_bps": 27.996695485955065,
+    "n_days": 123,
+    "n_minutes": 522
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 2.2047143618280503,
+    "roll_spread_bps": 20.370346055382687,
+    "hl_range_bps": 16.70852602079448,
+    "volume_share": 0.05886761263989784,
+    "realized_vol_bps": 21.183520048881352,
+    "n_days": 123,
+    "n_minutes": 2618
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 1.3522228340795168,
+    "roll_spread_bps": 9.951622376920186,
+    "hl_range_bps": 10.131420836034287,
+    "volume_share": 0.13397450828110702,
+    "realized_vol_bps": 12.858762511142737,
+    "n_days": 123,
+    "n_minutes": 6321
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 0.843910975123682,
+    "roll_spread_bps": 7.6363302088273315,
+    "hl_range_bps": 6.765488660398735,
+    "volume_share": 0.11433993984218623,
+    "realized_vol_bps": 8.97893362402527,
+    "n_days": 123,
+    "n_minutes": 6018
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 0.6495159302230284,
+    "roll_spread_bps": 5.9026801623055345,
+    "hl_range_bps": 5.178481377549143,
+    "volume_share": 0.19423348971588963,
+    "realized_vol_bps": 7.290822193472195,
+    "n_days": 123,
+    "n_minutes": 11729
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 0.6540237721264568,
+    "roll_spread_bps": 5.5118646638849045,
+    "hl_range_bps": 5.192988079076369,
+    "volume_share": 0.11382035732285856,
+    "realized_vol_bps": 6.782475765253512,
+    "n_days": 123,
+    "n_minutes": 6217
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 0.9551713198898458,
+    "roll_spread_bps": 5.540006719875793,
+    "hl_range_bps": 6.245474948390566,
+    "volume_share": 0.1418034359734612,
+    "realized_vol_bps": 6.750856049906178,
+    "n_days": 123,
+    "n_minutes": 5099
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 2.1797035119472175,
+    "roll_spread_bps": 8.06397008519883,
+    "hl_range_bps": 10.763009081911578,
+    "volume_share": 0.21451296737812958,
+    "realized_vol_bps": 8.550918528029577,
+    "n_days": 123,
+    "n_minutes": 1824
+   }
+  },
+  "W": {
+   "09:30-09:35": {
+    "corwin_schultz_bps": 19.14472374433509,
+    "roll_spread_bps": 80.59491945967639,
+    "hl_range_bps": 92.2833357947116,
+    "volume_share": 0.025263147975528245,
+    "realized_vol_bps": 50.500902216392035,
+    "n_days": 123,
+    "n_minutes": 602
+   },
+   "09:35-10:00": {
+    "corwin_schultz_bps": 9.680004121076252,
+    "roll_spread_bps": 31.596933913201877,
+    "hl_range_bps": 45.44457493605563,
+    "volume_share": 0.0730126883037813,
+    "realized_vol_bps": 34.1220407158434,
+    "n_days": 123,
+    "n_minutes": 3055
+   },
+   "10:00-11:00": {
+    "corwin_schultz_bps": 5.526831653833612,
+    "roll_spread_bps": 15.635214840163442,
+    "hl_range_bps": 27.392210158347208,
+    "volume_share": 0.15728982353201315,
+    "realized_vol_bps": 22.730117592568153,
+    "n_days": 123,
+    "n_minutes": 7330
+   },
+   "11:00-12:00": {
+    "corwin_schultz_bps": 3.2498689290805296,
+    "roll_spread_bps": 11.12800968957799,
+    "hl_range_bps": 18.126127288568792,
+    "volume_share": 0.12156966272927053,
+    "realized_vol_bps": 15.860021384399163,
+    "n_days": 123,
+    "n_minutes": 7282
+   },
+   "12:00-14:00": {
+    "corwin_schultz_bps": 2.392465781165975,
+    "roll_spread_bps": 7.592518225639034,
+    "hl_range_bps": 14.083866815671861,
+    "volume_share": 0.1993190499141485,
+    "realized_vol_bps": 13.124750460759598,
+    "n_days": 123,
+    "n_minutes": 14455
+   },
+   "14:00-15:00": {
+    "corwin_schultz_bps": 2.4095857883722727,
+    "roll_spread_bps": 8.114273503870908,
+    "hl_range_bps": 13.415932569588989,
+    "volume_share": 0.10844235842115789,
+    "realized_vol_bps": 11.982424467447721,
+    "n_days": 123,
+    "n_minutes": 7285
+   },
+   "15:00-15:45": {
+    "corwin_schultz_bps": 2.9493239778751783,
+    "roll_spread_bps": 9.594159484929312,
+    "hl_range_bps": 15.2389325416892,
+    "volume_share": 0.12604664638342777,
+    "realized_vol_bps": 12.596368301341563,
+    "n_days": 123,
+    "n_minutes": 5521
+   },
+   "15:45-16:00": {
+    "corwin_schultz_bps": 4.747713034777313,
+    "roll_spread_bps": 15.154710443514448,
+    "hl_range_bps": 22.113097835087324,
+    "volume_share": 0.18905662274067267,
+    "realized_vol_bps": 15.57644898043208,
+    "n_days": 123,
+    "n_minutes": 1845
+   }
+  }
+ },
+ "reproduce": "python scripts/run_execution_window.py --json results/execution_window_profile.json",
+ "git_commit": "005366a89fa2672ca7ac569e40eeb663010682df",
+ "conclusion": "Intraday execution-window profile from 47 names (0 unavailable), exploratory and off-ledger. Composite trades-only spread proxy (mean of Corwin-Schultz / Roll / high-low range, bps) by bucket: 09:30-09:35 60, 09:35-10:00 26, 10:00-11:00 16, 11:00-12:00 11, 12:00-14:00 9, 14:00-15:00 9, 15:00-15:45 9, 15:45-16:00 14. (i) CHEAPEST bucket on the spread proxies is 14:00-15:00 (9 bps composite). (ii) our current execution is the 09:30-09:35 open (60 bps); moving to 14:00-15:00 is an estimated 51 bps one-way saving on the proxy (cheaper). (iii) the closing bucket 15:45-16:00 is 14 bps composite (+46 bps vs the open) -- relevant since a monthly rebalance has no urgency and can use the close. Descriptive comparison only; not a registration, GO/NO-GO, or deployment verdict. corwin_schultz_bps / roll_spread_bps / hl_range_bps are TRADES-ONLY spread ESTIMATORS (no NBBO on this plan): proxies reliable for COMPARING times of day, NOT for exact spread levels."
+}

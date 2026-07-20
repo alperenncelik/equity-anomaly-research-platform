@@ -199,6 +199,39 @@ class PolygonClient:
         )
         return self._request_json(url, f"get_news({ticker})").get("results", [])
 
+    def get_minute_aggs(
+        self,
+        ticker: str,
+        start_date,
+        end_date,
+        adjusted: bool = True,
+        max_pages: int = 40,
+    ) -> list[dict]:
+        """ADDITIVE: 1-minute aggregate bars for [start_date, end_date] (inclusive, ascending),
+        following Polygon's `next_url` pagination. Each bar is the raw aggs shape:
+        {t (ms epoch, window start), o, h, l, c, v, vw, n}. Raises RuntimeError on a missing key /
+        failed request -- never fabricates. Does not touch the daily/close methods.
+
+        Massive/Polygon note: minute aggregates + 5y history + unlimited calls are on-plan; the
+        historical-DEPTH 403 only affects far-back (2015-era) dates, not recent windows."""
+        if not self.api_key:
+            raise RuntimeError("POLYGON_API_KEY not set")
+        start = _as_date(start_date).isoformat()
+        end = _as_date(end_date).isoformat()
+        url = (
+            f"{self.base_url}/v2/aggs/ticker/{ticker}/range/1/minute/{start}/{end}"
+            f"?adjusted={'true' if adjusted else 'false'}&sort=asc&limit=50000&apiKey={self.api_key}"
+        )
+        out: list[dict] = []
+        for _ in range(max_pages):
+            payload = self._request_json(url, f"minute_aggs({ticker})")
+            out.extend(payload.get("results") or [])
+            nxt = payload.get("next_url")
+            if not nxt:
+                break
+            url = nxt if "apiKey=" in nxt else f"{nxt}&apiKey={self.api_key}"
+        return out
+
 
 # ── Backward-compatible module-level functions ───────────────────────────────
 # Kept so any legacy caller keeps working. New code uses PolygonClient via
