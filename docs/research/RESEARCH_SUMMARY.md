@@ -132,7 +132,13 @@ optimistic costs); (3) a new **execution-cost-reduction effort is STARTED (not c
 cutting realized cost ~52 -> ~25 bps would lift every strategy and is directly measurable on the
 live GP book (levers: trade away from the open, marketable limit orders, spread-aware name
 filtering). Evidence: `results/live_fill_slippage.json` (`exploratory:true, registered:false`);
-details in the 2026-07-18 addendum of the research log.
+details in the 2026-07-18 addendum of the research log. **Follow-up (2026-07-21):** an intraday
+execution-window profile of the 47 GP names (trades-only spread proxies, Jan-Jun 2026) puts the
+09:30 open at ~60 bps composite falling to ~9 bps by early afternoon (cheapest 14:00-15:00, ~51 bps
+one-way proxy saving) -- independent corroboration of the ~52 bps at-open figure; a configurable
+`execution_mode` shipped (default `market_on_open`, byte-equivalent; options `midday_market` /
+`market_on_close`) and the live book runs `midday_market` for the 1 Aug rebalance as a natural
+experiment; `results/execution_window_profile.json`, 2026-07-21 addendum of the research log.
 
 **First PIT result (family test #9, log section 12).** The survivorship-delta experiment
 re-ran PEAD-short on the survivorship-free PIT universe vs a survivor-only control: the

@@ -1588,3 +1588,91 @@ cached).
 > **Provenance caveat:** the JSON was regenerated via `--replay-fills` over the real captured
 > fills and its `git_commit` field records the PRE-fix hash (`2436aa4`); a live re-run refreshes
 > it. **Ledger:** untouched (N stays 12). This sub-entry edits no prior section.
+
+## Exploratory addendum 2026-07-21: intraday execution-window profile + configurable execution mode -> midday/close are ~4-7x cheaper than the open on trades-only proxies; live book switched to midday_market for the 1 Aug natural experiment (OFF-LEDGER)
+
+> **NOT a registered trial.** EXPLORATORY, off-ledger. No frozen `params.py`, no
+> `results/test_ledger.json` change, trial count unchanged (**12 completed family tests; N = 12**).
+> This sub-entry edits no prior section. Two pieces of work are recorded here: the execution-window
+> PROFILE is read-only research (measurement only), while the configurable EXECUTION MODE **is a
+> live-path change** (operator-approved) -- additive, off by default, and byte-equivalent to prior
+> behaviour unless deliberately set.
+
+**Motivation.** The 2026-07-18 finding was that WHERE (and when) we trade is our single biggest
+cost lever: our realized at-open execution cost is ~52 bps one-way (notional-weighted, LOWER
+BOUND) vs the 15.2 bps our backtests assume, and the open is the most expensive moment of the day.
+Before running a natural experiment that moves execution off the open, we measured the intraday
+cost *surface* -- how spread and volume vary by time of day for the exact names we trade -- so the
+experiment targets the cheapest window on evidence rather than folklore.
+
+**Measurement.** For the **47** live-GP names (0 unavailable), over **2026-01-01..2026-06-30**, from
+minute aggregates, we computed three **trades-only** spread ESTIMATORS per ET time-of-day bucket --
+Corwin-Schultz, Roll, and the high-low range -- plus volume share and realized vol. Our plan has no
+NBBO, so these are proxies valid for COMPARING times of day, not for absolute spread levels. The
+composite proxy below is the mean of the three estimators' bucket means (bps), taken from the
+JSON's `conclusion` field:
+
+| ET bucket | composite trades-only spread proxy (bps) |
+|-----------|------------------------------------------|
+| 09:30-09:35 | 60 |
+| 09:35-10:00 | 26 |
+| 10:00-11:00 | 16 |
+| 11:00-12:00 | 11 |
+| 12:00-14:00 | 9 |
+| 14:00-15:00 | 9 |
+| 15:00-15:45 | 9 |
+| 15:45-16:00 | 14 |
+
+The proxy falls monotonically from **60 bps** at the 09:30-09:35 open to a floor of **9 bps** across
+12:00-15:45 (cheapest bucket **14:00-15:00**), then rises to **14 bps** in the 15:45-16:00 closing
+bucket. Estimated one-way saving from moving execution from the open to 14:00-15:00: **51 bps** on
+the proxy; the close is **46 bps cheaper than the open** (14 vs 60) and is relevant because a monthly
+rebalance has no intraday urgency. This is an INDEPENDENT corroboration of the 2026-07-18 realized
+~52 bps at-open measurement: two different methods (live fills vs a cross-sectional minute-bar
+profile) both put the open near ~50-60 bps and both say moving off it is the lever.
+
+**MANDATORY CAVEATS.**
+1. `corwin_schultz_bps` / `roll_spread_bps` / `hl_range_bps` are **TRADES-ONLY** spread estimators
+   (no NBBO on this plan): reliable for **COMPARING times of day**, NOT for exact spread levels. The
+   three estimators disagree on level (e.g. Roll runs far higher than Corwin-Schultz at the open) --
+   only the cross-bucket SHAPE is being claimed, and the composite is a convenience average.
+2. Single window (**Jan-Jun 2026**), **GP names only** (47 symbols). Not a regime study; not a
+   forward test; not a GO/NO-GO or deployment verdict -- a descriptive cost surface.
+
+**The execution-mode change (what shipped, commit `00aabff`; tests `tests/test_execution_mode.py`).**
+`execution/mode.py` adds pure, IO-free decision logic for three modes selected via
+`settings.execution_mode` (env-overridable; **default `market_on_open`**):
+- **`market_on_open`** -- DEFAULT and byte-equivalent to prior behaviour: pre-market DAY market
+  orders submitted on approval, filling at the 09:30 open.
+- **`midday_market`** -- DAY market orders (pure market, no limit) submitted DURING a configured ET
+  window (default **13:00-15:00 ET**, `execution_midday_start_et`/`_end_et`) by a deferred in-session
+  job that fires at the window start.
+- **`market_on_close`** -- Alpaca MOC (`time_in_force` `cls`), deferred job fires at **15:30 ET**
+  (`execution_moc_submit_et`) against the **15:50 ET** Alpaca cutoff (`execution_moc_cutoff_et`).
+
+It is **fail-loud**: `resolve_execution_mode` raises `ValueError` on an unknown mode, and every
+refusal (stale thread, not-approved, past-window/cutoff, halted) returns an explicit reason surfaced
+via Telegram -- there is **never** a silent fallback to a more expensive order type. Only submission
+timing and order type change; signal / risk / approval / kill-switch stay identical. The trade
+journal now records per order `execution_mode` and `submission_ts` (both TEXT columns in
+`analytics/trade_journal.py`), so realized cost can later be split BY the mode that produced it.
+
+**The 1 Aug natural-experiment plan (PLAN, not a result).** The live book will run
+**`midday_market`** for the **2026-08-01** GP rebalance: the operator approves the basket in the
+morning as usual, and the deferred job submits the orders at **13:00 ET** by design. This is a
+single-rebalance natural experiment against the July at-open baseline. **Step C (afterwards):**
+re-run `python scripts/run_fill_slippage.py --json results/live_fill_slippage.json` and compare the
+realized July at-open fills (~52 bps notional-weighted one-way) against the August midday fills,
+split BY the journal's `execution_mode` field. One rebalance is a small-n **descriptive** comparison
+-- directional evidence on whether the profile's ~50 bps proxy saving shows up in real fills -- NOT
+a powered test, and no verdict is claimed from it.
+
+> **Source (profile):** `results/execution_window_profile.json`
+> (`"exploratory": true, "registered": false`).
+> **Reproduce:** `python scripts/run_execution_window.py --json results/execution_window_profile.json`.
+> **Provenance caveat:** the JSON's `git_commit` field records `005366a` -- the commit BEFORE the
+> `execwindow` harness landed (`cfb1d98`), i.e. the profile was generated from the working tree at
+> that hash; a re-run under the committed harness refreshes it.
+> **Execution-mode change:** commit `00aabff` (`execution/mode.py`, `tests/test_execution_mode.py`);
+> live-path but off by default. **Ledger:** untouched (N stays 12). This sub-entry edits no prior
+> section.

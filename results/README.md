@@ -32,6 +32,7 @@ disclosed proxy/assumption — it is never invented.
 | §7 | `pead_short_regime_filter.json` | 200-MA risk-off filter (salvage rejected) | `python scripts/backtest_pead_short_regime_filter.py --start 2022-01-01 --end 2026-06-30 --universe-file data/statarb_universe.txt --notional-pct 0.01 --json pead_wf_short_regime_filter.json` |
 
 Supporting (not cited in a specific table, kept for completeness):
+- `execution_window_profile.json` -- intraday execution-window profile (trades-only spread proxies + volume/vol by ET time-of-day bucket, 47 GP names, 2026-01-01..2026-06-30); backs the 2026-07-21 exploratory addendum: `python scripts/run_execution_window.py --json results/execution_window_profile.json`.
 - `pead_backtest_baseedge.json` — single-window PEAD base-edge backtest (`scripts/backtest_pead.py`).
 - `pead_walkforward_31name.json` — the initial 31-name PEAD WF (Sharpe 1.11) that motivated
   the broad-universe test: `python scripts/backtest_pead_wf.py --start 2022-01-01 --end 2026-06-30 --json pead_wf.json` (default `data/pead_universe.txt`, 31 names).
