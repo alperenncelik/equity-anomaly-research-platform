@@ -4,6 +4,15 @@ Context for AI agents working on this repo. Read this + [ARCHITECTURE.md](ARCHIT
 before changing code. For the research program's state, read
 [docs/research/RESEARCH_SUMMARY.md](docs/research/RESEARCH_SUMMARY.md) first.
 
+**Current state / where to start.** Read
+[docs/research/RESEARCH_SUMMARY.md](docs/research/RESEARCH_SUMMARY.md) for the research state, and
+[docs/archive/2026-07-16-handoff-cbop-op-exploration.md](docs/archive/2026-07-16-handoff-cbop-op-exploration.md)
+(with its 2026-07-17 / 2026-07-18 continuations) for the latest session arc: the 2026-07 exploratory
+findings and the pivot to EXECUTION-COST REDUCTION. That arc added a configurable `execution_mode`
+(default `market_on_open` -- byte-equivalent to today; options `midday_market` / `market_on_close`,
+see `execution/mode.py`); the plan is to run `midday_market` for the 1 Aug rebalance as a natural
+experiment (step C) that measures realized execution cost BY MODE against the July open baseline.
+
 ## What this is
 
 Two halves, firewalled from each other:
@@ -13,9 +22,20 @@ Two halves, firewalled from each other:
    Telegram gate (ControlChannel) → pluggable broker → trade journal + daily
    report. LangGraph drives the pipeline; Redis Stack checkpoints it.
 2. **A pre-registered edge-research program** (offline harnesses, never imported
-   by the scheduler): 11 completed family tests, zero all-weather deployable
-   survivors. Canonical record: `docs/research/edge-research-log.md` (sections
-   1-14); thesis report: `docs/research/PROJECT_REPORT.md`. No autonomous
+   by the scheduler): 12 REGISTERED family tests (trial ledger N=12), zero
+   all-weather deployable survivors -- the last registered test, GP gross-
+   profitability quality, is section 15 / family test #12 and is a NO-GO on the
+   DSR gate. Canonical record: `docs/research/edge-research-log.md` (sections
+   1-15 plus dated exploratory addenda); thesis report:
+   `docs/research/PROJECT_REPORT.md`. A 2026-07 EXPLORATORY off-ledger arc (all
+   NO) followed: CbOP + raw operating profitability (the profitability cross-
+   section DECAYED post-2020), investment / asset-growth CMA (a counter-cyclical
+   regime bet, not an all-weather edge), an EODHD data-quality forensics check
+   (the decay is REAL, not a data artifact -> Sharadar deprioritized), and a
+   realized-execution-cost finding (~52 bps one-way measured on our live GP fills
+   vs the ~15 bps the backtests assume). Net: the daily fundamental +
+   simple-microstructure cross-section looks EXHAUSTED at this scale, so the
+   current frontier is EXECUTION-COST REDUCTION, not new alpha. No autonomous
    real-money deployment is claimed or configured.
 
 ## Non-negotiable rules
@@ -70,14 +90,15 @@ implement + register + set an env flag. Recipes:
 | Area | Start here |
 |------|-----------|
 | Pipeline / state | `graph/pipeline.py`, `graph/nodes.py`, `graph/state.py` |
-| Live strategies | `strategies/{pairs_trading,pead_strategy,macro_regime}.py` |
+| Live strategies | LIVE book = GP quality factor `strategies/gp_live.py` (paper forward-test of the FROZEN qualfactor factor -- family test #12 / log section 15; `live_strategies=["gp"]`). Preserved but gated off: `strategies/{pairs_trading,pead_strategy,macro_regime}.py` |
 | AI reasoning | `ai/features.py`, `ai/providers/`, `agents/portfolio_agent.py` |
 | Risk | `risk/rule_engine.py`, `risk/config.py` |
 | Operator control | `control/` (ControlChannel, kill switch, health), `connectors/telegram_connector.py` |
 | Data | `connectors/market_data.py`, `connectors/{polygon,eodhd,fred}_connector.py`, `connectors/cache.py` |
 | Brokers | `connectors/brokers/` |
+| Execution mode | `execution/mode.py` (configurable execution: `market_on_open` default / `midday_market` / `market_on_close`; deferred in-session submission for the latter two) |
 | Analytics | `analytics/{trade_journal,metrics,performance}.py` |
-| Research harnesses (offline) | `backtest/` (pairs), `statarb/`, `peadbt/`, `lowbeta/` (H1), `resmom/` (H2), `lowvol/` (C1), `peadmc/` (C2) — see the strategy register in `docs/README.md` |
+| Research harnesses (offline) | GP / PIT fundamentals: `qualfactor/` + `fundpanel/`. Profitability/investment: `cashprof/` (CbOP/OP/investment). Microstructure + execution: `microlite/` (microstructure-lite) + `execwindow/` (intraday execution-window profile). Earnings surprise: `surprise/` (SUGP). Fill-cost / reference prices: `diag/`. Earlier: `backtest/` (pairs), `statarb/`, `peadbt/`, `lowbeta/` (H1), `resmom/` (H2), `lowvol/` (C1), `peadmc/` (C2) -- see the strategy register in `docs/README.md` |
 | PIT universe / stats | `pituniverse/` (episode-keyed membership), `stats/` (deflated Sharpe), `statarb/panel_validation.py` |
 | Evidence | `results/` (committed JSONs + `results/README.md` reproduce commands) |
 | Config / logging | `config/settings.py`, `config/logging_setup.py` |
