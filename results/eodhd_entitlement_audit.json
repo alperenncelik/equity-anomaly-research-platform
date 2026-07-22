@@ -1,0 +1,1171 @@
+{
+ "exploratory": true,
+ "registered": false,
+ "study": "EODHD entitlement audit -- unexplored data classes on the EXISTING subscription (capability only; no signals, no returns)",
+ "probed_at": "2026-07-22T23:10:20.034311+00:00",
+ "symbol_sample": {
+  "tier1": [
+   "AAPL.US",
+   "MSFT.US",
+   "JPM.US"
+  ],
+  "tier2_3": [
+   "MSTR.US",
+   "SFNC.US"
+  ],
+  "delisted": [
+   "TWTR.US",
+   "ATVI.US"
+  ],
+  "index": [
+   "GSPC.INDX"
+  ],
+  "etf": [
+   "SPY.US"
+  ]
+ },
+ "intraday_symbols": [
+  "AAPL.US",
+  "MSFT.US",
+  "MSTR.US",
+  "SPY.US",
+  "TWTR.US"
+ ],
+ "status_legend": "200 entitled; 402/403 not in plan/add-on; 401 bad token; 404 absent",
+ "plan": {
+  "name": "Alperen Celik",
+  "subscriptionType": "monthly",
+  "subscriptionMode": "paid",
+  "dailyRateLimit": 100000,
+  "apiRequests": 328,
+  "extraLimit": 0,
+  "requestsPerSecond": null,
+  "status": 200
+ },
+ "endpoints": {
+  "intraday": {
+   "endpoint": "/intraday/{symbol}",
+   "docs_claim": "1m since ~2004 (US); 5m/1h since Oct-2020 (per eodhd.com docs)",
+   "note": "from/to are unix timestamps; probe = small window per anchor, record what returns",
+   "by_symbol": {
+    "AAPL.US|1m": {
+     "interval": "1m",
+     "earliest_datetime_returned": null,
+     "probes": [
+      {
+       "anchor": "recent",
+       "window": [
+        "2026-07-16",
+        "2026-07-21"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2023-06",
+       "window": [
+        "2023-06-01",
+        "2023-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2020-06",
+       "window": [
+        "2020-06-01",
+        "2020-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2015-06",
+       "window": [
+        "2015-06-01",
+        "2015-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2005-06",
+       "window": [
+        "2005-06-01",
+        "2005-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      }
+     ]
+    },
+    "MSFT.US|1m": {
+     "interval": "1m",
+     "earliest_datetime_returned": null,
+     "probes": [
+      {
+       "anchor": "recent",
+       "window": [
+        "2026-07-16",
+        "2026-07-21"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2023-06",
+       "window": [
+        "2023-06-01",
+        "2023-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2020-06",
+       "window": [
+        "2020-06-01",
+        "2020-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2015-06",
+       "window": [
+        "2015-06-01",
+        "2015-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2005-06",
+       "window": [
+        "2005-06-01",
+        "2005-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      }
+     ]
+    },
+    "MSTR.US|1m": {
+     "interval": "1m",
+     "earliest_datetime_returned": null,
+     "probes": [
+      {
+       "anchor": "recent",
+       "window": [
+        "2026-07-16",
+        "2026-07-21"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2023-06",
+       "window": [
+        "2023-06-01",
+        "2023-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2020-06",
+       "window": [
+        "2020-06-01",
+        "2020-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2015-06",
+       "window": [
+        "2015-06-01",
+        "2015-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2005-06",
+       "window": [
+        "2005-06-01",
+        "2005-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      }
+     ]
+    },
+    "SPY.US|1m": {
+     "interval": "1m",
+     "earliest_datetime_returned": null,
+     "probes": [
+      {
+       "anchor": "recent",
+       "window": [
+        "2026-07-16",
+        "2026-07-21"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2023-06",
+       "window": [
+        "2023-06-01",
+        "2023-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2020-06",
+       "window": [
+        "2020-06-01",
+        "2020-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2015-06",
+       "window": [
+        "2015-06-01",
+        "2015-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2005-06",
+       "window": [
+        "2005-06-01",
+        "2005-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      }
+     ]
+    },
+    "TWTR.US|1m": {
+     "interval": "1m",
+     "earliest_datetime_returned": null,
+     "probes": [
+      {
+       "anchor": "recent",
+       "window": [
+        "2026-07-16",
+        "2026-07-21"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2023-06",
+       "window": [
+        "2023-06-01",
+        "2023-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2020-06",
+       "window": [
+        "2020-06-01",
+        "2020-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2015-06",
+       "window": [
+        "2015-06-01",
+        "2015-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2005-06",
+       "window": [
+        "2005-06-01",
+        "2005-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      }
+     ]
+    },
+    "AAPL.US|5m": {
+     "interval": "5m",
+     "earliest_datetime_returned": null,
+     "probes": [
+      {
+       "anchor": "recent",
+       "window": [
+        "2026-07-16",
+        "2026-07-21"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2023-06",
+       "window": [
+        "2023-06-01",
+        "2023-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2020-06",
+       "window": [
+        "2020-06-01",
+        "2020-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2015-06",
+       "window": [
+        "2015-06-01",
+        "2015-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2005-06",
+       "window": [
+        "2005-06-01",
+        "2005-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      }
+     ]
+    },
+    "MSFT.US|5m": {
+     "interval": "5m",
+     "earliest_datetime_returned": null,
+     "probes": [
+      {
+       "anchor": "recent",
+       "window": [
+        "2026-07-16",
+        "2026-07-21"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2023-06",
+       "window": [
+        "2023-06-01",
+        "2023-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2020-06",
+       "window": [
+        "2020-06-01",
+        "2020-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2015-06",
+       "window": [
+        "2015-06-01",
+        "2015-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2005-06",
+       "window": [
+        "2005-06-01",
+        "2005-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      }
+     ]
+    },
+    "MSTR.US|5m": {
+     "interval": "5m",
+     "earliest_datetime_returned": null,
+     "probes": [
+      {
+       "anchor": "recent",
+       "window": [
+        "2026-07-16",
+        "2026-07-21"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2023-06",
+       "window": [
+        "2023-06-01",
+        "2023-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2020-06",
+       "window": [
+        "2020-06-01",
+        "2020-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2015-06",
+       "window": [
+        "2015-06-01",
+        "2015-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2005-06",
+       "window": [
+        "2005-06-01",
+        "2005-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      }
+     ]
+    },
+    "SPY.US|5m": {
+     "interval": "5m",
+     "earliest_datetime_returned": null,
+     "probes": [
+      {
+       "anchor": "recent",
+       "window": [
+        "2026-07-16",
+        "2026-07-21"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2023-06",
+       "window": [
+        "2023-06-01",
+        "2023-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2020-06",
+       "window": [
+        "2020-06-01",
+        "2020-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2015-06",
+       "window": [
+        "2015-06-01",
+        "2015-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2005-06",
+       "window": [
+        "2005-06-01",
+        "2005-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      }
+     ]
+    },
+    "TWTR.US|5m": {
+     "interval": "5m",
+     "earliest_datetime_returned": null,
+     "probes": [
+      {
+       "anchor": "recent",
+       "window": [
+        "2026-07-16",
+        "2026-07-21"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2023-06",
+       "window": [
+        "2023-06-01",
+        "2023-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2020-06",
+       "window": [
+        "2020-06-01",
+        "2020-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2015-06",
+       "window": [
+        "2015-06-01",
+        "2015-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      },
+      {
+       "anchor": "2005-06",
+       "window": [
+        "2005-06-01",
+        "2005-06-06"
+       ],
+       "status": 403,
+       "note": "no rows (Forbidden)"
+      }
+     ]
+    }
+   },
+   "fields_seen": [],
+   "pit_usable": false,
+   "pit_date_field": null,
+   "statuses_seen": [
+    403
+   ],
+   "entitled": false,
+   "not_entitled": true,
+   "entitlement_verdict": "NOT ENTITLED (all probes 401/402/403)"
+  },
+  "insider_transactions": {
+   "endpoint": "/insider-transactions?code=&from=&to=&limit=",
+   "coverage": "6/7 sample symbols returned rows",
+   "earliest_date_across_sample": "2014-05-06",
+   "fields_seen": [
+    "code",
+    "date",
+    "exchange",
+    "link",
+    "ownerCik",
+    "ownerName",
+    "ownerRelationship",
+    "ownerTitle",
+    "postTransactionAmount",
+    "reportDate",
+    "transactionAcquiredDisposed",
+    "transactionAmount",
+    "transactionCode",
+    "transactionDate",
+    "transactionPrice"
+   ],
+   "pit_date_field": "reportDate (SEC Form-4 filing date = public-availability anchor; transactionDate is the earlier trade date)",
+   "pit_usable": true,
+   "by_symbol": {
+    "AAPL.US": {
+     "symbol": "AAPL.US",
+     "status": 200,
+     "note": "no rows ([])"
+    },
+    "MSFT.US": {
+     "symbol": "MSFT.US",
+     "status": 200,
+     "n_rows": 120,
+     "earliest_date": "2025-04-30",
+     "latest_date": "2026-03-30",
+     "sample_row": {
+      "code": "MSFT",
+      "exchange": "US",
+      "date": "2026-03-30",
+      "reportDate": "2026-04-01",
+      "ownerCik": null,
+      "ownerName": "Ro Khanna",
+      "ownerRelationship": null,
+      "ownerTitle": "U.S. Congress Member <small>(D-CA)</small>",
+      "transactionDate": "2026-03-30",
+      "transactionCode": "S",
+      "transactionAmount": null,
+      "transactionPrice": 358.96,
+      "transactionAcquiredDisposed": "D",
+      "postTransactionAmount": null,
+      "link": null
+     }
+    },
+    "JPM.US": {
+     "symbol": "JPM.US",
+     "status": 200,
+     "n_rows": 61,
+     "earliest_date": "2025-05-06",
+     "latest_date": "2026-04-15",
+     "sample_row": {
+      "code": "JPM",
+      "exchange": "US",
+      "date": "2026-04-15",
+      "reportDate": "2026-04-17",
+      "ownerCik": null,
+      "ownerName": "Jeremy Barnum",
+      "ownerRelationship": null,
+      "ownerTitle": "CFO",
+      "transactionDate": "2026-04-15",
+      "transactionCode": "S",
+      "transactionAmount": 5611,
+      "transactionPrice": 306.55,
+      "transactionAcquiredDisposed": "D",
+      "postTransactionAmount": null,
+      "link": "http://www.sec.gov/Archives/edgar/data/19617/000122520826004522/xslF345X06/doc4.xml"
+     }
+    },
+    "MSTR.US": {
+     "symbol": "MSTR.US",
+     "status": 200,
+     "n_rows": 65,
+     "earliest_date": "2025-05-05",
+     "latest_date": "2026-04-22",
+     "sample_row": {
+      "code": "MSTR",
+      "exchange": "US",
+      "date": "2026-04-22",
+      "reportDate": "2026-04-24",
+      "ownerCik": null,
+      "ownerName": "Jarrod M Patten",
+      "ownerRelationship": null,
+      "ownerTitle": "Director",
+      "transactionDate": "2026-04-22",
+      "transactionCode": "S",
+      "transactionAmount": 2000,
+      "transactionPrice": 178.16,
+      "transactionAcquiredDisposed": "D",
+      "postTransactionAmount": null,
+      "link": "http://www.sec.gov/Archives/edgar/data/1050446/000130919126000010/xslF345X06/ownership.xml"
+     }
+    },
+    "SFNC.US": {
+     "symbol": "SFNC.US",
+     "status": 200,
+     "n_rows": 13,
+     "earliest_date": "2025-07-23",
+     "latest_date": "2025-10-30",
+     "sample_row": {
+      "code": "SFNC",
+      "exchange": "US",
+      "date": "2025-10-30",
+      "reportDate": "2025-11-03",
+      "ownerCik": null,
+      "ownerName": "Steven A Cosse",
+      "ownerRelationship": null,
+      "ownerTitle": "Director",
+      "transactionDate": "2025-10-30",
+      "transactionCode": "P",
+      "transactionAmount": 8603,
+      "transactionPrice": 17.44,
+      "transactionAcquiredDisposed": "A",
+      "postTransactionAmount": null,
+      "link": "http://www.sec.gov/Archives/edgar/data/90498/000119312525262226/xslF345X05/ownership.xml"
+     }
+    },
+    "TWTR.US": {
+     "symbol": "TWTR.US",
+     "status": 200,
+     "n_rows": 466,
+     "earliest_date": "2014-05-06",
+     "latest_date": "2022-10-06",
+     "sample_row": {
+      "code": "TWTR",
+      "exchange": "US",
+      "date": "2022-10-06",
+      "reportDate": "2022-10-11",
+      "ownerCik": null,
+      "ownerName": "Nick V Caldwell",
+      "ownerRelationship": null,
+      "ownerTitle": "Insider",
+      "transactionDate": "2022-10-06",
+      "transactionCode": "S",
+      "transactionAmount": 10921,
+      "transactionPrice": 50.95,
+      "transactionAcquiredDisposed": "D",
+      "postTransactionAmount": 343788,
+      "link": "http://www.sec.gov/Archives/edgar/data/1418091/000141809122000171/xslF345X03/wf-form4_166509915403364.xml"
+     }
+    },
+    "ATVI.US": {
+     "symbol": "ATVI.US",
+     "status": 200,
+     "n_rows": 9,
+     "earliest_date": "2023-03-13",
+     "latest_date": "2023-10-13",
+     "sample_row": {
+      "code": "ATVI",
+      "exchange": "US",
+      "date": "2023-10-13",
+      "reportDate": "2023-10-17",
+      "ownerCik": null,
+      "ownerName": "Rick W. Allen",
+      "ownerRelationship": null,
+      "ownerTitle": "U.S. Congress Member <small>(R-GA)</small>",
+      "transactionDate": "2023-10-13",
+      "transactionCode": "S",
+      "transactionAmount": 0,
+      "transactionPrice": 94.42,
+      "transactionAcquiredDisposed": "D",
+      "postTransactionAmount": null,
+      "link": null
+     }
+    }
+   }
+  },
+  "short_interest": {
+   "current_snapshot": {
+    "endpoint": "/fundamentals/{symbol}?filter=Technicals",
+    "note": "SharesShort* live in fundamentals::Technicals -- a CURRENT snapshot only",
+    "pit_usable": false,
+    "pit_reason": "snapshot has no as-of/history field -> not a backtestable series",
+    "by_symbol": {
+     "AAPL.US": {
+      "symbol": "AAPL.US",
+      "status": 200,
+      "short_fields": {
+       "SharesShort": 140526320,
+       "ShortRatio": 2.11,
+       "ShortPercent": 0.0096,
+       "SharesShortPriorMonth": 144248476
+      },
+      "all_technicals_keys": [
+       "200DayMA",
+       "50DayMA",
+       "52WeekHigh",
+       "52WeekLow",
+       "Beta",
+       "SharesShort",
+       "SharesShortPriorMonth",
+       "ShortPercent",
+       "ShortRatio"
+      ]
+     },
+     "MSFT.US": {
+      "symbol": "MSFT.US",
+      "status": 200,
+      "short_fields": {
+       "SharesShort": 89063316,
+       "ShortRatio": 1.84,
+       "ShortPercent": 0.012,
+       "SharesShortPriorMonth": 95188264
+      },
+      "all_technicals_keys": [
+       "200DayMA",
+       "50DayMA",
+       "52WeekHigh",
+       "52WeekLow",
+       "Beta",
+       "SharesShort",
+       "SharesShortPriorMonth",
+       "ShortPercent",
+       "ShortRatio"
+      ]
+     },
+     "JPM.US": {
+      "symbol": "JPM.US",
+      "status": 200,
+      "short_fields": {
+       "SharesShort": 26871351,
+       "ShortRatio": 2.74,
+       "ShortPercent": 0.0101,
+       "SharesShortPriorMonth": 28627082
+      },
+      "all_technicals_keys": [
+       "200DayMA",
+       "50DayMA",
+       "52WeekHigh",
+       "52WeekLow",
+       "Beta",
+       "SharesShort",
+       "SharesShortPriorMonth",
+       "ShortPercent",
+       "ShortRatio"
+      ]
+     }
+    }
+   },
+   "historical_series": {
+    "endpoint": "/short-interest/AAPL.US (probed)",
+    "status": 404,
+    "verdict": "not found (404 -- endpoint or symbol absent)",
+    "entitled": false,
+    "body_snippet": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <link rel=\"canonical\" href=\"https://eodhd.com/api/short-interest/AAPL.US\">\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width,"
+   }
+  },
+  "news": {
+   "endpoint": "/news?s=&from=&to=&limit=",
+   "fields_seen": [
+    "content",
+    "date",
+    "link",
+    "sentiment",
+    "symbols",
+    "tags",
+    "title"
+   ],
+   "earliest_historical_date_across_sample": null,
+   "entitled": true,
+   "history_deep_to_2015": false,
+   "history_note": "entitled; recent windows return rows but the 2015 window is EMPTY -> history is SHALLOW (cutoff not bracketed by this probe; between 2015 and the recent window)",
+   "pit_date_field": "date (ISO 8601 publication timestamp per docs)",
+   "pit_usable": true,
+   "by_symbol": {
+    "AAPL.US": {
+     "historical_2015": {
+      "window": [
+       "2015-01-01",
+       "2015-03-01"
+      ],
+      "status": 200,
+      "note": "no rows ([])"
+     },
+     "recent_2026": {
+      "window": [
+       "2026-01-01",
+       "2026-07-01"
+      ],
+      "status": 200,
+      "n_rows": 100,
+      "earliest_date": "2026-06-30T12:14:10+00:00",
+      "latest_date": "2026-07-01T23:17:58+00:00",
+      "sample_date": "2026-07-01T23:17:58+00:00"
+     }
+    },
+    "MSTR.US": {
+     "historical_2015": {
+      "window": [
+       "2015-01-01",
+       "2015-03-01"
+      ],
+      "status": 200,
+      "note": "no rows ([])"
+     },
+     "recent_2026": {
+      "window": [
+       "2026-01-01",
+       "2026-07-01"
+      ],
+      "status": 200,
+      "n_rows": 100,
+      "earliest_date": "2026-06-24T00:00:00+00:00",
+      "latest_date": "2026-07-01T21:04:51+00:00",
+      "sample_date": "2026-07-01T21:04:51+00:00"
+     }
+    },
+    "TWTR.US": {
+     "historical_2015": {
+      "window": [
+       "2015-01-01",
+       "2015-03-01"
+      ],
+      "status": 200,
+      "note": "no rows ([])"
+     },
+     "recent_2026": {
+      "window": [
+       "2026-01-01",
+       "2026-07-01"
+      ],
+      "status": 200,
+      "n_rows": 5,
+      "earliest_date": "2026-02-25T15:30:17+00:00",
+      "latest_date": "2026-05-13T12:07:16+00:00",
+      "sample_date": "2026-05-13T12:07:16+00:00"
+     }
+    }
+   }
+  },
+  "sentiment": {
+   "endpoint": "/sentiments?s=&from=&to=",
+   "fields_seen": [
+    "count",
+    "date",
+    "normalized"
+   ],
+   "pit_usable": true,
+   "pit_date_field": "date (daily aggregated sentiment)",
+   "by_symbol": {
+    "AAPL.US": {
+     "symbol": "AAPL.US",
+     "status": 200,
+     "n_points": 2130,
+     "earliest_date": "2016-02-19",
+     "latest_date": "2026-07-01",
+     "sample_row": {
+      "date": "2026-07-01",
+      "count": 51,
+      "normalized": 0.803
+     }
+    },
+    "MSTR.US": {
+     "symbol": "MSTR.US",
+     "status": 200,
+     "n_points": 1189,
+     "earliest_date": "2016-04-26",
+     "latest_date": "2026-07-01",
+     "sample_row": {
+      "date": "2026-07-01",
+      "count": 22,
+      "normalized": 0.8719
+     }
+    }
+   }
+  },
+  "calendars": {
+   "earnings": {
+    "endpoint": "/calendar/earnings?from=&to=",
+    "status": 200,
+    "historical_window": [
+     "2018-01-01",
+     "2018-03-31"
+    ],
+    "n_rows_in_2018_q1": 42808,
+    "fields_seen": [
+     "actual",
+     "before_after_market",
+     "code",
+     "currency",
+     "date",
+     "difference",
+     "estimate",
+     "percent",
+     "report_date"
+    ],
+    "sample_row": {
+     "code": "ESIO.US",
+     "report_date": "2018-01-01",
+     "date": "2017-12-31",
+     "before_after_market": null,
+     "currency": null,
+     "actual": 0.99,
+     "estimate": 0.83,
+     "difference": 0.16,
+     "percent": 19.2771
+    },
+    "historical_supported": true
+   },
+   "ipos": {
+    "endpoint": "/calendar/ipos?from=&to=",
+    "status": 200,
+    "historical_window": [
+     "2018-01-01",
+     "2018-03-31"
+    ],
+    "n_rows_in_2018_q1": 419,
+    "fields_seen": [
+     "amended_date",
+     "code",
+     "currency",
+     "deal_type",
+     "exchange",
+     "filing_date",
+     "name",
+     "offer_price",
+     "price_from",
+     "price_to",
+     "shares",
+     "start_date"
+    ],
+    "sample_row": {
+     "code": "603056.SHG",
+     "name": "Deppon Logistics Co Ltd",
+     "exchange": "Shanghai",
+     "currency": "CY",
+     "start_date": "2018-01-02",
+     "filing_date": "2015-06-19",
+     "amended_date": "2017-12-26",
+     "price_from": 0,
+     "price_to": 0,
+     "offer_price": 0,
+     "shares": 150000000,
+     "deal_type": "Expected"
+    },
+    "historical_supported": true
+   },
+   "splits": {
+    "endpoint": "/calendar/splits?from=&to=",
+    "status": 200,
+    "historical_window": [
+     "2018-01-01",
+     "2018-03-31"
+    ],
+    "n_rows_in_2018_q1": 338,
+    "fields_seen": [
+     "code",
+     "new_shares",
+     "old_shares",
+     "optionable",
+     "split_date"
+    ],
+    "sample_row": {
+     "code": "CWVLF.US",
+     "split_date": "2018-01-02",
+     "optionable": "N",
+     "old_shares": 10,
+     "new_shares": 1
+    },
+    "historical_supported": true
+   }
+  },
+  "index_constituents": {
+   "endpoint": "/fundamentals/GSPC.INDX",
+   "status": 200,
+   "top_level_keys": [
+    "Components",
+    "General",
+    "HistoricalTickerComponents"
+   ],
+   "current_components_present": true,
+   "n_current_components": 503,
+   "historical_components_present": true,
+   "n_historical_components": 817,
+   "historical_sample_row": {
+    "Code": "A",
+    "Name": "Agilent Technologies Inc",
+    "StartDate": "2000-06-05",
+    "EndDate": null,
+    "IsActiveNow": 1,
+    "IsDelisted": 0
+   },
+   "historical_date_fields": [
+    "EndDate",
+    "StartDate"
+   ],
+   "pit_usable": true
+  },
+  "options": {
+   "legacy": {
+    "endpoint": "/options/AAPL.US",
+    "status": 404,
+    "verdict": "not found (404 -- endpoint or symbol absent)",
+    "entitled": false,
+    "body_snippet": "Ticker Not Found."
+   },
+   "marketplace": {
+    "endpoint": "/mp/unicornbay/options/eod",
+    "status": 403,
+    "verdict": "NOT entitled (403 -- add-on / not in plan)",
+    "entitled": false,
+    "body_snippet": "<!DOCTYPE html>\n<html lang=\"en\">\n    <head>\n        <meta charset=\"utf-8\">\n        <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\n        <title>Forbidden</title>\n\n        <styl"
+   }
+  },
+  "economic": {
+   "economic_events": {
+    "endpoint": "/economic-events?from=&to=&country=",
+    "status": 200,
+    "historical_window": [
+     "2015-01-01",
+     "2015-02-01"
+    ],
+    "note": "200 but empty for a past window",
+    "historical_supported": false
+   },
+   "macro_indicators": {
+    "endpoint": "/macro-indicator/{country}?indicator=",
+    "status": 200,
+    "n_points": 61,
+    "earliest_date": "1961-12-31",
+    "latest_date": "2021-12-31",
+    "fields_seen": [
+     "CountryCode",
+     "CountryName",
+     "Date",
+     "Indicator",
+     "Period",
+     "Value"
+    ],
+    "sample_row": {
+     "CountryCode": "USA",
+     "CountryName": "United States",
+     "Indicator": "Real interest rate (%)",
+     "Date": "2021-12-31",
+     "Period": "Annual",
+     "Value": -1.2557
+    },
+    "pit_caveat": "annual/quarterly macro series -> REVISED values (not first-print vintage)"
+   }
+  }
+ },
+ "classification": {
+  "entitled_deep_and_pit": [
+   "insider transactions (earliest 2014-05-06)",
+   "news sentiment (dated daily series, earliest 2016-02-19)",
+   "index historical constituents (817 rows, Start/EndDate)",
+   "calendars historical: earnings, ipos, splits (dated events)"
+  ],
+  "entitled_snapshot_or_non_pit": [
+   "news raw feed (entitled but SHALLOW history -- 2015 window empty)",
+   "short interest (current snapshot in fundamentals only; no history)",
+   "economic events (200 but tested past window EMPTY -- depth inconclusive)",
+   "macro indicators (REVISED series, not first-print)"
+  ],
+  "not_entitled": [
+   "intraday history (403 -- not in plan, same wall as Polygon)",
+   "options (legacy 404 + marketplace 403 add-on)"
+  ]
+ },
+ "call_budget": {
+  "limit": 500,
+  "total_spent": 78,
+  "per_endpoint": {
+   "calendar_earnings": 1,
+   "calendar_ipos": 1,
+   "calendar_splits": 1,
+   "economic_events": 1,
+   "index_constituents": 1,
+   "insider_transactions": 7,
+   "intraday_1m": 25,
+   "intraday_5m": 25,
+   "macro_indicator": 1,
+   "news": 6,
+   "options_legacy": 1,
+   "options_marketplace": 1,
+   "sentiments": 2,
+   "short_history": 1,
+   "short_snapshot": 3,
+   "user": 1
+  },
+  "aborted_on_budget": false
+ },
+ "conclusion": "EODHD ENTITLEMENT AUDIT (exploratory, off-ledger; capability only -- no signal, no return, no verdict). HIGH-INTEREST RESULT: intraday history is NOT entitled on our plan -- every 1m and 5m probe returned HTTP 403 Forbidden across all anchors (2005/2015/2020/2023/recent). EODHD's marketed '1m since 2004' is an add-on we do not hold, so EODHD does NOT relieve the Polygon intraday paywall; the intraday pivot stays recurring-cost gated. (a) ENTITLED + historically deep + PIT-usable (candidate hypothesis space): insider transactions (earliest 2014-05-06); news sentiment (dated daily series, earliest 2016-02-19); index historical constituents (817 rows, Start/EndDate); calendars historical: earnings, ipos, splits (dated events). (b) ENTITLED but current-snapshot-only or non-PIT (NOT backtestable as-is): news raw feed (entitled but SHALLOW history -- 2015 window empty); short interest (current snapshot in fundamentals only; no history); economic events (200 but tested past window EMPTY -- depth inconclusive); macro indicators (REVISED series, not first-print). (c) NOT entitled on this plan: intraday history (403 -- not in plan, same wall as Polygon); options (legacy 404 + marketplace 403 add-on). PIT usability was checked per record: insider Form-4 rows (reportDate filing date), the dated sentiment series, and index historical constituents (Start/EndDate) carry their own as-of anchors (laggable), whereas the short-interest snapshot, index current-membership, and the macro series lack a first-print/vintage field and so are not point-in-time. Every unavailable endpoint is recorded with its HTTP status; nothing here is a strategy test -- these are leads to be validated with a proper PIT harness before any registration. Spent 78/500 EODHD calls.",
+ "reproduce": "set -a; source .env; set +a; venv/bin/python scripts/probe_eodhd_entitlement.py",
+ "git_commit": "620f6357f8ede7385b6b7ae9a52fc034d94cd073",
+ "notes": [
+  "READ-ONLY capability probe; imports no connector and writes no cache.",
+  "no fabrication: an endpoint that errors/empties is recorded with its HTTP status/reason.",
+  "exploratory + off-ledger: test_ledger.json and every params.py are untouched (N unchanged).",
+  "leads only -- historical depth/PIT flags need a full backfill test before any strategy use."
+ ]
+}
