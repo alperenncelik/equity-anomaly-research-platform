@@ -1,0 +1,950 @@
+{
+ "exploratory": true,
+ "registered": false,
+ "study": "EXPLORATORY insider cluster-buy event study -- hedged LONG event book on SEC Form-4 open-market cluster buys over the PIT tier1+2 universe, net of peadmc's realistic ADV cost model.",
+ "ledger_note": "OFF-LEDGER: results/test_ledger.json untouched (N=12); no DSR gate; no GO/NO-GO claimed. insiderbt/design.py is a frozen DESIGN record, deliberately not named params.py -- it buys no registration credit.",
+ "run_at": "2026-07-25T13:14:04.936978+00:00",
+ "inputs": {
+  "edgar_cache_dir": "data/edgar_form345_cache",
+  "edgar_cache_note": "the task brief referred to data_cache/edgar_form345/, which does not exist; the preflight (392ee01) cached here, under data/. No re-download was performed.",
+  "preflight": "results/insider_coverage_preflight.json (commit 392ee01)",
+  "universe": {
+   "snapshot_dir": "data/universes",
+   "tiers": [
+    1,
+    2
+   ]
+  },
+  "window": [
+   "2015-01-01",
+   "2026-06-30"
+  ]
+ },
+ "frozen_design": {
+  "signal": {
+   "cluster_min_distinct_owners": 2,
+   "cluster_window_days": 30,
+   "owner_identity": "RPTOWNERCIK",
+   "non_overlapping_per_issuer": true,
+   "form_scope": "DOCUMENT_TYPE '4' only; 4/A amendments excluded",
+   "transaction_code": "P (open-market purchase), non-derivative only",
+   "event_date_rule": "max_filing_date_of_first_two_distinct_owners"
+  },
+  "book": {
+   "side": "long_only_hedged",
+   "hedge": "beta-1 SPY short on net exposure",
+   "hold_days": 60,
+   "capital": 100000.0,
+   "notional_pct": 0.01,
+   "max_gross_exposure": 1.0,
+   "entry_price_rule": "adjusted_open_next_trading_day",
+   "exit_price_rule": "adjusted_close_on_hold_day"
+  },
+  "pricing": {
+   "adjustment": "total_return",
+   "matches": "peadmc.params.PRICE_ADJUSTMENT_PRIMARY",
+   "provider": "EODHD",
+   "cache_dir": "data/insider_price_cache"
+  },
+  "costs": {
+   "model": "peadmc.costs.ADVCostModel (read-only import)",
+   "adv_window_days": 21,
+   "participation_cap": 0.1,
+   "half_spread_bps_by_tier": {
+    "1": 5.0,
+    "2": 15.0,
+    "3": 40.0
+   },
+   "impact_k_bps": 10.0,
+   "stress_mult": 2.0
+  },
+  "decay_gate": {
+   "split_a_end": "2020-12-31",
+   "split_b_start": "2021-01-01",
+   "floor_net_sharpe_both_halves": 0.3,
+   "note": "'>0' explicitly does not count; the floor is 0.3 in BOTH"
+  },
+  "car": {
+   "headline_hold": 60,
+   "diagnostic_holds": [
+    5,
+    20,
+    40
+   ],
+   "anchoring": "stock and SPY both anchored at the entry-day adjusted OPEN"
+  }
+ },
+ "reproduce": "python scripts/run_insider_cluster.py",
+ "git_commit": "03229852412014866712f3f4a339e63ea13cad20",
+ "events": {
+  "build_stats": {
+   "quarters": 46,
+   "form4_submissions": 2103773,
+   "amendments_skipped": 41938,
+   "pbuy_rows": 372474,
+   "pbuy_rows_in_universe": 82482,
+   "dropped_bad_year": 224,
+   "dropped_no_trans_date": 0,
+   "unmapped_submissions": 843567,
+   "clusters_found": 7765,
+   "events_kept": 4073,
+   "dropped": {
+    "no_event_date": 0,
+    "event_date_out_of_window": 0,
+    "not_pit_member": 3692
+   }
+  },
+  "validation_layer": {
+   "rule": "statarb.panel_validation.validate_columns (peadmc's frozen guard)",
+   "n_names_checked": 1304,
+   "n_names_excluded": 56,
+   "excluded_sample": [
+    "ACOR",
+    "AEL",
+    "ALT",
+    "ARCH",
+    "ATNX",
+    "ATU",
+    "AVYA",
+    "BAS",
+    "BETR",
+    "BIG",
+    "BRS",
+    "CANO",
+    "CDTX",
+    "CEQP",
+    "CERE",
+    "CLSK",
+    "CLVS",
+    "CONN",
+    "DPW",
+    "EGRX",
+    "ESTE",
+    "EVBG",
+    "FRAN",
+    "FSR",
+    "GES"
+   ],
+   "n_names_without_history": 0,
+   "no_history_note": "names the price provider serves no history for; their events cannot be priced and are dropped by the engine as no_entry_open_price, counted there -- never given a synthetic price",
+   "n_events_after": 3963
+  },
+  "adv_coverage": {
+   "n_events": 3963,
+   "n_with_adv": 3837,
+   "adv_rule": "trailing 21-bar median close*volume as of the event date (peadmc's rule)",
+   "no_adv_note": "an event with no usable ADV$ is SKIPPED by the engine, never given a guess"
+  }
+ },
+ "prices": {
+  "barstore": {
+   "full_history_fetches": 1305,
+   "names_held": 1305,
+   "names_empty": 0,
+   "lookback_days": 3400,
+   "note": "one upstream full-history call per name (plus SPY); all as-of / on-date / trailing-ADV queries are served from memory"
+  },
+  "disk_cache": {
+   "hits": 1305,
+   "misses": 0,
+   "files": 1546
+  }
+ },
+ "full_sample": {
+  "hedged_net": {
+   "n_days": 2999,
+   "net_sharpe": 0.21530438226541185,
+   "net_total_return": 0.24814399579175794,
+   "max_drawdown": 0.33376741194622916,
+   "profit_factor_daily": 1.035750374589306,
+   "sortino": 0.32631911637195704,
+   "aligned_beta": 0.060316400671529276,
+   "n_months": 138,
+   "pct_positive_months": 47.82608695652174,
+   "first_date": "2015-01-01",
+   "last_date": "2026-06-30",
+   "profit_factor_trades": 1.7940261410950111,
+   "win_rate": 0.5883211678832116,
+   "n_round_trips": 3425
+  },
+  "hedged_gross": {
+   "n_days": 2999,
+   "net_sharpe": 0.26568152903798514,
+   "net_total_return": 0.3310513048828201,
+   "max_drawdown": 0.3148291000979657,
+   "profit_factor_daily": 1.0479869843632255,
+   "sortino": 0.4031936439075149,
+   "aligned_beta": 0.05859191582992819,
+   "n_months": 138,
+   "pct_positive_months": 47.82608695652174,
+   "first_date": "2015-01-01",
+   "last_date": "2026-06-30"
+  },
+  "unhedged_net": {
+   "n_days": 2999,
+   "net_sharpe": 0.6291325670351077,
+   "net_total_return": 1.6039934044475856,
+   "max_drawdown": 0.3323529240917935,
+   "profit_factor_daily": 1.1488462407758901,
+   "sortino": 0.921227312475159,
+   "aligned_beta": 0.5868996089619257,
+   "n_months": 138,
+   "pct_positive_months": 55.79710144927536,
+   "first_date": "2015-01-01",
+   "last_date": "2026-06-30"
+  },
+  "engine": {
+   "n_round_trips": 3425,
+   "n_opened": 3425,
+   "n_capped": 0,
+   "pct_capped": 0.0,
+   "avg_participation": 2.5871926922407106e-05,
+   "median_participation": 1.7318283537120173e-05,
+   "max_participation": 0.0022384843383715758,
+   "n_stale_price_exits": 22,
+   "stale_price_exit_note": "positions whose name stopped printing bars (delisting/halt) for >= 5 trailing days. Exit price is the LAST AVAILABLE adjusted close, exactly as peadmc/peadbt do; the label is diagnostic only.",
+   "skipped": {
+    "entry_out_of_range": 0,
+    "no_entry_open_price": 132,
+    "no_adv": 0,
+    "gross_cap_full": 406
+   },
+   "sharpe": 0.6291325670351077,
+   "total_return": 1.6039934044475856,
+   "max_drawdown": 0.3323529240917935,
+   "profit_factor": 1.7940261410950111,
+   "win_rate": 0.5883211678832116,
+   "final_equity_net": 260399.34044475856,
+   "final_equity_gross": 268690.071353865,
+   "total_costs": 8290.730909106314,
+   "gross": {
+    "sharpe": 0.6585915112019428,
+    "total_return": 1.6869007135386496,
+    "max_drawdown": 0.32345373959139667
+   },
+   "config": {
+    "hold_days": 60,
+    "side": "long_only"
+   }
+  },
+  "beta_report_bound": 0.15
+ },
+ "walk_forward": {
+  "geometry": {
+   "train_days": 252,
+   "embargo_days": 5,
+   "test_days": 126,
+   "step_days": 126,
+   "attribution": "entry_date"
+  },
+  "n_folds": 21,
+  "folds_skipped": [
+   {
+    "index": 21,
+    "is_start_idx": 2646,
+    "oos_start_idx": 2903,
+    "oos_end_idx": 3028,
+    "reason": "OOS block needs row 3028 but only 2999 rows exist \u2014 skipped, not fabricated"
+   }
+  ],
+  "n_events_in_oos": 3572,
+  "n_events_outside_any_oos": 391,
+  "outside_note": "events entering in the first train block or an embargo gap belong to no OOS block and are excluded from the stitched curve -- counted here",
+  "is_selects_nothing": true,
+  "stitched_net": {
+   "n_days": 2998,
+   "net_sharpe": 0.3736899500141187,
+   "net_total_return": 0.4889118741151681,
+   "max_drawdown": 0.26709416015353993,
+   "profit_factor_daily": 1.0738470320217748,
+   "sortino": 0.5803825671014062,
+   "aligned_beta": 0.06180508573865564,
+   "n_months": 138,
+   "pct_positive_months": 44.927536231884055,
+   "first_date": "2015-01-02",
+   "last_date": "2026-06-30"
+  },
+  "per_fold": [
+   {
+    "fold": {
+     "index": 0,
+     "is_start_idx": 0,
+     "is_end_idx": 251,
+     "oos_start_idx": 257,
+     "oos_end_idx": 382,
+     "is_start": "2015-01-01",
+     "is_end": "2015-12-18",
+     "oos_start": "2015-12-28",
+     "oos_end": "2016-06-20"
+    },
+    "n_events": 202,
+    "net_return": 0.08296232771011525,
+    "n_round_trips": 156
+   },
+   {
+    "fold": {
+     "index": 1,
+     "is_start_idx": 126,
+     "is_end_idx": 377,
+     "oos_start_idx": 383,
+     "oos_end_idx": 508,
+     "is_start": "2015-06-26",
+     "is_end": "2016-06-13",
+     "oos_start": "2016-06-21",
+     "oos_end": "2016-12-13"
+    },
+    "n_events": 152,
+    "net_return": 0.05348139670260932,
+    "n_round_trips": 145
+   },
+   {
+    "fold": {
+     "index": 2,
+     "is_start_idx": 252,
+     "is_end_idx": 503,
+     "oos_start_idx": 509,
+     "oos_end_idx": 634,
+     "is_start": "2015-12-21",
+     "is_end": "2016-12-06",
+     "oos_start": "2016-12-14",
+     "oos_end": "2017-06-07"
+    },
+    "n_events": 148,
+    "net_return": 0.030975957788345276,
+    "n_round_trips": 145
+   },
+   {
+    "fold": {
+     "index": 3,
+     "is_start_idx": 378,
+     "is_end_idx": 629,
+     "oos_start_idx": 635,
+     "oos_end_idx": 760,
+     "is_start": "2016-06-14",
+     "is_end": "2017-05-31",
+     "oos_start": "2017-06-08",
+     "oos_end": "2017-11-30"
+    },
+    "n_events": 139,
+    "net_return": -0.0069747073838760665,
+    "n_round_trips": 135
+   },
+   {
+    "fold": {
+     "index": 4,
+     "is_start_idx": 504,
+     "is_end_idx": 755,
+     "oos_start_idx": 761,
+     "oos_end_idx": 886,
+     "is_start": "2016-12-07",
+     "is_end": "2017-11-23",
+     "oos_start": "2017-12-01",
+     "oos_end": "2018-05-25"
+    },
+    "n_events": 170,
+    "net_return": 0.06925044560266169,
+    "n_round_trips": 164
+   },
+   {
+    "fold": {
+     "index": 5,
+     "is_start_idx": 630,
+     "is_end_idx": 881,
+     "oos_start_idx": 887,
+     "oos_end_idx": 1012,
+     "is_start": "2017-06-01",
+     "is_end": "2018-05-18",
+     "oos_start": "2018-05-28",
+     "oos_end": "2018-11-19"
+    },
+    "n_events": 170,
+    "net_return": -0.014093343191450391,
+    "n_round_trips": 157
+   },
+   {
+    "fold": {
+     "index": 6,
+     "is_start_idx": 756,
+     "is_end_idx": 1007,
+     "oos_start_idx": 1013,
+     "oos_end_idx": 1138,
+     "is_start": "2017-11-24",
+     "is_end": "2018-11-12",
+     "oos_start": "2018-11-20",
+     "oos_end": "2019-05-14"
+    },
+    "n_events": 188,
+    "net_return": 0.014887293732500195,
+    "n_round_trips": 169
+   },
+   {
+    "fold": {
+     "index": 7,
+     "is_start_idx": 882,
+     "is_end_idx": 1133,
+     "oos_start_idx": 1139,
+     "oos_end_idx": 1264,
+     "is_start": "2018-05-21",
+     "is_end": "2019-05-07",
+     "oos_start": "2019-05-15",
+     "oos_end": "2019-11-06"
+    },
+    "n_events": 216,
+    "net_return": -0.011171429960098123,
+    "n_round_trips": 190
+   },
+   {
+    "fold": {
+     "index": 8,
+     "is_start_idx": 1008,
+     "is_end_idx": 1259,
+     "oos_start_idx": 1265,
+     "oos_end_idx": 1390,
+     "is_start": "2018-11-13",
+     "is_end": "2019-10-30",
+     "oos_start": "2019-11-07",
+     "oos_end": "2020-04-30"
+    },
+    "n_events": 340,
+    "net_return": 0.06486143969454683,
+    "n_round_trips": 197
+   },
+   {
+    "fold": {
+     "index": 9,
+     "is_start_idx": 1134,
+     "is_end_idx": 1385,
+     "oos_start_idx": 1391,
+     "oos_end_idx": 1516,
+     "is_start": "2019-05-08",
+     "is_end": "2020-04-23",
+     "oos_start": "2020-05-01",
+     "oos_end": "2020-10-23"
+    },
+    "n_events": 169,
+    "net_return": 0.1571756810027436,
+    "n_round_trips": 164
+   },
+   {
+    "fold": {
+     "index": 10,
+     "is_start_idx": 1260,
+     "is_end_idx": 1511,
+     "oos_start_idx": 1517,
+     "oos_end_idx": 1642,
+     "is_start": "2019-10-31",
+     "is_end": "2020-10-16",
+     "oos_start": "2020-10-26",
+     "oos_end": "2021-04-19"
+    },
+    "n_events": 119,
+    "net_return": 0.20597310706666505,
+    "n_round_trips": 116
+   },
+   {
+    "fold": {
+     "index": 11,
+     "is_start_idx": 1386,
+     "is_end_idx": 1637,
+     "oos_start_idx": 1643,
+     "oos_end_idx": 1768,
+     "is_start": "2020-04-24",
+     "is_end": "2021-04-12",
+     "oos_start": "2021-04-20",
+     "oos_end": "2021-10-12"
+    },
+    "n_events": 116,
+    "net_return": -0.009499669441662806,
+    "n_round_trips": 113
+   },
+   {
+    "fold": {
+     "index": 12,
+     "is_start_idx": 1512,
+     "is_end_idx": 1763,
+     "oos_start_idx": 1769,
+     "oos_end_idx": 1894,
+     "is_start": "2020-10-19",
+     "is_end": "2021-10-05",
+     "oos_start": "2021-10-13",
+     "oos_end": "2022-04-06"
+    },
+    "n_events": 189,
+    "net_return": -0.11041663703794935,
+    "n_round_trips": 181
+   },
+   {
+    "fold": {
+     "index": 13,
+     "is_start_idx": 1638,
+     "is_end_idx": 1889,
+     "oos_start_idx": 1895,
+     "oos_end_idx": 2020,
+     "is_start": "2021-04-13",
+     "is_end": "2022-03-30",
+     "oos_start": "2022-04-07",
+     "oos_end": "2022-09-29"
+    },
+    "n_events": 205,
+    "net_return": 0.05489417914982364,
+    "n_round_trips": 182
+   },
+   {
+    "fold": {
+     "index": 14,
+     "is_start_idx": 1764,
+     "is_end_idx": 2015,
+     "oos_start_idx": 2021,
+     "oos_end_idx": 2146,
+     "is_start": "2021-10-06",
+     "is_end": "2022-09-22",
+     "oos_start": "2022-09-30",
+     "oos_end": "2023-03-24"
+    },
+    "n_events": 155,
+    "net_return": -0.0036224755819940224,
+    "n_round_trips": 145
+   },
+   {
+    "fold": {
+     "index": 15,
+     "is_start_idx": 1890,
+     "is_end_idx": 2141,
+     "oos_start_idx": 2147,
+     "oos_end_idx": 2272,
+     "is_start": "2022-03-31",
+     "is_end": "2023-03-17",
+     "oos_start": "2023-03-27",
+     "oos_end": "2023-09-18"
+    },
+    "n_events": 167,
+    "net_return": 0.018731893013930856,
+    "n_round_trips": 157
+   },
+   {
+    "fold": {
+     "index": 16,
+     "is_start_idx": 2016,
+     "is_end_idx": 2267,
+     "oos_start_idx": 2273,
+     "oos_end_idx": 2398,
+     "is_start": "2022-09-23",
+     "is_end": "2023-09-11",
+     "oos_start": "2023-09-19",
+     "oos_end": "2024-03-12"
+    },
+    "n_events": 138,
+    "net_return": -0.029589054268976178,
+    "n_round_trips": 136
+   },
+   {
+    "fold": {
+     "index": 17,
+     "is_start_idx": 2142,
+     "is_end_idx": 2393,
+     "oos_start_idx": 2399,
+     "oos_end_idx": 2524,
+     "is_start": "2023-03-20",
+     "is_end": "2024-03-05",
+     "oos_start": "2024-03-13",
+     "oos_end": "2024-09-04"
+    },
+    "n_events": 131,
+    "net_return": -0.01584640464099163,
+    "n_round_trips": 124
+   },
+   {
+    "fold": {
+     "index": 18,
+     "is_start_idx": 2268,
+     "is_end_idx": 2519,
+     "oos_start_idx": 2525,
+     "oos_end_idx": 2650,
+     "is_start": "2023-09-12",
+     "is_end": "2024-08-28",
+     "oos_start": "2024-09-05",
+     "oos_end": "2025-02-27"
+    },
+    "n_events": 105,
+    "net_return": 0.000567034371431907,
+    "n_round_trips": 103
+   },
+   {
+    "fold": {
+     "index": 19,
+     "is_start_idx": 2394,
+     "is_end_idx": 2645,
+     "oos_start_idx": 2651,
+     "oos_end_idx": 2776,
+     "is_start": "2024-03-06",
+     "is_end": "2025-02-20",
+     "oos_start": "2025-02-28",
+     "oos_end": "2025-08-22"
+    },
+    "n_events": 198,
+    "net_return": -0.05518885569639942,
+    "n_round_trips": 184
+   },
+   {
+    "fold": {
+     "index": 20,
+     "is_start_idx": 2520,
+     "is_end_idx": 2771,
+     "oos_start_idx": 2777,
+     "oos_end_idx": 2902,
+     "is_start": "2024-08-29",
+     "is_end": "2025-08-15",
+     "oos_start": "2025-08-25",
+     "oos_end": "2026-02-16"
+    },
+    "n_events": 155,
+    "net_return": -0.008446304516808723,
+    "n_round_trips": 149
+   }
+  ]
+ },
+ "decay_gate": {
+  "is_primary_readout": true,
+  "floor_net_sharpe": 0.3,
+  "rule": "net Sharpe >= floor in BOTH halves, split by event ENTRY date",
+  "measurement_basis": "each half is measured on its ACTIVE window [first entry, last exit]; measuring a half-sample book across the full range deflates Sharpe by ~sqrt(active fraction) and would make the declared floor harsher than declared. The diluted full-range figure is reported alongside under full_range_diluted.",
+  "A_through_2020": {
+   "n_days": 1495,
+   "net_sharpe": 0.46154430042755085,
+   "net_total_return": 0.4175133374806643,
+   "max_drawdown": 0.33376741194622916,
+   "profit_factor_daily": 1.1163825433009973,
+   "sortino": 0.7031233460695369,
+   "aligned_beta": 0.06983417952550676,
+   "n_months": 69,
+   "pct_positive_months": 53.6231884057971,
+   "first_date": "2015-07-02",
+   "last_date": "2021-03-24",
+   "window": [
+    "2015-07-02",
+    "2021-03-24"
+   ],
+   "profit_factor_trades": 2.207491718752207,
+   "active_window": [
+    "2015-07-02",
+    "2021-03-24"
+   ],
+   "n_events": 2151,
+   "n_round_trips": 1769,
+   "full_range_diluted": {
+    "note": "same book measured across the whole window incl. inactive months; Sharpe is deflated by ~sqrt(active fraction) and is NOT the gate figure",
+    "n_days": 2999,
+    "net_sharpe": 0.3257592338444711,
+    "pct_positive_months": 26.81159420289855
+   }
+  },
+  "B_from_2021": {
+   "n_days": 1430,
+   "net_sharpe": -0.24503019780645696,
+   "net_total_return": -0.1692875601681909,
+   "max_drawdown": 0.25620305955404565,
+   "profit_factor_daily": 0.9498341872124042,
+   "sortino": -0.361464341948696,
+   "aligned_beta": 0.06970351982942914,
+   "n_months": 66,
+   "pct_positive_months": 46.96969696969697,
+   "first_date": "2021-01-06",
+   "last_date": "2026-06-30",
+   "window": [
+    "2021-01-06",
+    "2026-06-30"
+   ],
+   "profit_factor_trades": 1.4090571618989889,
+   "active_window": [
+    "2021-01-06",
+    "2026-06-30"
+   ],
+   "n_events": 1812,
+   "n_round_trips": 1656,
+   "full_range_diluted": {
+    "note": "same book measured across the whole window incl. inactive months; Sharpe is deflated by ~sqrt(active fraction) and is NOT the gate figure",
+    "n_days": 2999,
+    "net_sharpe": -0.16919470310230622,
+    "pct_positive_months": 22.463768115942027
+   }
+  },
+  "A_passes": true,
+  "B_passes": false,
+  "both_halves_pass": false,
+  "why_this_is_primary": "insider buying is one of the most heavily published anomalies; this program already measured the profitability cross-section decaying post-2020, so a full-sample number that leans on the pre-2021 half would be the same trap"
+ },
+ "car": {
+  "headline_hold": 60,
+  "anchoring": "stock and SPY both at the entry-day adjusted OPEN; exit at adjusted close",
+  "headline": {
+   "n_events": 3866,
+   "raw": {
+    "n": 3735,
+    "mean": 0.07487877362277634,
+    "median": 0.0460959548447788,
+    "t_stat": 13.048365201861266,
+    "pct_pos": 0.6179384203480589
+   },
+   "market_adj": {
+    "n": 3735,
+    "mean": 0.024711568750738044,
+    "median": -0.000704670419260145,
+    "t_stat": 4.629469910803852,
+    "pct_pos": 0.4987951807228916
+   },
+   "beta_adj": {
+    "n": 0,
+    "mean": null,
+    "median": null,
+    "t_stat": null,
+    "pct_pos": null
+   }
+  },
+  "diagnostic_trajectory": {
+   "5": {
+    "n_events": 3960,
+    "raw": {
+     "n": 3828,
+     "mean": 0.003902856458299858,
+     "median": 0.004335978884285718,
+     "t_stat": 2.564214483188159,
+     "pct_pos": 0.5386624869383491
+    },
+    "market_adj": {
+     "n": 3828,
+     "mean": 0.0018858342510425132,
+     "median": 0.0008485961156475819,
+     "t_stat": 1.446501300079919,
+     "pct_pos": 0.5083594566353187
+    },
+    "beta_adj": {
+     "n": 0,
+     "mean": null,
+     "median": null,
+     "t_stat": null,
+     "pct_pos": null
+    }
+   },
+   "20": {
+    "n_events": 3933,
+    "raw": {
+     "n": 3802,
+     "mean": 0.024948689122551573,
+     "median": 0.01827740687790591,
+     "t_stat": 10.550823480514891,
+     "pct_pos": 0.5823250920568122
+    },
+    "market_adj": {
+     "n": 3802,
+     "mean": 0.008503888028114573,
+     "median": 0.0008356449652647813,
+     "t_stat": 4.068024245086548,
+     "pct_pos": 0.5052603892688059
+    },
+    "beta_adj": {
+     "n": 0,
+     "mean": null,
+     "median": null,
+     "t_stat": null,
+     "pct_pos": null
+    }
+   },
+   "40": {
+    "n_events": 3884,
+    "raw": {
+     "n": 3753,
+     "mean": 0.03838384151749423,
+     "median": 0.023261020600160887,
+     "t_stat": 10.67460674835771,
+     "pct_pos": 0.5755395683453237
+    },
+    "market_adj": {
+     "n": 3753,
+     "mean": 0.007991088381577994,
+     "median": -0.00449947118973415,
+     "t_stat": 2.4445781931620303,
+     "pct_pos": 0.47988276045830003
+    },
+    "beta_adj": {
+     "n": 0,
+     "mean": null,
+     "median": null,
+     "t_stat": null,
+     "pct_pos": null
+    }
+   },
+   "60": {
+    "n_events": 3866,
+    "raw": {
+     "n": 3735,
+     "mean": 0.07487877362277634,
+     "median": 0.0460959548447788,
+     "t_stat": 13.048365201861266,
+     "pct_pos": 0.6179384203480589
+    },
+    "market_adj": {
+     "n": 3735,
+     "mean": 0.024711568750738044,
+     "median": -0.000704670419260145,
+     "t_stat": 4.629469910803852,
+     "pct_pos": 0.4987951807228916
+    },
+    "beta_adj": {
+     "n": 0,
+     "mean": null,
+     "median": null,
+     "t_stat": null,
+     "pct_pos": null
+    }
+   }
+  },
+  "beta_adjusted_note": "the beta_adj column is None by design: the trailing-beta variant needs a pre-entry return history pass that this study does not run. raw and market_adj (beta=1) are the reported columns.",
+  "n_rows": 15643
+ },
+ "alive_vs_delisted": {
+  "why": "delisted names were over-represented in the preflight clusters (21.3% of events vs 15.7% of P-buys), so falling-knife behavior must be visible, not averaged",
+  "counts": {
+   "alive_events": 3194,
+   "delisted_events": 769,
+   "delisted_share_of_events": 0.194
+  },
+  "car_hold60": {
+   "alive": {
+    "n_events": 3097,
+    "raw": {
+     "n": 3000,
+     "mean": 0.07916999546159657,
+     "median": 0.04857215692335759,
+     "t_stat": 12.08936746200916,
+     "pct_pos": 0.6276666666666667
+    },
+    "market_adj": {
+     "n": 3000,
+     "mean": 0.028429340423198383,
+     "median": 0.003330433790235676,
+     "t_stat": 4.639904847956463,
+     "pct_pos": 0.5066666666666667
+    },
+    "beta_adj": {
+     "n": 0,
+     "mean": null,
+     "median": null,
+     "t_stat": null,
+     "pct_pos": null
+    }
+   },
+   "delisted": {
+    "n_events": 769,
+    "raw": {
+     "n": 735,
+     "mean": 0.05736358244391824,
+     "median": 0.033542976939203495,
+     "t_stat": 4.926386064735971,
+     "pct_pos": 0.5782312925170068
+    },
+    "market_adj": {
+     "n": 735,
+     "mean": 0.00953699049579787,
+     "median": -0.011799514893971574,
+     "t_stat": 0.9088659962719344,
+     "pct_pos": 0.4666666666666667
+    },
+    "beta_adj": {
+     "n": 0,
+     "mean": null,
+     "median": null,
+     "t_stat": null,
+     "pct_pos": null
+    }
+   }
+  },
+  "stale_price_exits": {
+   "n": 22,
+   "n_delisted_flagged": 22,
+   "mean_pnl": 0.654909580245974,
+   "note": "exit at the LAST AVAILABLE adjusted close, exactly as peadmc/peadbt do (pituniverse's declared delisting rule); the label is diagnostic only and changes no price. Delisting PROCEEDS are unavailable and never fabricated."
+  }
+ },
+ "bear_2022": {
+  "window": [
+   "2022-01-03",
+   "2022-10-14"
+  ],
+  "ambiguity_resolved": "the brief did not say whether the row means the book's RETURNS during the window or the events ENTERING in it, so BOTH are reported; the returns reading matches peadmc's BEAR_LEGS",
+  "returns_during_window_hedged_net": {
+   "n_days": 205,
+   "net_sharpe": -0.4995458148709987,
+   "net_total_return": -0.04006258311151123,
+   "max_drawdown": 0.09382291461845882,
+   "profit_factor_daily": 0.9135833957279127,
+   "sortino": -0.7034413052318624,
+   "aligned_beta": 0.11239474464758495,
+   "n_months": 10,
+   "pct_positive_months": 50.0,
+   "first_date": "2022-01-03",
+   "last_date": "2022-10-14",
+   "window": [
+    "2022-01-03",
+    "2022-10-14"
+   ]
+  },
+  "events_entering_in_window": {
+   "n_events": 315,
+   "car_hold60": {
+    "n_events": 321,
+    "raw": {
+     "n": 305,
+     "mean": -0.02502840783828934,
+     "median": -0.026172765197135073,
+     "t_stat": -2.0040492820114393,
+     "pct_pos": 0.4459016393442623
+    },
+    "market_adj": {
+     "n": 305,
+     "mean": 0.0007813993596440144,
+     "median": -0.010496951330245419,
+     "t_stat": 0.06866081458170287,
+     "pct_pos": 0.4557377049180328
+    },
+    "beta_adj": {
+     "n": 0,
+     "mean": null,
+     "median": null,
+     "t_stat": null,
+     "pct_pos": null
+    }
+   }
+  }
+ },
+ "costs": {
+  "modeled_one_way_bps_at_our_size": 12.203394144593746,
+  "modeled_total_cost_dollars": 8290.730909106314,
+  "participation": {
+   "avg_participation": 2.5871926922407106e-05,
+   "median_participation": 1.7318283537120173e-05,
+   "max_participation": 0.0022384843383715758,
+   "pct_capped": 0.0
+  },
+  "stress_2x": {
+   "one_way_bps": 24.406788289187492,
+   "hedged_net": {
+    "n_days": 2999,
+    "net_sharpe": 0.16532137789823564,
+    "net_total_return": 0.16523668670068603,
+    "max_drawdown": 0.35347336099009474,
+    "profit_factor_daily": 1.0236598047904109,
+    "sortino": 0.2502488788488585,
+    "aligned_beta": 0.06217604713544509,
+    "n_months": 138,
+    "pct_positive_months": 47.82608695652174,
+    "first_date": "2015-01-01",
+    "last_date": "2026-06-30",
+    "profit_factor_trades": 1.7412410077418603,
+    "win_rate": 0.581021897810219,
+    "n_round_trips": 3425
+   }
+  },
+  "realized_cost_caveat": "measured one-way cost on our live GP fills was ~3.4x the modelled figure (~52 bps vs ~15 bps). The 2x column is therefore NOT a worst case -- it is still optimistic relative to what we have actually paid."
+ },
+ "conclusion": "EXPLORATORY insider cluster-buy event study (OFF-LEDGER; descriptive only, no GO/NO-GO, ledger untouched at N=12). EVENTS: 3963 PIT-gated cluster events (3194 alive / 769 delisted-ever). CAR hold-60 market-adjusted: mean 0.024711568750738044, t-stat 4.629469910803852, n 3735. FULL SAMPLE hedged net: Sharpe 0.21530438226541185, PF 1.035750374589306, %positive months 47.82608695652174, maxDD 0.33376741194622916, |aligned beta| 0.060316400671529276. DECAY GATE (primary, floor 0.3 in BOTH halves): A(<=2020-12-31) Sharpe 0.46154430042755085 -> PASS; B(>=2021-01-01) Sharpe -0.24503019780645696 -> FAIL; both halves: FAIL. Modeled one-way cost 12.203394144593746 bps; under 2x stress net Sharpe 0.16532137789823564 (realized cost has run ~3.4x modelled, so even the stress column is optimistic). Coverage and a CAR t-stat are not an edge; nothing here is deployable and no registration is claimed."
+}
