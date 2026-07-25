@@ -140,6 +140,46 @@ one-way proxy saving) -- independent corroboration of the ~52 bps at-open figure
 `market_on_close`) and the live book runs `midday_market` for the 1 Aug rebalance as a natural
 experiment; `results/execution_window_profile.json`, 2026-07-21 addendum of the research log.
 
+**Exploratory update (2026-07-25, OFF-LEDGER -- ledger and verdict table unchanged, N stays 12).**
+Having closed the fundamental-factor search, we audited what our EXISTING EODHD entitlement already
+serves. Three classes came back: entitled + deep + PIT-usable (insider Form-4 transactions back to
+2014-05-06, dated news sentiment back to 2016-02-19, index historical constituents, historical
+calendars); entitled but snapshot-only or non-PIT (short interest, REVISED macro series, shallow raw
+news); and NOT entitled -- **intraday history 403s on every probe, so EODHD does not relieve the
+Polygon intraday paywall and that wall stands**. Insider transactions were the lead taken forward.
+EODHD's rich `form4` feed proved unusable (**404 on every delisted name -- survivorship-biased at
+the source**, plus ~12k calls of pagination), so we pivoted to **SEC EDGAR's free bulk quarterly
+Insider Transactions Data Sets**, where delisted issuers are present by construction and
+`ISSUERTRADINGSYMBOL` removes the need for a CIK map (the planned mapping source did not exist -- no
+cached EODHD payload retains a CIK). A coverage preflight over 46/46 quarters cleared both
+pre-declared floors with margin (**monthly P-buy breadth median 85 vs floor 25; 4,042 non-overlapping
+cluster events vs floor 150; PIT gap median 2d, p90 4d**), and flagged that delisted names are 15.7%
+of open-market buys but **21.3% of clusters**.
+
+The event study that followed (frozen design, no free parameters: the preflight's cluster definition,
+entry at the next open after the cluster becomes publicly knowable, hold 60, SPY-hedged, peadmc's ADV
+cost model) found that **the drift is REAL -- event-level market-adjusted CAR-60 +2.47%, t = 4.63 on
+3,735 events -- but the pre-declared DECAY GATE FAILS**: net Sharpe **+0.462** in A (entries through
+2020, PASS) vs **-0.245** in B (2021 onward, FAIL) against a floor of 0.3 in BOTH halves. Full-sample
+hedged net Sharpe 0.215 (unhedged 0.629 but at beta 0.587 -- market exposure, not alpha); the
+delisted leg's CAR is **+0.95%, t = 0.91, indistinguishable from zero** (insiders buying into dying
+names do not get paid); in the 2022 bear entering events give CAR +0.08%, t = 0.07 and the book
+returns net Sharpe -0.50; costs 12.2 bps modeled one-way, 0.165 net Sharpe under the 2x stress, with
+the standing caveat that realized cost ran ~3.4x modeled on live GP fills. Consequences: (1) the
+**insider cluster-buy lead is CLOSED as a standalone edge** -- no registered test is funded on this
+evidence, and alive-only filtering and A-half/regime salvage are **rejected in advance as
+cherry-picking**; (2) **META-FINDING** -- post-publication decay is now confirmed on a **third,
+mechanistically independent data class** (profitability, investment, insider behaviour), so the
+honest generalization is that **PUBLISHED anomalies are exhausted at our scale**, a statement about
+crowding and our cost base rather than about any one data class, which further strengthens the
+execution-cost-reduction frontier; (3) news sentiment and historical index constituents are **parked,
+not pursued** (the former needs vendor-backfill/first-print risk resolved; the latter is
+infrastructure value only -- add/delete alpha is long-published and announcement dates are absent).
+Evidence: `results/eodhd_entitlement_audit.json`, `results/insider_coverage_preflight.json`,
+`results/insider_cluster_exploratory_2015plus.json` (all `exploratory:true, registered:false`);
+details, including two disclosed mid-run code corrections that moved no pre-declared bar, in the
+2026-07-25 addendum of the research log.
+
 **First PIT result (family test #9, log section 12).** The survivorship-delta experiment
 re-ran PEAD-short on the survivorship-free PIT universe vs a survivor-only control: the
 primary-window survivorship delta is **IMMATERIAL** (dS = -0.068, both NO-GO), and its sign

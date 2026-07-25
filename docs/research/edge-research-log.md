@@ -1676,3 +1676,209 @@ a powered test, and no verdict is claimed from it.
 > **Execution-mode change:** commit `00aabff` (`execution/mode.py`, `tests/test_execution_mode.py`);
 > live-path but off by default. **Ledger:** untouched (N stays 12). This sub-entry edits no prior
 > section.
+
+## Exploratory addendum 2026-07-25: unexplored-data-class arc -- EODHD entitlement audit -> insider Form-4 cluster-buy study -> the drift is REAL (t=4.6) but DECAYED post-2020; published-anomaly decay now confirmed on a THIRD, independent data class (OFF-LEDGER)
+
+> **NOT registered trials.** EXPLORATORY, off-ledger. Five steps are recorded here and NOT ONE is a
+> registered family test: no frozen `params.py` was created (the study's frozen design record is
+> deliberately named `insiderbt/design.py` precisely so it cannot be mistaken for a registration),
+> `results/test_ledger.json` is untouched, and the trial count is unchanged (**12 completed family
+> tests; N = 12**). No DSR gate was evaluated and no GO/NO-GO is claimed -- every verdict word below
+> is DESCRIPTIVE. This sub-entry edits no prior section.
+
+**1. Motivation.** The 2026-07-16/17 addenda closed the standalone fundamental-factor search (the
+profitability cross-section DECAYED post-2020; investment/CMA is a counter-cyclical regime bet), and
+the 2026-07-18 forensics check confirmed the decay is REAL rather than a data artifact. That left a
+question that costs nothing to ask and is embarrassing to skip: **what does the entitlement we
+already pay for contain that we have never looked at?** Before any infrastructure purchase (a
+Polygon intraday upgrade, Sharadar) we audited our own EODHD plan endpoint by endpoint.
+
+**2. Entitlement audit (read-only capability probe, 78 of a 500-call budget).** Each endpoint was
+probed for entitlement, historical depth, and whether records carry their own as-of anchor, then
+sorted into three classes:
+- **(a) ENTITLED + historically deep + PIT-usable** -- candidate hypothesis space: **insider
+  transactions** (earliest **2014-05-06**; `reportDate` is the filing date, so laggable), **news
+  sentiment** (dated daily series, earliest **2016-02-19**), **index historical constituents** (817
+  rows with Start/EndDate), and **historical calendars** (earnings, ipos, splits).
+- **(b) ENTITLED but current-snapshot-only or non-PIT** -- not backtestable as-is: the raw news feed
+  (entitled but SHALLOW -- the 2015 window came back empty), **short interest** (a snapshot inside
+  fundamentals, no history), economic events (200 OK but the tested past window was EMPTY, so depth
+  is inconclusive), and macro indicators (**REVISED** series, not first-print).
+- **(c) NOT entitled on this plan**: **intraday history -- HTTP 403 on every 1m and 5m probe across
+  all five anchors (2005/2015/2020/2023/recent)**, and options (legacy 404 plus a marketplace 403
+  add-on).
+
+The (c) result matters beyond this arc: EODHD's marketed "1m since 2004" is an add-on we do not
+hold, so **EODHD does NOT relieve the Polygon intraday paywall -- that wall stands** and the
+intraday pivot remains recurring-cost gated. Insider Form-4 transactions head the (a) list and were
+the lead taken forward: deepest history, a genuine per-record filing-date anchor, and a mechanism
+independent of everything we had already tested.
+
+**3. The EODHD insider dead-end, and the EDGAR pivot.** The first preflight attempt used EODHD's
+rich filing-level feed, `/sec-filings/{symbol}/form4`, and was **ABANDONED** for two reasons:
+1. it returns **404 for EVERY delisted name** -- the feed is **survivorship-biased at the source**,
+   which is disqualifying for a methodology whose whole point is the survivorship-free PIT universe
+   (pituniverse arm S); and
+2. full pagination of the universe needed **~12k calls** against a shared daily quota.
+
+That run was killed without producing a JSON. The pivot was to **SEC EDGAR's own bulk quarterly
+"Insider Transactions Data Sets"** (DERA structured data, Forms 3/4/5): free, no quota, and
+**delisted issuers are present by construction** -- a 2016 filing by a company that died in 2018 is
+still in the 2016 ZIP. Two incidental findings made the pivot cheaper than expected. First,
+`SUBMISSION.tsv` carries **`ISSUERTRADINGSYMBOL`**, so the ticker is IN the data and a CIK->ticker
+map is unnecessary; this matters because the planned mapping source did not exist -- **no cached
+EODHD payload retains a CIK** (the fundamentals caches hold distilled PIT rows; `eodhd_raw_history/`
+is price and split data), recorded in the preflight JSON rather than worked around. Second, the ZIP
+URLs must be **discovered** from the SEC page: the newest quarter sits under a different path prefix
+than the rest, so constructed URLs 404.
+
+**4. Coverage preflight -- both pre-declared floors PASS with margin.** 46 of 46 quarters
+(2015Q1..2026Q2) parsed, zero failures, over the PIT tier1+2 universe including delisted episodes.
+Floors were fixed before the run:
+
+| readout | floor | observed | verdict |
+|---------|-------|----------|---------|
+| monthly P-buy breadth (distinct tier1+2 names/month with >= 1 code-P buy) | median >= **25** | median **85** (p25 60, p75 120, min 30, max 395; 132 months) | **PASS** |
+| non-overlapping cluster events, 2015-2026 | >= **150** | **4,042** | **PASS** |
+
+Supporting: open-market purchases (code **P**) are only **3.83%** of 2,158,250 in-universe
+non-derivative transactions (82,706 buys) -- rare, as expected, since S/A/F/M dominate. The **PIT gap
+(FILING_DATE - TRANS_DATE) is median 2d, p90 4d, p99 73d**, so disclosure is fast enough to trade on.
+Ticker-join coverage was **97.5% of alive** and **82.0% of delisted** tier1+2 codes; 217 negative
+gaps and 891 implausible transaction years were counted as filer data bugs and never repaired. The
+finding that shaped the next step: **delisted names are 15.7% of P-buys but 21.3% of cluster events**
+-- insiders cluster-buy disproportionately into names that later die, so a falling-knife leg had to
+be measured separately rather than averaged in.
+
+**5. The event study (frozen design, no free parameters).** Design fixed in `insiderbt/design.py`
+BEFORE the run: the preflight's cluster definition unchanged (**>= 2 distinct reporting owners by
+`RPTOWNERCIK`, each with >= 1 code-P non-derivative buy in the same issuer within 30 days**,
+non-overlapping per issuer, original Form 4 only with 4/A amendments excluded); **entry at the OPEN
+of the first trading day after the event date**; **hold 60 trading days**, single value, no sweep;
+**beta-1 SPY hedge** on net exposure; **peadmc's ADV cost model** with the 10% participation cap,
+1.0x gross cap, $100k book, 1% per name, and total-return prices -- all matched to peadmc/C2 by
+reading it, and peadmc imported READ-ONLY. One ambiguity was resolved before running and recorded in
+the JSON: the event date is the **MAX filing date over the buys of the first TWO DISTINCT owners**,
+not the completing buy's own filing date, because a delinquent first filer would otherwise let us
+trade before the cluster was public. Walk-forward geometry is peadmc's (252/5/126/126, entry-date
+attribution); since there are no free parameters the IS block **selects nothing** and the folds exist
+purely as OOS bookkeeping.
+
+**The drift is REAL.** Event-level **market-adjusted CAR at hold-60: mean +2.47%, t = 4.63, n =
+3,735** (raw, unadjusted: +7.49%, t = 13.05). The diagnostic trajectory rises through the horizon
+(h5 +0.19% t 1.45; h20 +0.85% t 4.07; h40 +0.80% t 2.44; h60 +2.47% t 4.63). This is not a marginal
+result and it is not being disputed.
+
+**The pre-declared DECAY GATE FAILS.** Split by event ENTRY date, floor **net Sharpe >= 0.3 in BOTH
+halves** (">0" explicitly does not count):
+
+| half (by entry date) | events | net Sharpe | verdict |
+|----------------------|--------|-----------|---------|
+| **A**, <= 2020-12-31 | 2,151 | **+0.462** | PASS |
+| **B**, >= 2021-01-01 | 1,812 | **-0.245** | **FAIL** |
+
+The rest of the pre-declared table, full sample, hedged and net of ADV costs: **net Sharpe 0.215**,
+PF 1.036 daily (1.794 per trade), **47.8% positive months** of 138, **maxDD 33.4%**, **|aligned beta|
+0.060**, 3,425 round trips; gross-of-cost 0.266; stitched-OOS across 21 folds **0.374** (3,572 events
+in an OOS block, 391 outside any). The **unhedged** book looks better -- **Sharpe 0.629 -- but at
+beta 0.587**: that is market exposure, not alpha, which is exactly what the hedge strips out and why
+the hedged figure is the honest one (the same "beta in disguise" pattern as sections 4-5 and 13).
+
+**Alive vs delisted, and the 2022 bear.** The falling-knife leg pays nothing:
+
+| leg | events | CAR-60 market-adj | t |
+|-----|--------|-------------------|---|
+| alive | 3,194 | **+2.84%** | 4.64 |
+| delisted-ever | 769 (19.4%) | **+0.95%** | **0.91** |
+
+The delisted leg's drift is **indistinguishable from zero** -- insiders buying into dying names do
+not get paid, which is the economically interesting half of the survivorship story. 22 positions hit
+the stale-price exit, all 22 delisted-flagged, exiting at the LAST AVAILABLE adjusted close exactly
+as peadmc/peadbt do (delisting proceeds remain unavailable and are never fabricated). In the **2022
+bear (2022-01-03..2022-10-14)** the effect vanishes on both readings: the 315 events ENTERING in the
+window have **CAR-60 +0.08%, t = 0.07**, and the book's in-window return is **net Sharpe -0.50**
+(-4.01%, maxDD 9.38%). Costs: **12.2 bps modeled one-way** at our size, **24.4 bps under the 2x
+stress (net Sharpe 0.165)**; participation is tiny (median 0.0017% of ADV, max 0.22%, **0% capped**),
+so capacity is NOT the binding constraint here. The standing caveat from 2026-07-18 applies and is
+carried in the JSON: **realized cost ran ~3.4x modeled on our live GP fills** (~52 vs ~15 bps), so
+even the 2x column is optimistic rather than a worst case.
+
+**6. MANDATORY honesty notes.** Two corrections were made mid-run, both AFTER first numbers were
+seen. Neither moved a pre-declared bar (the 0.3 floor and the 30-day/2-owner signal definition were
+untouched), both are code-correctness fixes of the kind the house rule explicitly permits, and both
+are recorded in the JSON with before/after values:
+1. **Decay-half measurement basis.** A half-sample book scored across the whole 2015-2026 range sits
+   flat for the other half, and those zero rows are not neutral: they scale the mean by the active
+   fraction k but the standard deviation by only sqrt(k), deflating Sharpe by ~sqrt(k) (about 0.71 at
+   k = 0.5) and making the declared floor harsher than declared. Each half is now measured on its
+   ACTIVE window [first entry, last exit]. This raised A (**0.326 -> 0.462**) and **lowered B
+   (-0.169 -> -0.245)** -- i.e. it moved B **AGAINST** the hypothesis. The verdict is unchanged and
+   both bases are reported side by side under `full_range_diluted`.
+2. **An off-by-one in the aligned-beta computation**, caught only because the reported unhedged beta
+   of **-0.05** was implausible for a long-only equity book. Slicing the book and SPY return series
+   to `[:n]` defeated `trailing_beta`'s end-alignment and paired each book return with the PREVIOUS
+   day's market return. It left the near-zero-beta HEDGED curve looking fine (0.060) while reporting
+   the unhedged book as -0.05 instead of its true **0.587**; Sharpes were unaffected. A regression
+   test now asserts a unit-beta book reports 1.0 and a half-beta book 0.5 -- the hedged-only case
+   would never have caught it.
+
+Exclusions, all counted rather than silent: **7,765 clusters -> 4,073 events after the PIT membership
+gate** (3,692 dropped because the issuer was not a tier1+2 member on the event date) **-> 3,963 after
+peadmc's frozen price-validation guard** excluded 56 names (a total-return `adjusted_close`
+underflowing toward ~0.001 would buy ~1e6 shares and blow up the additive dollar book). Inside the
+engine: 132 events unpriceable at the entry open, 406 blocked by the gross cap, 126 with no usable
+ADV -- skipped, never given a synthetic price or a guessed ADV. Also disclosed: 224 P-buys carried
+implausible transaction years and were dropped as filer typos.
+
+**7. Consequences (recorded).**
+1. **The insider cluster-buy lead is CLOSED as a standalone edge.** No registered test will be funded
+   on this evidence: the tradeable book fails the pre-declared decay gate in the half that matters
+   for deployment. Two salvage routes are **REJECTED IN ADVANCE as cherry-picking**, stated here so
+   they cannot be reopened later as if they were new ideas: (i) **alive-only filtering** -- dropping
+   delisted names would raise the headline CAR, but survivorship-free measurement is the entire point
+   of the PIT universe and the delisted leg's t = 0.91 is a FINDING, not noise to be filtered; and
+   (ii) **A-half salvage** -- reporting the +0.462 pre-2021 book, or fitting a regime filter that
+   happens to sit out B, is precisely the move section 7 already rejected for the PEAD-short regime
+   filter. A published anomaly that worked until it was arbitraged away is not a strategy.
+2. **META-FINDING (the durable result of this arc).** Post-publication decay is now confirmed on a
+   **THIRD, mechanistically INDEPENDENT data class**: accounting profitability (2026-07-16),
+   corporate investment / asset growth (2026-07-17), and now insider trading behaviour (2026-07-25).
+   These share no common input -- one is an income-statement ratio, one a balance-sheet growth rate,
+   one a regulatory disclosure of human transactions -- and all three show the same shape: a real,
+   statistically strong effect in the older half that does not survive into the recent half at our
+   scale. The honest generalization is therefore **not** "fundamentals are exhausted" but **"PUBLISHED
+   anomalies are exhausted at our scale"**, which is a statement about crowding and our cost base
+   rather than about any one data class. This **further strengthens the execution-cost-reduction
+   frontier** (2026-07-18/21): a lever that lifts every book and is measurable on the live GP fills
+   is worth more than continuing to sample from a population of effects that keeps failing the same
+   way.
+3. **Remaining audit leads: PARKED, not pursued.** (i) **News-sentiment series** (entitled, dated
+   daily, back to 2016-02-19) -- the blocker to resolve FIRST is **vendor-backfill risk**: a
+   sentiment score stamped with an old date but computed later is look-ahead that no amount of
+   lagging repairs, so any use requires establishing that the series is first-print. (ii)
+   **Historical index constituents** (817 rows with Start/EndDate) -- the **infrastructure** value is
+   real (an independent cross-check on pituniverse membership and on our delisting handling), but the
+   index add/delete alpha is long-published and likely dead, and the JSON records that **announcement
+   dates are absent** while only effective dates are present, which is the wrong anchor for an
+   event study.
+
+> **Sources (all `"exploratory": true, "registered": false`).**
+> 1. `results/eodhd_entitlement_audit.json` -- committed in **`1f08bd6`**. **Reproduce:** `set -a;
+>    source .env; set +a; venv/bin/python scripts/probe_eodhd_entitlement.py`.
+> 2. `results/insider_coverage_preflight.json` -- committed in **`392ee01`**. **Reproduce:** `python
+>    scripts/preflight_insider_coverage.py`.
+> 3. `results/insider_cluster_exploratory_2015plus.json` -- committed in **`ab3a835`**.
+>    **Reproduce:** `python scripts/run_insider_cluster.py` (package `insiderbt/`, design record
+>    `insiderbt/design.py`, tests `tests/test_insiderbt.py`).
+>
+> **Provenance caveat (same pattern as the 2026-07-18/21 entries).** Each JSON's internal
+> `git_commit` field records HEAD at RUN time, which is NOT the commit that contains the file:
+> the audit records `620f635` (the preceding commit), the preflight records `51470f3` and the study
+> records `0322985` -- both of those are pre-amend hashes of their own commits and are now
+> ORPHANED (amended into `392ee01` and `ab3a835` respectively, after the corrections in note 6). The
+> commits listed above are authoritative for "which commit contains this evidence"; a re-run under
+> the committed code refreshes the internal field.
+>
+> **Ledger:** untouched -- `n_completed_family_tests` = 12, `n_registered_family_tests` = 12,
+> `next_registration_trial_count` = 13. **N stays 12.** No `params.py` was created or modified. This
+> sub-entry edits no prior section.

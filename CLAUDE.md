@@ -33,7 +33,15 @@ Two halves, firewalled from each other:
    regime bet, not an all-weather edge), an EODHD data-quality forensics check
    (the decay is REAL, not a data artifact -> Sharadar deprioritized), and a
    realized-execution-cost finding (~52 bps one-way measured on our live GP fills
-   vs the ~15 bps the backtests assume). Net: the daily fundamental +
+   vs the ~15 bps the backtests assume). A 2026-07-25 insider arc then closed the
+   same loop on an UNEXPLORED data class: an EODHD entitlement audit (intraday
+   403 -- the Polygon wall stands) -> SEC EDGAR bulk Form-4 pivot (EODHD's feed is
+   survivorship-biased at the source) -> a cluster-buy event study where the drift
+   is REAL (market-adjusted CAR-60 +2.47%, t=4.63) but FAILS the pre-declared
+   decay gate (net Sharpe +0.462 pre-2021 vs -0.245 post-2021), which makes
+   post-publication decay confirmed on a THIRD mechanistically independent data
+   class and sharpens the meta-finding to "PUBLISHED anomalies are exhausted at
+   our scale". Net: the daily fundamental +
    simple-microstructure cross-section looks EXHAUSTED at this scale, so the
    current frontier is EXECUTION-COST REDUCTION, not new alpha. No autonomous
    real-money deployment is claimed or configured.
