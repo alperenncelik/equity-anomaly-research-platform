@@ -47,3 +47,4 @@ archive/run-artifacts/
 # ── Claude Code machine-local settings + third-party skills (do not commit) ──
 .claude/settings.local.json
 .claude/skills/
+graphify-out/
